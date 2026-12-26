@@ -306,4 +306,34 @@ describe('hooks plugin', () => {
     expect(requests[6]).toEqual({ event: 'SessionEnd', directory: '/work/other', sessionID: 'ses_2', data: {} });
     expect(requests[7]).toEqual({ event: 'Interrupt', directory: '/work/other', sessionID: 'ses_3', data: { reason: 'user' } });
   });
+
+  it('reports a subscribed lifecycle event once across plugin instances loaded per location', async () => {
+    configureCallback();
+    const requests = [];
+    stubFetch((body) => {
+      requests.push(body);
+      return {};
+    });
+    const plugin = await loadPlugin();
+    const first = createMockContext();
+    const second = createMockContext();
+    await plugin.setup(first.ctx);
+    await plugin.setup(second.ctx);
+
+    const event = {
+      id: 'evt_dedupe_session_start',
+      type: 'session.created',
+      created: 1790000000000,
+      data: { sessionID: 'ses_dedupe', agent: 'build' },
+      location: { directory: '/work/repo' },
+    };
+    first.pushEvent(event);
+    second.pushEvent(event);
+    await vi.waitFor(() => {
+      expect(requests.filter((entry) => entry.event === 'SessionStart')).toHaveLength(1);
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(requests.filter((entry) => entry.event === 'SessionStart')).toHaveLength(1);
+  });
 });

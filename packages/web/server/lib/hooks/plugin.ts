@@ -55,6 +55,34 @@ const callHooks = async (callback, body) => {
   }
 }
 
+const HOOKS_DEDUPE_STORE = Symbol.for("openchamber.hooks.eventDedupe")
+const seenGlobalHookEvents = globalThis[HOOKS_DEDUPE_STORE] instanceof Map
+  ? globalThis[HOOKS_DEDUPE_STORE]
+  : new Map()
+globalThis[HOOKS_DEDUPE_STORE] = seenGlobalHookEvents
+
+const shouldReportGlobalHookEvent = (event) => {
+  if (!event || typeof event !== "object") return false
+  const data = event.data && typeof event.data === "object" ? event.data : {}
+  let key = typeof event.id === "string" && event.id ? event.id : ""
+  if (!key) {
+    const sessionID = typeof data.sessionID === "string" ? data.sessionID : ""
+    const created = typeof event.created === "number" || typeof event.created === "string" ? String(event.created) : ""
+    if (sessionID && created) key = String(event.type || "") + ":" + sessionID + ":" + created
+  }
+  if (!key) return true
+  const now = Date.now()
+  const previous = seenGlobalHookEvents.get(key)
+  if (typeof previous === "number" && now - previous < 120000) return false
+  seenGlobalHookEvents.set(key, now)
+  if (seenGlobalHookEvents.size > 2000) {
+    for (const [entryKey, seenAt] of seenGlobalHookEvents) {
+      if (now - seenAt > 120000) seenGlobalHookEvents.delete(entryKey)
+    }
+  }
+  return true
+}
+
 const hookFailureReason = (failure, event) => {
   const timeout = failure && failure.reason === "timeout"
   if (timeout) return "OpenChamber hooks timed out before returning a decision for " + event
@@ -221,7 +249,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
     if (ctx.event?.subscribe) {
       const followHookEvents = async () => {
         for await (const event of ctx.event.subscribe({ types: ["session.created", "session.deleted", "session.execution.interrupted"] })) {
-          if (!event || typeof event !== "object") continue
+          if (!shouldReportGlobalHookEvent(event)) continue
           const data = event.data && typeof event.data === "object" ? event.data : {}
           const sessionID = typeof data.sessionID === "string" ? data.sessionID : undefined
           const location = data.location && typeof data.location === "object"
