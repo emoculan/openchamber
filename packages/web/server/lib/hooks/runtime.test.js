@@ -195,6 +195,68 @@ describe('hooks runtime', () => {
     });
   });
 
+  it('runs nested linked worktrees in the worktree checkout rather than the primary root', async () => {
+    const fixture = await createFixture();
+    const worktree = path.join(fixture.repo, '.worktrees', 'feature');
+    await fs.mkdir(worktree, { recursive: true });
+    const runtime = createHooksRuntime({
+      fsPromises: fs,
+      path,
+      dataDir: fixture.dataDir,
+      projectConfigRuntime: createProjectConfigRuntime({ fsPromises: fs, path, projectsDirPath: path.join(fixture.dataDir, 'projects') }),
+      listProjects: () => [fixture.project],
+      resolvePrimaryWorktreeRoot: async (directory) => ({ root: directory === worktree ? fixture.repo : directory }),
+      resolveWorktreeTopLevel: async (directory) => ({ root: directory === worktree ? worktree : directory }),
+    });
+    await runtime.saveScope({ scope: 'project', project: fixture.project, hooks: [hook()], approveIds: ['h1'] });
+    expect(await runtime.resolveEffectiveHooks(worktree)).toEqual({
+      hooks: [{ scope: 'project', hook: hook() }],
+      workingDirectory: worktree,
+    });
+  });
+
+  it('keeps the owner root for a submodule checkout with a separate git dir', async () => {
+    const fixture = await createFixture();
+    const submodule = path.join(fixture.repo, 'sub');
+    const target = path.join(submodule, 'src');
+    await fs.mkdir(target, { recursive: true });
+    const runtime = createHooksRuntime({
+      fsPromises: fs,
+      path,
+      dataDir: fixture.dataDir,
+      projectConfigRuntime: createProjectConfigRuntime({ fsPromises: fs, path, projectsDirPath: path.join(fixture.dataDir, 'projects') }),
+      listProjects: () => [fixture.project],
+      resolvePrimaryWorktreeRoot: async (directory) => ({ root: directory === target ? target : fixture.repo }),
+      resolveWorktreeTopLevel: async (directory) => ({ root: directory === target ? submodule : directory }),
+    });
+    await runtime.saveScope({ scope: 'project', project: fixture.project, hooks: [hook()], approveIds: ['h1'] });
+    expect(await runtime.resolveEffectiveHooks(target)).toEqual({
+      hooks: [{ scope: 'project', hook: hook() }],
+      workingDirectory: fixture.repo,
+    });
+  });
+
+  it('keeps a registered subproject root inside a linked worktree', async () => {
+    const fixture = await createFixture();
+    const worktree = path.join(fixture.tempRoot, 'worktrees', 'feature');
+    const subproject = { id: 'sub', path: path.join(worktree, 'sub') };
+    await fs.mkdir(subproject.path, { recursive: true });
+    const runtime = createHooksRuntime({
+      fsPromises: fs,
+      path,
+      dataDir: fixture.dataDir,
+      projectConfigRuntime: createProjectConfigRuntime({ fsPromises: fs, path, projectsDirPath: path.join(fixture.dataDir, 'projects') }),
+      listProjects: () => [fixture.project, subproject],
+      resolvePrimaryWorktreeRoot: async (directory) => ({ root: directory.startsWith(worktree) ? fixture.repo : directory }),
+      resolveWorktreeTopLevel: async (directory) => ({ root: directory.startsWith(worktree) ? worktree : directory }),
+    });
+    await runtime.saveScope({ scope: 'project', project: subproject, hooks: [hook()], approveIds: ['h1'] });
+    expect(await runtime.resolveEffectiveHooks(subproject.path)).toEqual({
+      hooks: [{ scope: 'project', hook: hook() }],
+      workingDirectory: subproject.path,
+    });
+  });
+
   it('fails closed on corrupt files and refuses writes without changing their bytes', async () => {
     const fixture = await createFixture();
     const corrupt = '{"version":1,"hooks":[';
@@ -339,9 +401,17 @@ describe('hooks runtime', () => {
       resolvePrimaryWorktreeRoot: async (directory) => ({ root: directory }),
       resolveWorktreeTopLevel: async (directory) => ({ root: directory }),
     });
+    const approvalsBefore = {
+      version: 1,
+      global: { h1: { fingerprint: hookFingerprint(hook()), approvedAt: '2026-01-01T00:00:00.000Z' } },
+      projects: {},
+    };
+    await fixture.writeApprovals(approvalsBefore);
     await expect(runtime.saveScope({ scope: 'project', project: fixture.project, hooks: [hook()], approveIds: ['h1'] }))
       .rejects.toBeInstanceOf(HookStorageError);
+    expect(JSON.parse(await fs.readFile(fixture.approvalsPath, 'utf8'))).toEqual(approvalsBefore);
     await expect(runtime.saveScope({ scope: 'project', project: fixture.project, hooks: [hook()], approveIds: ['h1'] }))
       .rejects.toMatchObject({ code: 'project_config_invalid' });
+    expect(JSON.parse(await fs.readFile(fixture.approvalsPath, 'utf8'))).toEqual(approvalsBefore);
   });
 });

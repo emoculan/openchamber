@@ -60,7 +60,6 @@ const createFixture = async () => {
     authorizeRequest: (req) => req.headers.authorization === 'Bearer secret',
     runtime,
     runner,
-    fallbackWorkingDirectory: () => repo,
   });
   return {
     app,
@@ -187,6 +186,11 @@ describe('hooks routes', () => {
     expect(fixture.runner.run).not.toHaveBeenCalled();
 
     await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+    await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret')
+      .send({ event: 'PreToolUse', data: { tool_name: 'bash' } }).expect(400);
+    await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret')
+      .send({ event: 'PreToolUse', directory: 'relative/repo', data: { tool_name: 'bash' } }).expect(400);
+    expect(fixture.runner.run).not.toHaveBeenCalled();
     const run = await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret').send(body).expect(200);
     expect(run.body).toEqual({ ran: 1 });
     expect(fixture.runner.run).toHaveBeenCalledTimes(1);

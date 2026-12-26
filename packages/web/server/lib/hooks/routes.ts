@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 import { HOOK_EVENT_NAMES, HookValidationError } from './events.js';
 import type { HookEventName } from './events.js';
@@ -126,7 +127,7 @@ export const registerHooksRoutes = (app: Application, { runtime }: HooksRouteDep
 
 const hookCallbackRequestSchema = z.object({
   event: z.enum(HOOK_EVENT_NAMES),
-  directory: z.string().min(1).optional(),
+  directory: z.string().min(1).refine((value) => path.isAbsolute(value), 'directory must be an absolute path'),
   sessionID: z.string().min(1).optional(),
   data: jsonObjectSchema.optional(),
 });
@@ -160,13 +161,12 @@ export interface HookCallbackRouteDependencies {
   authorizeRequest: (req: Pick<Request, 'socket' | 'headers'>) => boolean;
   runtime: HooksRuntime;
   runner: HookRunner;
-  fallbackWorkingDirectory?: () => string;
 }
 
 export const registerHookCallbackRoute = (
   app: Application,
   express: Pick<ExpressFactory, 'json'>,
-  { authorizeRequest, runtime, runner, fallbackWorkingDirectory = () => process.cwd() }: HookCallbackRouteDependencies,
+  { authorizeRequest, runtime, runner }: HookCallbackRouteDependencies,
 ) => {
   const authorize: RequestHandler = (req, res, next) => {
     if (!authorizeRequest(req)) {
@@ -179,12 +179,12 @@ export const registerHookCallbackRoute = (
     const parsed = hookCallbackRequestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid hook event' });
     try {
-      const { hooks, workingDirectory } = await runtime.resolveEffectiveHooks(parsed.data.directory ?? null);
+      const { hooks, workingDirectory } = await runtime.resolveEffectiveHooks(parsed.data.directory);
       if (hooks.length === 0) return res.json({ ran: 0 });
       const runInput = {
         event: parsed.data.event,
-        directory: parsed.data.directory ?? null,
-        workingDirectory: workingDirectory ?? fallbackWorkingDirectory(),
+        directory: parsed.data.directory,
+        workingDirectory: workingDirectory ?? parsed.data.directory,
         data: parsed.data.data ?? {},
       };
       if (parsed.data.sessionID) Object.assign(runInput, { sessionID: parsed.data.sessionID });

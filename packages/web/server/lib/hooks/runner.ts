@@ -21,6 +21,8 @@ export interface HookRunOutcome {
   reason?: string;
 }
 
+export type HookPermissionResult = { effect?: 'allow' | 'ask' | 'deny'; message?: string };
+
 export interface HookRunResult {
   ran: number;
   outcomes: HookRunOutcome[];
@@ -28,7 +30,7 @@ export interface HookRunResult {
   updatedInput?: JsonValue | undefined;
   blocked?: { reason: string };
   additionalContext?: string;
-  permission?: { effect: 'allow' | 'ask' | 'deny'; message?: string };
+  permission?: HookPermissionResult;
   budgetExceeded?: boolean;
 }
 
@@ -357,8 +359,11 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     if (blocked) result.blocked = blocked;
     if (hasUpdatedInput) result.updatedInput = updatedInput;
     if (additionalContexts.length > 0) result.additionalContext = additionalContexts.join('\n\n');
-    if (input.event === 'PermissionRequest' && permissionTouched && effect) {
-      result.permission = permissionMessage ? { effect, message: permissionMessage } : { effect };
+    if (input.event === 'PermissionRequest' && permissionTouched && (effect || permissionMessage)) {
+      const permission: HookPermissionResult = {};
+      if (effect) permission.effect = effect;
+      if (permissionMessage) permission.message = permissionMessage;
+      result.permission = permission;
     }
     if (budgetExceeded) result.budgetExceeded = true;
     return result;
