@@ -7682,7 +7682,7 @@ describe("a session created with a title", () => {
     })
   })
 
-  test("leaves the metadata alone when no title is given", async () => {
+  test("records the OpenChamber namespace when no title or metadata is given", async () => {
     const source = createStore({}, { session: [] })
     const { createSession, setActionRefs } = await import("./session-actions")
     setActionRefs(createChildStores([["/test/project", source]]), () => "/test/project")
@@ -7691,7 +7691,18 @@ describe("a session created with a title", () => {
 
     expect(session?.id).toBe("created")
     const created = replyCalls.find((call) => call.method === "session.create")
-    expect(created?.params.metadata).toBeUndefined()
+    expect(created?.params.metadata).toEqual({ openchamber: {} })
+  })
+
+  test("keeps custom metadata alongside the OpenChamber namespace", async () => {
+    const source = createStore({}, { session: [] })
+    const { createSession, setActionRefs } = await import("./session-actions")
+    setActionRefs(createChildStores([["/test/project", source]]), () => "/test/project")
+
+    await createSession(undefined, "/test/project", { custom: "kept" })
+
+    const created = replyCalls.find((call) => call.method === "session.create")
+    expect(created?.params.metadata).toEqual({ custom: "kept", openchamber: {} })
   })
 })
 
