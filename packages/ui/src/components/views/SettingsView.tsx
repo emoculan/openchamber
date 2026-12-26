@@ -35,7 +35,7 @@ import { WebSearchPage } from '@/components/sections/websearch/WebSearchPage';
 import { CommandsSidebar } from '@/components/sections/commands/CommandsSidebar';
 import { CommandsPage } from '@/components/sections/commands/CommandsPage';
 import { McpPage } from '@/components/sections/mcp/McpPage';
-import { PluginsPage } from '@/components/sections/plugins';
+import { PluginsPage } from '@/components/sections/plugins'; import { HooksPage } from '@/components/sections/hooks';
 import { SkillsSidebar } from '@/components/sections/skills/SkillsSidebar';
 import { SkillsPage } from '@/components/sections/skills/SkillsPage';
 import { ProjectsSidebar } from '@/components/sections/projects/ProjectsSidebar';
@@ -127,7 +127,7 @@ const pageOrder: SettingsPageSlug[] = [
   'behavior',
   'commands',
   'mcp',
-  'plugins',
+  'plugins', 'hooks',
   'magic-prompts',
   'snippets',
   'skills.installed',
@@ -551,8 +551,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
         return <CommandsPage />;
       case 'mcp':
         return <McpPage />;
-      case 'plugins':
-        return <PluginsPage />;
+      case 'plugins': return <PluginsPage />;
+      case 'hooks': return <HooksPage />;
       case 'skills.installed':
         return <SkillsPage view="installed" />;
       case 'skills.catalog':

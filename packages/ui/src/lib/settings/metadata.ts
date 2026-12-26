@@ -15,6 +15,7 @@ export type SettingsPageSlug =
   | 'commands'
   | 'mcp'
   | 'plugins'
+  | 'hooks'
   | 'skills.installed'
   | 'skills.catalog'
   | 'git'
@@ -151,6 +152,15 @@ export const SETTINGS_PAGE_METADATA: readonly SettingsPageMeta[] = [
     group: 'opencode',
     kind: 'single',
     keywords: ['plugin', 'plugins', 'addons', 'npm', 'opencode-wakatime'],
+  },
+  {
+    slug: 'hooks',
+    title: 'Hooks',
+    group: 'opencode',
+    kind: 'single',
+    description: 'Run commands on OpenCode events.',
+    keywords: ['hook', 'hooks', 'command', 'script', 'automation', 'guardrail', 'prompt', 'tool', 'permission', 'session'],
+    isAvailable: (ctx) => !ctx.isVSCode,
   },
   {
     slug: 'skills.installed',
@@ -328,6 +338,8 @@ export function getSettingsNavIcon(slug: SettingsPageSlug): IconName | null {
       return null;
     case 'plugins':
       return 'plug-2';
+    case 'hooks':
+      return 'command';
 
     case 'skills.installed':
       return 'book-open';
