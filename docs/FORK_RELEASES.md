@@ -27,3 +27,27 @@ The Canary feed points to the fork's `canary` release path. The fork does not pu
 The workflow needs an Actions secret named `FORK_RELEASE_TOKEN` whose token has `repo` and `workflow` scopes. A `GITHUB_TOKEN` push cannot update upstream `.github/workflows/` files included in a release-tag merge. Release publishing and issue reporting use `GITHUB_TOKEN`.
 
 Other workflows inherited from upstream are disabled in the fork so tag, push, and scheduled events only run `Fork Release`.
+
+## Local packaging
+
+A local Linux x64 AppImage can be built from a clean `fork/release` checkout with the workflow's build steps; no publishing is performed:
+
+```bash
+cd packages/electron
+export VERSION=2.12.0 OPENCHAMBER_TARGET_ARCH=x64
+bun run build:web-assets
+bun run prepare:opencode-server
+bun run verify:opencode-server
+bun run prepare:ripgrep
+bun run build:notifier
+bun run bundle:main
+bun run rebuild:native
+node ./scripts/package.mjs --linux AppImage --x64 --publish=never
+bun run verify:opencode-server:packaged
+bun run verify:linux-appimage
+node ./scripts/verify-update-manifest.mjs \
+  dist/latest-linux.yml "$VERSION" \
+  "dist/OpenChamber-${VERSION}-linux-x86_64.AppImage"
+```
+
+The artifact and updater manifest are written to `packages/electron/dist/`. Local verification logs for the current build are archived in [`docs/evidence/opencode-hooks/MANIFEST.md`](evidence/opencode-hooks/MANIFEST.md).

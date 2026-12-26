@@ -24,3 +24,14 @@
 | `narrow-dark-hooks.png` | Narrow mobile Hooks settings page top, dark / Dar mobil Kancalar ayarları üst, koyu | 390×844, dark |
 | `narrow-dark-hooks-list.png` | Narrow mobile grouped hooks list, dark / Dar mobil gruplu kanca listesi, koyu | 390×844, dark |
 | `narrow-dark-add-dialog.png` | Narrow mobile new hook editor dialog / Dar mobil yeni kanca diyaloğu | 390×844, dark |
+
+## Verification logs / Doğrulama günlükleri
+
+| File / Dosya | Command / Komut | Result / Sonuç |
+| --- | --- | --- |
+| [`hooks-final-verified.log`](hooks-final-verified.log) | Focused hooks server tests in `packages/web` / `packages/web` odaklı hooks sunucu testleri | 5 files, 89 tests passed / 5 dosya, 89 test geçti |
+| [`check-changed-hook-fixes-final.log`](check-changed-hook-fixes-final.log) | `node scripts/check-changed.mjs --fast` | i18n parity, type-check, lint, ratchet, file size passed; 114 pre-existing unrelated react-hooks warnings omitted / tüm kontroller geçti; ilgisiz 114 mevcut uyarı çıkarıldı |
+| [`ui-hooks-test-final.log`](ui-hooks-test-final.log) | `bun test --conditions=openchamber-source ./src/components/sections/hooks/HooksPage.test.tsx` in `packages/ui` / `packages/ui` içinde HooksPage UI testi | 8 pass, 47 expect() calls / 8 test geçti |
+| [`fork-hooks-server-test.log`](fork-hooks-server-test.log) | Focused hooks server tests in `packages/web` on `fork/release` / `fork/release` üzerinde `packages/web` odaklı hooks sunucu testleri | 5 files, 89 tests passed / 5 dosya, 89 test geçti |
+| [`fork-hooks-ui-test.log`](fork-hooks-ui-test.log) | Focused hooks UI and i18n tests in `packages/ui` on `fork/release` / `fork/release` üzerinde `packages/ui` odaklı hooks UI ve i18n testleri | 2 files, 9 tests passed / 2 dosya, 9 test geçti |
+| [`fork-appimage-2.12.0.log`](fork-appimage-2.12.0.log) | Local Linux x64 AppImage build and verification on `fork/release` (workflow steps) / `fork/release` üzerinde yerel Linux x64 AppImage derlemesi ve doğrulaması (workflow adımları) | AppImage, packaged OpenCode server and `latest-linux.yml` verified / AppImage, paketlenmiş OpenCode sunucusu ve `latest-linux.yml` doğrulandı |

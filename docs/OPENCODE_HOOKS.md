@@ -90,6 +90,7 @@ Full rationale and event mapping table: [`packages/web/server/lib/hooks/DOCUMENT
 | Isolated dev preview | `/health` ready on API `3901` with managed OpenCode on an allocated loopback port; `/api/hooks` returned 15 global hooks, all approved and enabled (restored after evidence capture). |
 | Plugin load check | Managed OpenCode loaded `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` and `openchamber-hooks`; old global plugins were not loaded in that isolated run. |
 | Isolation check | Existing service PID `93870` remained untouched; the isolated preview used `/tmp/opencode/openchamber-electron-preview` and `/tmp/opencode/openchamber-electron-preview-ud`. |
+| Fork `fork/release` focused tests and local AppImage (2026-12-26) | Hook server tests: 5 files, 89 tests passed; hook UI/i18n tests: 2 files, 9 tests passed; Electron architecture tests: 57 passed; updater tests: 61 passed, 1 skipped. Local Linux x64 AppImage build `2.12.0` completed and passed packaged OpenCode server, AppImage and `latest-linux.yml` verification. Logs: [`docs/evidence/opencode-hooks/MANIFEST.md`](evidence/opencode-hooks/MANIFEST.md). |
 
 #### 6a. Runtime matrix
 
