@@ -6,7 +6,7 @@
 >
 > Base: `e4c510179` (`main`)
 >
-> Status / Durum: implementation and focused checks complete; committed on `feat/hook-management`; independent review, runtime matrix and final PR evidence still pending. / Uygulama ve odaklı kontroller tamam; değişiklikler `feat/hook-management` dalında commit edildi; bağımsız inceleme, runtime matrisi ve nihai PR kanıtları bekliyor.
+> Status / Durum: implementation, independent review fixes, runtime matrix, final checks and local visual evidence complete; committed on `feat/hook-management`; issue link, evidence upload and push/PR authorization pending. / Uygulama, bağımsız inceleme düzeltmeleri, runtime matrisi, son kontroller ve yerel görsel kanıtlar tamam; `feat/hook-management` dalında commit edildi; issue bağlantısı, kanıt yüklemesi ve push/PR yetkisi bekliyor.
 
 This document is the bilingual working record for the OpenCode Hooks feature. The English section is the reviewer-facing handoff; the Turkish section mirrors it for the maintainer. The module-level contract lives in [`packages/web/server/lib/hooks/DOCUMENTATION.md`](../packages/web/server/lib/hooks/DOCUMENTATION.md).
 
@@ -35,7 +35,7 @@ The feature was built OpenChamber-native rather than as a Codex-compatible copy.
 3. **Resolution** includes only hooks that are enabled and whose approval record matches the current fingerprint. Changing any executable field — including `enabled` — invalidates the old approval. A malformed or unreadable approvals file is never treated as approval.
 4. **Runner** (`runner.ts`) executes matching hooks sequentially: global hooks, then the owning project's hooks. The project root is the working directory. Each command receives one JSON object on stdin plus `OPENCHAMBER_HOOK_EVENT`, `OPENCHAMBER_HOOK_ID` and `OPENCHAMBER_HOOK_NAME`. Timeouts kill the process tree; output is capped at 64 KiB per stream; the overall run budget is 840,000 ms.
 5. **OpenCode plugin** (`plugin.ts`) is materialized for managed OpenCode and embedded in the external local plugin bridge. It registers OpenCode hooks, reads definitions on every callback, applies decisions for actionable events, and fires observe-only events without delaying OpenCode.
-6. **Callback route** `POST /api/openchamber/hooks/event` requires the same-machine agent-tool authorization and a Bearer token before parsing JSON. Blocking events (`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`) fail closed when a configured callback fails or times out; an inactive bridge stays a no-op.
+6. **Callback route** `POST /api/openchamber/hooks/event` requires the same-machine agent-tool authorization and a Bearer token before parsing JSON, and requires a non-empty absolute `directory` with no server-cwd fallback. Blocking events (`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`) fail closed when a configured callback fails or times out; an inactive bridge stays a no-op.
 
 Actionable events apply decisions; observe-only events ignore decisions in v1. `PostToolUse` cannot modify a tool result, and model events expose only non-secret routing fields.
 
@@ -47,7 +47,7 @@ Actionable events apply decisions; observe-only events ignore decisions in v1. `
 | Project hook definitions | `.openchamber/project.json` → `hooks` | Written through the project config runtime; approvals are not stored in the repository. |
 | Approvals | `<dataDir>/hook-approvals.json` | Global under `global`; project under `projects[<canonical project directory>]`. |
 | Hooks API | `GET/PUT /api/hooks` | Read routes report invalid/unreadable state; writes fail with `409` without changing files. |
-| Hook callback | `POST /api/openchamber/hooks/event` | Authorized; 2 MiB body limit; validates `{ event, directory?, sessionID?, data? }`. |
+| Hook callback | `POST /api/openchamber/hooks/event` | Authorized; 2 MiB body limit; validates `{ event, directory, sessionID?, data? }` with a non-empty absolute `directory`; no server cwd fallback. |
 | Plugin materialization | `<instance>/hooks/openchamber-hooks` | Managed plugin is regenerated per instance; external bridge setup is dormant when `OPENCHAMBER_AGENT_TOOL_URL` is set. |
 
 Validation limits: up to 100 hooks per scope, unique ids matching `^[A-Za-z0-9._-]{1,80}$`, names 1–120 trimmed characters, commands 1–20,000 trimmed characters, matchers up to 500 characters and valid JavaScript regexes, timeouts 1,000–300,000 ms (default 60,000), events restricted to the catalogue.
@@ -69,6 +69,10 @@ Validation limits: up to 100 hooks per scope, unique ids matching `^[A-Za-z0-9._
 - Blocking callback failures fail closed; observe-only callbacks are fire-and-forget.
 - Model request headers are not forwarded because they can contain credentials.
 - The UI groups hooks by the package suffix in `Name (Event)` when the suffix is a valid event name; otherwise it falls back to the translated Custom/Özel group.
+- Definitions are written before approvals so a failed definition write leaves approvals untouched; a failed approval write leaves the new definitions unapproved (fail closed).
+- Linked worktrees (including nested ones) run hooks in the worktree checkout, while registered subprojects, submodules and separate-git-dir layouts keep the owning project root.
+- The timeout editor accepts fractional seconds up to millisecond precision so externally stored `timeoutMs` values survive an edit round trip.
+- A message-only `PermissionRequest` output updates the message without replacing the current effect, or returns a message-only result when the caller supplied no `allow`/`ask` effect.
 
 Full rationale and event mapping table: [`packages/web/server/lib/hooks/DOCUMENTATION.md`](../packages/web/server/lib/hooks/DOCUMENTATION.md).
 
@@ -76,30 +80,59 @@ Full rationale and event mapping table: [`packages/web/server/lib/hooks/DOCUMENT
 
 | Check | Result |
 | --- | --- |
-| `NODE_OPTIONS=--max-old-space-size=6144 PATH="/tmp/opencode/bun/node_modules/.bin:$PATH" bun run check:changed` | Passed (type-check, lint, dead code, ratchet, file size). The larger heap is needed in this environment. |
-| UI focused tests (`bun test` on `HooksPage.test.tsx` and `hooks-settings.i18n.test.ts`) | 6 pass, 0 fail, 2,469 `expect()` calls. |
-| Server focused tests (`bun x vitest run` from `packages/web` on hooks tests and opencode bridge/config tests) | 6 files, 107 tests passed. |
-| Live callback checks before the worktree restart | `UserPromptSubmit` → 200 `{"ran":3}`; `PreToolUse` → 200 `{"ran":2}`. |
-| Isolated dev preview after restart | `/health` ready on API `3901`, managed OpenCode on `39767`; `/api/hooks` returned 15 global hooks, all approved and enabled. |
-| Plugin load check | Managed OpenCode loaded `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` and `openchamber-hooks`; old global plugins were not loaded in that run. |
-| UI visual check | Grouped Hooks page captured locally at `/tmp/opencode/hooks-grouped-preview.png` (not committed). |
-| Isolation check | Packaged OpenChamber PID `99008` and existing service PID `93870` remained untouched. |
+| `NODE_OPTIONS=--max-old-space-size=6144 PATH="/tmp/opencode/bun/node_modules/.bin:$PATH" bun run check:changed` | Passed: type-check, lint, dead code, ratchet and file size. Log: `/tmp/opencode/check-changed-final-full.log`. |
+| `bun run build` | Passed: UI/web/VSCode/Electron build completed (`Done in 49.86s`). Log: `/tmp/opencode/build-final.log`. |
+| Focused server tests (`bun x vitest run` in `packages/web` on hook tests and OpenCode bridge/config tests) | 6 files, 110 tests passed. |
+| Focused UI tests (`bun test` on `HooksPage.test.tsx` and `hooks-settings.i18n.test.ts`) | 2 files, 9 tests passed, 2,478 `expect()` calls. |
+| Full tests (`LC_ALL=C LANG=C bun run test`) | scripts 72/72, sdk 47/47, ui 2,052/2,052, vscode 92/92; electron 128/129 files and web 951/970 files passed. Remaining failures are unrelated environment/parallel-timeout tests: electron `ssh-manager.test.mjs` expects no system `opencode` CLI but `/usr/bin/opencode` exists; web failures are in cli stop, register-server-sources timeout, npm permissions, dev-server page-probe timeouts, git worktree archive, and shared contracts/settings ECONNREFUSED. Default `tr_TR.UTF-8` locale additionally fails `scripts/verify/stand.test.mjs` because Git emits a Turkish error message; it passes under `LC_ALL=C`. Logs: `/tmp/opencode/full-test-final-c.log`, `/tmp/opencode/web-test-final.log`. |
+| Earlier live callback checks before worktree restart | `UserPromptSubmit` → 200 `{"ran":3}`; `PreToolUse` → 200 `{"ran":2}`. |
+| Isolated dev preview | `/health` ready on API `3901` with managed OpenCode on an allocated loopback port; `/api/hooks` returned 15 global hooks, all approved and enabled (restored after evidence capture). |
+| Plugin load check | Managed OpenCode loaded `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` and `openchamber-hooks`; old global plugins were not loaded in that isolated run. |
+| Isolation check | Existing service PID `93870` remained untouched; the isolated preview used `/tmp/opencode/openchamber-electron-preview` and `/tmp/opencode/openchamber-electron-preview-ud`. |
+
+#### 6a. Runtime matrix
+
+| Runtime | What ran and saw |
+| --- | --- |
+| Web | Headless Chrome against isolated preview `http://127.0.0.1:5173` on Linux: opened Settings > Hooks; 5 package groups and 15 hooks shown; Add hook dialog opened and empty submit showed `Name is required.`; project scope disabled without a project. |
+| Desktop (Electron) | Isolated `electron:dev` window driven over CDP port `9333` with real mouse input: opened Settings > Hooks; 5 package groups and 15 hooks shown; Add hook dialog opened and closed. |
+| VS Code | No `packages/vscode` source changed. Settings metadata check returned `visibleWeb: true`, `visibleVSCode: false` for `hooks`, keeping the page hidden in VS Code. |
+| Hosted mobile | Headless Chrome at 390×844 on `/mobile.html`: opened Settings > Hooks; 5 groups and 15 hooks shown; no horizontal overflow. |
+| Capacitor mobile | Same shared mobile UI code as hosted mobile; not separately run in the Capacitor shell / iOS Simulator. |
+| Relay | Does not run here; no relay code or transport changed. |
+
+#### 6b. Independent review
+
+Two independent `review-changes` passes found no blocker-level defects. The first pass raised seven minor issues (timeout millisecond round trip, nested linked worktree cwd, approval/definition write order, controls enabled during save, stale project scope state, callback directory fallback, and message-only permission output); all were fixed with regression tests in `fix(hooks): harden runtime edge cases` and `fix(ui): handle hook settings edge cases`. The verification pass confirmed all seven and raised two follow-up minor issues (submodule/separate-git-dir and registered-subproject cwd preservation, plus the bilingual doc still showing optional `directory`); both are fixed with tests and this doc update.
+
+#### 6c. Visual evidence (local, not committed)
+
+Captured from the isolated preview at the current feature HEAD in English at 1440×1100 (wide) and 390×844 (narrow), light and dark themes. The unapproved-hook states used a temporary `lint-check (PostToolUse)` definition and captured the approval warning, the row warning pill and the approval dialog; original hooks and approvals were restored afterward. There is no meaningful before screenshot because Settings > Hooks is a new page.
+
+- `/tmp/opencode/hooks-evidence/wide-light-hooks.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-hooks.png`
+- `/tmp/opencode/hooks-evidence/wide-light-add-dialog.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-approval-warning.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-approval-row.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-approval-dialog.png`
+- `/tmp/opencode/hooks-evidence/narrow-light-hooks.png`
+- `/tmp/opencode/hooks-evidence/narrow-light-hooks-list.png`
+- `/tmp/opencode/hooks-evidence/narrow-dark-hooks.png`
+- `/tmp/opencode/hooks-evidence/narrow-dark-hooks-list.png`
+- `/tmp/opencode/hooks-evidence/narrow-dark-add-dialog.png`
+
+Upload with `node scripts/pr-evidence.mjs` before opening the PR; never commit screenshots, recordings or logs to the branch.
 
 Isolated preview settings: data `/tmp/opencode/openchamber-electron-preview`, user data `/tmp/opencode/openchamber-electron-preview-ud`, host `127.0.0.1`, UI `5173`, API `3901`, isolated `OPENCODE_CONFIG_DIR=/tmp/opencode/openchamber-electron-preview/opencode-config`.
 
 ### 7. Remaining work before opening a PR
 
-1. Run the independent `review-changes` review of the finished diff and address findings.
-2. Check the applicable issue state and acceptance per [`CONTRIBUTING.md`](../CONTRIBUTING.md): new feature behavior needs an accepted feature request or a maintainer-approved scope; link `Fixes #N` or `Part of #N`.
-3. Inspect recent merged PRs and follow [`PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) exactly.
-4. Complete the runtime matrix in a running build:
-   - Web and Desktop Electron: exercise the changed Settings path and record what was seen.
-   - VS Code: verify the Hooks page stays hidden.
-   - Hosted mobile / Capacitor mobile: exercise the mobile Settings navigation if claimed; otherwise state that the shared UI is the same code and where it was run.
-   - Relay: state that it does not run here unless the final diff touches relay code.
-5. Refresh visual evidence for the current HEAD: wide/narrow settings states, light/dark themes, grouped list, dialogs and approval state. Upload screenshots/recordings with `node scripts/pr-evidence.mjs`; never commit images, recordings or logs to the branch.
-6. Re-run the required checks on the final HEAD after review fixes.
-7. Keep fixes on `feat/hook-management` (never on `main`) as new commits; push/open PR only with authorization.
+1. Resolve the issue link and accepted scope per [`CONTRIBUTING.md`](../CONTRIBUTING.md): new feature behavior needs an accepted feature request or maintainer-approved scope; link `Fixes #N` or `Part of #N`. Public GitHub search found no matching accepted issue, and `gh` CLI auth is currently invalid.
+2. Upload the local visual evidence with `node scripts/pr-evidence.mjs` once GitHub auth is valid, or attach the files manually to the PR description; never commit them to the branch.
+3. If the Capacitor shell is claimed separately, run it in the Capacitor shell / iOS Simulator; currently the shared mobile UI is verified through hosted mobile `/mobile.html`.
+4. Inspect recent merged PRs (checked examples: #9524, #9526) and follow [`PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) exactly: What and why, Affected surfaces/runtime matrix, Validation, Live run, Visual evidence, Known problems.
+5. Push `feat/hook-management` to the fork and open the cross-repo PR against `openchamber/openchamber` base `main` only with authorization.
+6. Keep any further fixes on `feat/hook-management` (never on `main`) and re-run the required checks on the final HEAD.
 
 ### 7a. Commit packages
 
@@ -111,6 +144,9 @@ The branch is split into reviewable commits:
 4. `feat(i18n): add hooks settings translations` — 17 locale catalogs and key/placeholder parity test.
 5. `feat(ui): add Hooks settings page with package grouping` — Settings UI, API client, target-scoped state, navigation/search/metadata wiring and UI tests.
 6. `docs(hooks): add bilingual development and PR handoff` — this bilingual development/PR record.
+7. `fix(hooks): harden runtime edge cases` — server review fixes: worktree cwd, write ordering, callback directory, permission message-only behavior, tests and module docs.
+8. `fix(ui): handle hook settings edge cases` — timeout precision and validation strings, busy-save controls, project scope reset, tests.
+9. `docs(hooks): record review, runtime matrix and visual evidence` — this final bilingual handoff update.
 
 ### 8. File map
 
@@ -129,11 +165,11 @@ The branch is split into reviewable commits:
 
 ### 9. Known open items
 
-- Independent review is still required before publishing nontrivial code.
-- Visual evidence is incomplete for PR intake (only one local grouped screenshot exists; no before/after or light/dark/narrow set yet).
-- Runtime rows for VS Code and mobile have not been exercised live in this worktree yet.
-- The feature issue link / accepted feature request has not been recorded in this document yet.
-- Changes are committed on `feat/hook-management`; `main` is untouched at `e4c510179`.
+- Issue link / accepted feature request or maintainer-approved scope is still pending; public search found no matching accepted issue.
+- `gh` CLI authentication is invalid, so `node scripts/pr-evidence.mjs` upload and CLI PR creation are blocked until re-authentication or manual GitHub UI use.
+- Capacitor mobile / iOS Simulator shell was not separately run; shared mobile UI was verified via hosted mobile `/mobile.html`.
+- No blocking review or implemented-feature problems remain; the full-suite failures above are unrelated environment/test assumptions.
+- Changes are committed on `feat/hook-management`; `main` is untouched at `e4c510179`. Push/PR not performed.
 
 ---
 
@@ -158,7 +194,7 @@ OpenChamber'da kullanıcıların kanca (hook) tanımlaması ve kanca komutların
 3. **Çözümleme** yalnızca etkin olan ve onay kaydı güncel parmak iziyle eşleşen kancaları dahil eder. Çalıştırılabilir herhangi bir alanın değişmesi — `enabled` dahil — eski onayı geçersiz kılar. Bozuk veya okunamayan onay dosyası asla onay sayılmaz.
 4. **Çalıştırıcı** (`runner.ts`) eşleşen kancaları sırayla çalıştırır: önce global kancalar, sonra sahibi olan projenin kancaları. Çalışma dizini proje köküdür. Her komut stdin'de tek bir JSON nesnesi ve `OPENCHAMBER_HOOK_EVENT`, `OPENCHAMBER_HOOK_ID`, `OPENCHAMBER_HOOK_NAME` ortam değişkenlerini alır. Zaman aşımları süreç ağacını sonlandırır; her akış için çıktı 64 KiB ile sınırlanır; toplam çalışma bütçesi 840.000 ms'dir.
 5. **OpenCode eklentisi** (`plugin.ts`) yönetilen OpenCode için üretilir ve harici yerel eklenti köprüsüne gömülür. OpenCode kancalarını kaydeder, her geri çağırmada tanımları okur, işlem gerektiren olaylarda kararları uygular ve yalnızca gözlem olaylarını OpenCode'u geciktirmeden ateşler.
-6. **Geri çağırma rotası** `POST /api/openchamber/hooks/event`, JSON ayrıştırmadan önce aynı makine ajan aracı yetkilendirmesi ve Bearer belirteci ister. Engelleyici olaylar (`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`) yapılandırılmış geri çağırma başarısız olur veya zaman aşımına uğrarsa kapalı kalır (fail closed); etkin olmayan köprü işlem yapmaz.
+6. **Geri çağırma rotası** `POST /api/openchamber/hooks/event`, JSON ayrıştırmadan önce aynı makine ajan aracı yetkilendirmesi ve Bearer belirteci ister ve boş olmayan mutlak bir `directory` bekler; sunucu çalışma dizinine geri düşme yoktur. Engelleyici olaylar (`UserPromptSubmit`, `PreToolUse`, `PermissionRequest`) yapılandırılmış geri çağırma başarısız olur veya zaman aşımına uğrarsa kapalı kalır (fail closed); etkin olmayan köprü işlem yapmaz.
 
 İşlem gerektiren olaylar kararları uygular; yalnızca gözlem olayları v1'de kararları yok sayar. `PostToolUse` araç sonucunu değiştiremez; model olayları yalnızca gizli olmayan yönlendirme alanlarını açığa çıkarır.
 
@@ -170,7 +206,7 @@ OpenChamber'da kullanıcıların kanca (hook) tanımlaması ve kanca komutların
 | Proje kanca tanımları | `.openchamber/project.json` → `hooks` | Proje yapılandırma çalışma zamanı üzerinden yazılır; onaylar depoda tutulmaz. |
 | Onaylar | `<dataDir>/hook-approvals.json` | Global için `global`; proje için `projects[<kanonik proje dizini>]`. |
 | Kancalar API'si | `GET/PUT /api/hooks` | Okuma rotaları geçersiz/okunamayan durumu bildirir; yazmalar dosyaları değiştirmeden `409` döner. |
-| Kanca geri çağırma | `POST /api/openchamber/hooks/event` | Yetkili; 2 MiB gövde sınırı; `{ event, directory?, sessionID?, data? }` doğrulanır. |
+| Kanca geri çağırma | `POST /api/openchamber/hooks/event` | Yetkili; 2 MiB gövde sınırı; boş olmayan mutlak `directory` ile `{ event, directory, sessionID?, data? }` doğrulanır; sunucu çalışma dizinine geri düşme yoktur. |
 | Eklenti üretimi | `<instance>/hooks/openchamber-hooks` | Yönetilen eklenti her örnek için yeniden üretilir; `OPENCHAMBER_AGENT_TOOL_URL` tanımlıyken harici köprü kurulumu pasiftir. |
 
 Doğrulama sınırları: kapsam başına en fazla 100 kanca, `^[A-Za-z0-9._-]{1,80}$` ile eşleşen benzersiz kimlikler, 1–120 kırpılmış karakter isim, 1–20.000 kırpılmış karakter komut, en fazla 500 karakter ve geçerli JavaScript düzenli ifadesi olan eşleyiciler, 1.000–300.000 ms zaman aşımı (varsayılan 60.000), katalogla sınırlı olaylar.
@@ -192,6 +228,10 @@ Doğrulama sınırları: kapsam başına en fazla 100 kanca, `^[A-Za-z0-9._-]{1,
 - Engelleyici geri çağırma hataları kapalı kalır; yalnızca gözlem geri çağırmaları ateşle-unut çalışır.
 - Model istek başlıkları kimlik bilgisi içerebildiği için iletilmez.
 - Arayüz kancaları `Ad (Olay)` adındaki paket sonekine göre gruplar; sonek geçerli bir olay adıysa paket grubu, değilse çevrilmiş Özel grubu kullanılır.
+- Tanımlar onaylardan önce yazılır; böylece başarısız tanım yazımı onayları değiştirmez, başarısız onay yazımı ise yeni tanımları onaysız bırakır (fail closed).
+- Bağlı worktree'ler (iç içe olanlar dahil) kancaları worktree checkout'unda çalıştırır; kayıtlı alt projeler, alt modüller ve ayrı git dizini düzenleri sahip proje kökünü korur.
+- Zaman aşımı düzenleyicisi milisaniye hassasiyetine kadar ondalık saniye kabul eder; böylece harici olarak saklanan `timeoutMs` değerleri düzenleme gidiş-dönüşünde korunur.
+- Yalnızca mesaj içeren `PermissionRequest` çıktısı mevcut etkiyi değiştirmeden mesajı günceller; çağıran `allow`/`ask` etkisi vermediyse yalnızca mesaj içeren sonuç döner.
 
 Tam gerekçeler ve olay eşleme tablosu: [`packages/web/server/lib/hooks/DOCUMENTATION.md`](../packages/web/server/lib/hooks/DOCUMENTATION.md).
 
@@ -199,30 +239,59 @@ Tam gerekçeler ve olay eşleme tablosu: [`packages/web/server/lib/hooks/DOCUMEN
 
 | Kontrol | Sonuç |
 | --- | --- |
-| `NODE_OPTIONS=--max-old-space-size=6144 PATH="/tmp/opencode/bun/node_modules/.bin:$PATH" bun run check:changed` | Geçti (tip kontrolü, lint, ölü kod, ratchet, dosya boyutu). Bu ortamda daha büyük heap gerekiyor. |
-| Odaklı arayüz testleri (`HooksPage.test.tsx` ve `hooks-settings.i18n.test.ts` üzerinde `bun test`) | 6 geçti, 0 başarısız, 2.469 `expect()` çağrısı. |
-| Odaklı sunucu testleri (`packages/web` altında kanca testleri ve opencode köprü/yapılandırma testleri için `bun x vitest run`) | 6 dosya, 107 test geçti. |
+| `NODE_OPTIONS=--max-old-space-size=6144 PATH="/tmp/opencode/bun/node_modules/.bin:$PATH" bun run check:changed` | Geçti: tip kontrolü, lint, ölü kod, ratchet ve dosya boyutu. Log: `/tmp/opencode/check-changed-final-full.log`. |
+| `bun run build` | Geçti: UI/web/VSCode/Electron derlemesi tamamlandı (`Done in 49.86s`). Log: `/tmp/opencode/build-final.log`. |
+| Odaklı sunucu testleri (`packages/web` altında kanca testleri ve OpenCode köprü/yapılandırma testleri için `bun x vitest run`) | 6 dosya, 110 test geçti. |
+| Odaklı arayüz testleri (`HooksPage.test.tsx` ve `hooks-settings.i18n.test.ts` üzerinde `bun test`) | 2 dosya, 9 test geçti, 2.478 `expect()` çağrısı. |
+| Tam testler (`LC_ALL=C LANG=C bun run test`) | scripts 72/72, sdk 47/47, ui 2.052/2.052, vscode 92/92; electron 128/129 dosya ve web 951/970 dosya geçti. Kalan hatalar ilgisiz ortam/paralel zaman aşımı testleri: electron `ssh-manager.test.mjs` sistemde `opencode` CLI olmamasını bekliyor ama `/usr/bin/opencode` var; web hataları cli stop, register-server-sources zaman aşımı, npm izinleri, dev-server page-probe zaman aşımları, git worktree arşivi ve shared contracts/settings ECONNREFUSED. Varsayılan `tr_TR.UTF-8` dili ayrıca `scripts/verify/stand.test.mjs` testini Git hata metni Türkçe olduğu için düşürüyor; `LC_ALL=C` ile geçiyor. Loglar: `/tmp/opencode/full-test-final-c.log`, `/tmp/opencode/web-test-final.log`. |
 | Worktree yeniden başlatması öncesi canlı geri çağırma kontrolleri | `UserPromptSubmit` → 200 `{"ran":3}`; `PreToolUse` → 200 `{"ran":2}`. |
-| Yeniden başlatma sonrası izole dev önizleme | API `3901` üzerinde `/health` hazır, yönetilen OpenCode `39767`; `/api/hooks` 15 global kanca döndürdü, tamamı onaylı ve etkin. |
-| Eklenti yükleme kontrolü | Yönetilen OpenCode `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` ve `openchamber-hooks` eklentilerini yükledi; o çalıştırmada eski global eklentiler yüklenmedi. |
-| Görsel arayüz kontrolü | Gruplanmış Kancalar sayfası yerel olarak `/tmp/opencode/hooks-grouped-preview.png` dosyasına kaydedildi (commit edilmedi). |
-| İzolasyon kontrolü | Paketli OpenChamber PID `99008` ve mevcut servis PID `93870` dokunulmadan kaldı. |
+| İzole dev önizleme | API `3901` üzerinde `/health` hazır, yönetilen OpenCode ayrılmış loopback portunda; `/api/hooks` 15 global kanca döndürdü, tamamı onaylı ve etkin (kanıt çekimi sonrası geri yüklendi). |
+| Eklenti yükleme kontrolü | Yönetilen OpenCode `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` ve `openchamber-hooks` eklentilerini yükledi; o izole çalıştırmada eski global eklentiler yüklenmedi. |
+| İzolasyon kontrolü | Mevcut servis PID `93870` dokunulmadı; izole önizleme `/tmp/opencode/openchamber-electron-preview` ve `/tmp/opencode/openchamber-electron-preview-ud` kullandı. |
+
+#### 6a. Runtime matrisi
+
+| Runtime | Ne çalıştırıldı ve görüldü |
+| --- | --- |
+| Web | Linux'ta izole önizlemeye (`http://127.0.0.1:5173`) karşı headless Chrome: Ayarlar > Kancalar açıldı; 5 paket grubu ve 15 kanca görüntülendi; Kanca ekle diyaloğu açıldı, boş gönderim `Ad gerekli.` doğrulaması verdi; proje yokken Proje kapsamı devre dışıydı. |
+| Desktop (Electron) | CDP portu `9333` üzerinden gerçek fare girdisiyle sürülen izole `electron:dev` penceresi: Ayarlar > Kancalar açıldı; 5 paket grubu ve 15 kanca görüntülendi; Kanca ekle diyaloğu açılıp kapatıldı. |
+| VS Code | `packages/vscode` kaynağı değişmedi. Ayarlar metadata kontrolü `hooks` için `visibleWeb: true`, `visibleVSCode: false` döndürdü; sayfa VS Code'da gizli kalıyor. |
+| Hosted mobil | `/mobile.html` üzerinde 390×844 headless Chrome: Ayarlar > Kancalar açıldı; 5 grup ve 15 kanca görüntülendi; yatay taşma yok. |
+| Capacitor mobil | Hosted mobil ile aynı paylaşılan mobil arayüz kodu; Capacitor kabuğu / iOS Simulator'da ayrıca çalıştırılmadı. |
+| Relay | Burada çalışmaz; relay kodu veya taşıması değişmedi. |
+
+#### 6b. Bağımsız inceleme
+
+İki bağımsız `review-changes` turu bloklayıcı bulgu vermedi. İlk tur yedi küçük sorun bildirdi (zaman aşımı milisaniye gidiş-dönüşü, iç içe bağlı worktree çalışma dizini, onay/tanım yazım sırası, kayıt sırasında açık kalan kontroller, bayat proje kapsamı durumu, geri çağırma dizini geri düşmesi ve yalnızca mesaj içeren izin çıktısı); tümü `fix(hooks): harden runtime edge cases` ve `fix(ui): handle hook settings edge cases` commit'lerinde regresyon testleriyle düzeltildi. Doğrulama turu yedisini de onayladı ve iki küçük takip sorunu bildirdi (alt modül/ayrı git dizini ve kayıtlı alt proje çalışma dizini koruması, ayrıca çift dilli belgede hâlâ isteğe bağlı `directory` görünmesi); ikisi de testler ve bu belge güncellemesiyle düzeltildi.
+
+#### 6c. Görsel kanıtlar (yerel, commit edilmedi)
+
+Güncel özellik HEAD'inden izole önizlemede İngilizce arayüzle 1440×1100 (geniş) ve 390×844 (dar), açık ve koyu temalarda alındı. Onaysız kanca durumları geçici bir `lint-check (PostToolUse)` tanımıyla yakalandı; onay uyarısı, satırdaki uyarı etiketi ve onay diyaloğu görüntülendi, ardından orijinal kancalar ve onaylar geri yüklendi. Ayarlar > Kancalar yeni bir sayfa olduğu için anlamlı bir önceki durum ekran görüntüsü yoktur.
+
+- `/tmp/opencode/hooks-evidence/wide-light-hooks.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-hooks.png`
+- `/tmp/opencode/hooks-evidence/wide-light-add-dialog.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-approval-warning.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-approval-row.png`
+- `/tmp/opencode/hooks-evidence/wide-dark-approval-dialog.png`
+- `/tmp/opencode/hooks-evidence/narrow-light-hooks.png`
+- `/tmp/opencode/hooks-evidence/narrow-light-hooks-list.png`
+- `/tmp/opencode/hooks-evidence/narrow-dark-hooks.png`
+- `/tmp/opencode/hooks-evidence/narrow-dark-hooks-list.png`
+- `/tmp/opencode/hooks-evidence/narrow-dark-add-dialog.png`
+
+PR açmadan önce `node scripts/pr-evidence.mjs` ile yükle; ekran görüntüsü, video veya logları dala asla commit etme.
 
 İzole önizleme ayarları: veri `/tmp/opencode/openchamber-electron-preview`, kullanıcı verisi `/tmp/opencode/openchamber-electron-preview-ud`, host `127.0.0.1`, arayüz `5173`, API `3901`, izole `OPENCODE_CONFIG_DIR=/tmp/opencode/openchamber-electron-preview/opencode-config`.
 
 ### 7. PR açmadan önce kalan işler
 
-1. Tamamlanan diff için bağımsız `review-changes` incelemesini çalıştır ve bulguları gider.
-2. [`CONTRIBUTING.md`](../CONTRIBUTING.md) uyarınca ilgili issue durumunu ve kabul kapsamını kontrol et: yeni özellik davranışı için kabul edilmiş özellik isteği veya bakımcı onaylı kapsam gerekir; `Fixes #N` ya da `Part of #N` bağla.
-3. Son birleştirilmiş PR'ları incele ve [`PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) şablonunu tam uygula.
-4. Çalışan bir derlemede çalışma zamanı matrisini tamamla:
-   - Web ve Desktop Electron: değişen Ayarlar yolunu çalıştır ve görüleni kaydet.
-   - VS Code: Kancalar sayfasının gizli kaldığını doğrula.
-   - Hosted mobil / Capacitor mobil: iddia edilecekse mobil Ayarlar gezintisini çalıştır; aksi halde paylaşılan arayüzün aynı kod olduğunu ve nerede çalıştırıldığını belirt.
-   - Relay: son diff relay koduna dokunmuyorsa burada çalışmadığını belirt.
-5. Güncel HEAD için görsel kanıtları yenile: geniş/dar ayarlar durumları, açık/koyu temalar, gruplanmış liste, diyaloglar ve onay durumu. Ekran görüntülerini/videoları `node scripts/pr-evidence.mjs` ile yükle; görsel, video veya günlükleri dala asla commit etme.
-6. İnceleme düzeltmelerinden sonra gerekli kontrolleri son HEAD üzerinde yeniden çalıştır.
-7. Düzeltmeleri `feat/hook-management` dalında yeni commit'ler olarak tut (`main` asla), itme/PR açma yalnızca yetkiyle yapılır.
+1. [`CONTRIBUTING.md`](../CONTRIBUTING.md) uyarınca issue bağlantısını ve kabul kapsamını netleştir: yeni özellik davranışı için kabul edilmiş özellik isteği veya bakımcı onaylı kapsam gerekir; `Fixes #N` ya da `Part of #N` bağla. Public GitHub aramasında eşleşen kabul edilmiş issue bulunamadı ve `gh` CLI kimlik doğrulaması şu anda geçersiz.
+2. GitHub kimlik doğrulaması geçerli olunca yerel görsel kanıtları `node scripts/pr-evidence.mjs` ile yükle veya PR açıklamasına elle ekle; dala asla commit etme.
+3. Capacitor kabuğu ayrıca iddia edilecekse Capacitor kabuğu / iOS Simulator'da çalıştır; şu anda paylaşılan mobil arayüz hosted mobil `/mobile.html` üzerinden doğrulandı.
+4. Son birleştirilmiş PR'ları incele (kontrol edilen örnekler: #9524, #9526) ve [`PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) şablonunu tam uygula: What and why, Affected surfaces/runtime matrisi, Validation, Live run, Visual evidence, Known problems.
+5. `feat/hook-management` dalını fork'a push et ve cross-repo PR'ı `openchamber/openchamber` base `main` hedefine yalnızca yetkiyle aç.
+6. Daha sonraki düzeltmeleri `feat/hook-management` dalında tut (`main` asla) ve son HEAD üzerinde gerekli kontrolleri yeniden çalıştır.
 
 ### 7a. Commit paketleri
 
@@ -234,6 +303,9 @@ Dal, incelenebilir commit'lere bölünmüştür:
 4. `feat(i18n): add hooks settings translations` — 17 dil kataloğu ve anahtar/yer tutucu eşlik testi.
 5. `feat(ui): add Hooks settings page with package grouping` — Ayarlar arayüzü, API istemcisi, hedefe bağlı durum, gezinti/arama/üst veri bağlantıları ve arayüz testleri.
 6. `docs(hooks): add bilingual development and PR handoff` — bu çift dilli geliştirme/PR kaydı.
+7. `fix(hooks): harden runtime edge cases` — sunucu inceleme düzeltmeleri: worktree çalışma dizini, yazım sırası, geri çağırma dizini, yalnızca mesaj izin davranışı, testler ve modül belgeleri.
+8. `fix(ui): handle hook settings edge cases` — zaman aşımı hassasiyeti ve doğrulama metinleri, kayıt sırasında kontroller, proje kapsamı sıfırlama, testler.
+9. `docs(hooks): record review, runtime matrix and visual evidence` — bu son çift dilli teslim güncellemesi.
 
 ### 8. Dosya haritası
 
@@ -252,8 +324,8 @@ Dal, incelenebilir commit'lere bölünmüştür:
 
 ### 9. Bilinen açık işler
 
-- Önemsiz olmayan kodu yayınlamadan önce bağımsız inceleme hâlâ zorunlu.
-- PR kabulü için görsel kanıtlar eksik (yalnızca bir yerel gruplanmış ekran görüntüsü var; öncesi/sonrası ve açık/koyu/dar seti henüz yok).
-- VS Code ve mobil runtime satırları bu worktree'de henüz canlı çalıştırılmadı.
-- Özellik issue bağlantısı / kabul edilmiş özellik isteği bu belgeye henüz kaydedilmedi.
-- Değişiklikler `feat/hook-management` dalında commit edildi; `main` `e4c510179` konumunda dokunulmadan duruyor.
+- Issue bağlantısı / kabul edilmiş özellik isteği veya bakımcı onaylı kapsam hâlâ bekliyor; public aramada eşleşen kabul edilmiş issue bulunamadı.
+- `gh` CLI kimlik doğrulaması geçersiz; bu yüzden `node scripts/pr-evidence.mjs` yüklemesi ve CLI ile PR açma, yeniden kimlik doğrulanana veya GitHub arayüzü elle kullanılana kadar engelli.
+- Capacitor mobil / iOS Simulator kabuğu ayrıca çalıştırılmadı; paylaşılan mobil arayüz hosted mobil `/mobile.html` üzerinden doğrulandı.
+- Uygulanan özellikte veya incelemede bloklayıcı sorun kalmadı; yukarıdaki tam test hataları ilgisiz ortam/test varsayımlarıdır.
+- Değişiklikler `feat/hook-management` dalında commit edildi; `main` `e4c510179` konumunda dokunulmadan duruyor. Push/PR yapılmadı.
