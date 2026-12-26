@@ -134,11 +134,9 @@ jobs:
           if [[ "$conflict_count" -gt 0 ]]; then
             title="Upstream release merge conflict: $TAG"
             reason="Merge conflict in $conflict_count file(s)."
-            next_step="Resolve the listed conflicts on the target branch and start a new workflow run."
           else
             title="Upstream release merge failed: $TAG"
             reason="Git merge failed (exit $merge_status) without unmerged files."
-            next_step="Inspect the workflow log, fix the merge error, and start a new workflow run."
           fi
 
           if git merge --abort >/dev/null 2>&1; then
@@ -152,18 +150,14 @@ jobs:
           body_file="$RUNNER_TEMP/merge-conflict-issue.md"
           {
             printf '%s\n\n' "$reason"
-            printf -- '- Upstream release: [%s](https://github.com/%s/releases/tag/%s)\n' "$TAG" "$UPSTREAM_REPOSITORY" "$TAG"
-            printf -- '- Target branch: %s\n' "$TARGET_BRANCH"
-            printf -- '- Workflow log: %s\n\n' "$run_url"
             if [[ "$conflict_count" -gt 0 ]]; then
-              printf 'Conflicting files:\n\n'
               printf '%s\n' "$conflict_preview" | sed 's/^/    /'
               if [[ "$conflict_count" -gt 20 ]]; then
-                printf '\n%d more files; see the workflow log.\n' "$((conflict_count - 20))"
+                printf '\n%d more files; see the log.\n' "$((conflict_count - 20))"
               fi
               printf '\n'
             fi
-            printf '%s\n\n**Next step:** %s\n' "$merge_result" "$next_step"
+            printf '[Workflow log](%s)\n' "$run_url"
           } > "$body_file"
 
           if existing_issue=$(gh issue list --repo "$FORK_REPOSITORY" --state open --limit 100 --json number,title \
