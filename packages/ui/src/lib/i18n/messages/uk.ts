@@ -45,6 +45,7 @@ import { openCodeProxyI18n } from './opencode-proxy.i18n';
 import { workStatusAccountsI18n } from './work-status-accounts.i18n';
 import { workStatusLayoutI18n } from './work-status-layout.i18n';
 import { compactionSettingsI18n } from './compaction-settings.i18n';
+import { hooksSettingsI18n } from './hooks-settings.i18n';
 import { usageAccountSourceI18n } from './usage-account-source.i18n';
 import { heapSnapshotI18n } from './heap-snapshot.i18n';
 import { consoleBudgetsI18n } from './console-budgets.i18n';
@@ -301,6 +302,7 @@ export const dict: Record<I18nKey, string> = {
   ...workStatusAccountsI18n.uk,
   ...workStatusLayoutI18n.uk,
   ...compactionSettingsI18n.uk,
+  ...hooksSettingsI18n.uk,
   ...usageAccountSourceI18n.uk,
   ...heapSnapshotI18n.uk,
   ...consoleBudgetsI18n.uk,
