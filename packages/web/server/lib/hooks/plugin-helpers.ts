@@ -536,7 +536,7 @@ const enforceHookContextCaps = (protectedEntry) => {
   }
 }
 
-const clearHookSession = (sessionID) => {
+const clearHookSession = (sessionID, keepPrompts = false) => {
   if (typeof sessionID !== "string" || !sessionID) return
   bumpSessionEpoch(sessionID)
   const entry = hookPendingContext.sessions.get(sessionID)
@@ -547,6 +547,7 @@ const clearHookSession = (sessionID) => {
   for (const [key, tool] of Array.from(hookPendingContext.tools)) {
     if (tool && tool.sessionID === sessionID) removeToolEntry(key, tool)
   }
+  if (keepPrompts) return
   for (const [key, prompt] of Array.from(hookPendingContext.prompts)) {
     if (prompt && prompt.sessionID === sessionID) removePromptEntry(key, prompt)
   }

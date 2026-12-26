@@ -1,7 +1,9 @@
 export const HOOKS_PROMPT_CONTEXT_HELPERS = String.raw`
 
 if (!(hookPendingContext.cancelledPrompts instanceof Map)) hookPendingContext.cancelledPrompts = new Map()
+if (!(hookPendingContext.clearedPromptSessions instanceof Map)) hookPendingContext.clearedPromptSessions = new Map()
 const HOOKS_MAX_CANCELLED_PROMPTS = 1000
+const HOOKS_MAX_CLEARED_PROMPT_SESSIONS = 1000
 
 const promptContextKey = (sessionID, messageID) => JSON.stringify([String(sessionID || ""), String(messageID || "")])
 
@@ -26,13 +28,45 @@ const pruneCancelledPromptContexts = () => {
   }
 }
 
-const rememberPromptContext = (sessionID, messageID, context, expectedEpoch) => {
+const pruneClearedPromptSessions = () => {
+  const now = Date.now()
+  for (const [sessionID, expiresAt] of Array.from(hookPendingContext.clearedPromptSessions)) {
+    if (typeof expiresAt !== "number" || expiresAt <= now) hookPendingContext.clearedPromptSessions.delete(sessionID)
+  }
+  while (hookPendingContext.clearedPromptSessions.size > HOOKS_MAX_CLEARED_PROMPT_SESSIONS) {
+    const oldest = hookPendingContext.clearedPromptSessions.keys().next().value
+    if (oldest === undefined) break
+    hookPendingContext.clearedPromptSessions.delete(oldest)
+  }
+}
+
+const promptSessionCleared = (sessionID) => {
+  if (typeof sessionID !== "string" || !sessionID) return false
+  const expiresAt = hookPendingContext.clearedPromptSessions.get(sessionID)
+  if (typeof expiresAt !== "number") return false
+  if (expiresAt <= Date.now()) {
+    hookPendingContext.clearedPromptSessions.delete(sessionID)
+    return false
+  }
+  return true
+}
+
+const markPromptSessionCleared = (sessionID) => {
+  if (typeof sessionID !== "string" || !sessionID) return
+  pruneClearedPromptSessions()
+  hookPendingContext.clearedPromptSessions.delete(sessionID)
+  hookPendingContext.clearedPromptSessions.set(sessionID, Date.now() + HOOKS_CONTEXT_TTL_MS)
+  pruneClearedPromptSessions()
+}
+
+const rememberPromptContext = (sessionID, messageID, context) => {
   if (typeof sessionID !== "string" || !sessionID) return
   if (typeof messageID !== "string" || !messageID) return
   if (typeof context !== "string" || !context) return
-  if (typeof expectedEpoch === "number" && sessionEpoch(sessionID) !== expectedEpoch) return
   pruneHookPendingContext()
   pruneCancelledPromptContexts()
+  pruneClearedPromptSessions()
+  if (promptSessionCleared(sessionID)) return
   const key = promptContextKey(sessionID, messageID)
   if (hookPendingContext.cancelledPrompts.has(key)) return
   const text = trimHookContext(context)
@@ -58,6 +92,7 @@ const removePromptContext = (sessionID, messageID) => {
   if (typeof messageID !== "string" || !messageID) return
   pruneHookPendingContext()
   pruneCancelledPromptContexts()
+  pruneClearedPromptSessions()
   const key = promptContextKey(sessionID, messageID)
   const entry = hookPendingContext.prompts.get(key)
   if (entry) removePromptEntry(key, entry)
@@ -81,6 +116,8 @@ const takePromptContexts = (sessionID, userMessageIDs) => {
   const lastUserMessageID = userMessageIDs[userMessageIDs.length - 1]
   const olderUserMessageIDs = new Set(userMessageIDs.slice(0, -1))
   pruneHookPendingContext()
+  pruneCancelledPromptContexts()
+  pruneClearedPromptSessions()
   const matches = []
   for (const [key, entry] of Array.from(hookPendingContext.prompts)) {
     if (!entry || entry.sessionID !== sessionID) continue
@@ -92,13 +129,31 @@ const takePromptContexts = (sessionID, userMessageIDs) => {
     matches.push({ key, entry })
   }
   matches.sort((left, right) => left.entry.order - right.entry.order)
-  const contexts = []
-  for (const { key, entry } of matches) {
-    const context = typeof entry.context === "string" ? entry.context : ""
-    removePromptEntry(key, entry)
-    if (context) contexts.push(context)
+  return matches.flatMap(({ entry }) => typeof entry.context === "string" && entry.context ? [entry.context] : [])
+}
+
+const appendPromptContextParts = (event, contexts) => {
+  if (!event || !Array.isArray(event.messages) || !Array.isArray(contexts) || contexts.length === 0) return
+  let index = -1
+  for (let cursor = event.messages.length - 1; cursor >= 0; cursor -= 1) {
+    const message = event.messages[cursor]
+    if (message && message.role === "user" && Array.isArray(message.content)) {
+      index = cursor
+      break
+    }
   }
-  return contexts
+  if (index < 0) return
+  const message = event.messages[index]
+  const content = message.content.slice()
+  let changed = false
+  for (const context of contexts) {
+    if (typeof context !== "string" || !context) continue
+    if (content.some((part) => part && part.type === "text" && part.text === context)) continue
+    content.push({ type: "text", text: context })
+    changed = true
+  }
+  if (!changed) return
+  event.messages[index] = { ...message, content }
 }
 
 const callHooks = async (callback, body) => {

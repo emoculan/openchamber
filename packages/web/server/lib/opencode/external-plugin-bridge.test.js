@@ -934,12 +934,12 @@ describe('external-plugin-bridge', () => {
       });
       expect(prompt.prompt.text).toBe('hi');
       mock.setSessionContextMessages([{ id: 'msg_1', type: 'user', text: 'hi' }]);
-      const contextDraft = { sessionID: 'ses_1', messages: [] };
+      const contextDraft = { sessionID: 'ses_1', messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] };
       await mock.getRequestHook('context')(contextDraft);
-      expect(contextDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'ctx' }] }]);
-      const repeatedDraft = { sessionID: 'ses_1', messages: [] };
-      await mock.getRequestHook('context')(repeatedDraft);
-      expect(repeatedDraft.messages).toEqual([]);
+      expect(contextDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'ctx' }] }]);
+      const retryDraft = { sessionID: 'ses_1', messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] };
+      await mock.getRequestHook('context')(retryDraft);
+      expect(retryDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'ctx' }] }]);
 
       process.env.OPENCHAMBER_AGENT_TOOL_URL = 'http://127.0.0.1:1/api/openchamber/agent-tool';
       fetchMock.mockClear();

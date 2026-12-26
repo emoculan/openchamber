@@ -55,7 +55,6 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
       await ctx.session.hook("prompt", async (event) => {
         const callback = activeHooksCallback()
         if (!callback) return
-        const epoch = sessionEpoch(event.sessionID)
         const agent = await resolveHookAgent(event)
         const builder = createHookInputBuilder()
         const data = {
@@ -76,7 +75,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
           throw new Error(answer.blocked.reason)
         }
         if (!incomplete && typeof answer.additionalContext === "string" && answer.additionalContext) {
-          rememberPromptContext(event.sessionID, event.messageID, answer.additionalContext, epoch)
+          rememberPromptContext(event.sessionID, event.messageID, answer.additionalContext)
         }
       })
       try {
@@ -97,9 +96,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
             if (message && message.type === "user" && typeof message.id === "string" && message.id) userMessageIDs.push(message.id)
           }
           const contexts = takePromptContexts(sessionID, userMessageIDs)
-          for (const text of contexts) {
-            event.messages.push({ role: "user", content: [{ type: "text", text }] })
-          }
+          appendPromptContextParts(event, contexts)
         })
       } catch {}
       try {
@@ -248,8 +245,12 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         for await (const event of ctx.event.subscribe({ types: ["session.created", "session.deleted", "session.execution.interrupted", "session.execution.failed", "session.inbox.cancelled"] })) {
           const data = event.data && typeof event.data === "object" ? event.data : {}
           const sessionID = typeof data.sessionID === "string" ? data.sessionID : undefined
-          const isCleanupEvent = event.type === "session.deleted" || event.type === "session.execution.interrupted" || event.type === "session.execution.failed"
-          if (isCleanupEvent) clearHookSession(sessionID)
+          if (event.type === "session.deleted") {
+            clearHookSession(sessionID)
+            markPromptSessionCleared(sessionID)
+          } else if (event.type === "session.execution.interrupted" || event.type === "session.execution.failed") {
+            clearHookSession(sessionID, true)
+          }
           if (event.type === "session.inbox.cancelled") {
             removePromptContext(sessionID, typeof data.inboxID === "string" ? data.inboxID : undefined)
             continue
