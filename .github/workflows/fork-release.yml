@@ -127,34 +127,55 @@ jobs:
             exit 0
           fi
 
-          conflicts=$(git diff --name-only --diff-filter=U || true)
-          status=$(git status --short || true)
-          recent=$(git log --oneline -10 || true)
-          merge_log=$(printf '%s\n' "$merge_output" | tail -n 80)
-          git merge --abort >/dev/null 2>&1 || true
+          conflicts=$(git diff --name-only --diff-filter=U)
+          conflict_count=$(printf '%s\n' "$conflicts" | awk 'NF { n++ } END { print n+0 }')
+          conflict_preview=$(printf '%s\n' "$conflicts" | awk 'NR <= 20 { print substr($0, 1, 240) (length($0) > 240 ? "..." : "") }')
 
-          title="Upstream release merge conflict: $TAG"
-          body_file="$RUNNER_TEMP/merge-conflict-issue.md"
-          {
-            printf 'Automatic sync of upstream release `%s` into `%s` stopped because the merge conflicted.\n\n' "$TAG" "$TARGET_BRANCH"
-            printf -- '- Upstream release: https://github.com/%s/releases/tag/%s\n' "$UPSTREAM_REPOSITORY" "$TAG"
-            printf -- '- Workflow run: %s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
-            printf 'Conflicting files:\n\n```\n%s\n```\n\n' "${conflicts:-<none>}"
-            printf 'Merge status:\n\n```\n%s\n```\n\n' "${status:-<empty>}"
-            printf 'Recent commits:\n\n```\n%s\n```\n\n' "${recent:-<none>}"
-            printf 'Merge output (last 80 lines):\n\n```\n%s\n```\n\n' "${merge_log:-<empty>}"
-            printf 'The merge was aborted and nothing was pushed. Resolve the conflict in `%s` and re-run the workflow.\n' "$TARGET_BRANCH"
-          } > "$body_file"
-
-          existing_issue=$(gh issue list --repo "$FORK_REPOSITORY" --state open --limit 100 --json number,title \
-            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1 || true)
-          if [[ -n "$existing_issue" ]]; then
-            echo "Merge conflict for $TAG is already tracked in issue #$existing_issue; nothing was pushed."
+          if [[ "$conflict_count" -gt 0 ]]; then
+            title="Upstream release merge conflict: $TAG"
+            reason="Merge conflict in $conflict_count file(s)."
+            next_step="Resolve the listed conflicts on the target branch and start a new workflow run."
           else
-            gh issue create --repo "$FORK_REPOSITORY" --title "$title" --body-file "$body_file"
+            title="Upstream release merge failed: $TAG"
+            reason="Git merge failed (exit $merge_status) without unmerged files."
+            next_step="Inspect the workflow log, fix the merge error, and start a new workflow run."
           fi
 
-          echo "::error::Upstream release $TAG conflicts with $TARGET_BRANCH; merge aborted and nothing was pushed."
+          if git merge --abort >/dev/null 2>&1; then
+            merge_result="Merge aborted; nothing was pushed."
+          else
+            merge_result="Merge abort did not complete; nothing was pushed."
+          fi
+          echo "::error::$reason $merge_result"
+
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          body_file="$RUNNER_TEMP/merge-conflict-issue.md"
+          {
+            printf '%s\n\n' "$reason"
+            printf -- '- Upstream release: [%s](https://github.com/%s/releases/tag/%s)\n' "$TAG" "$UPSTREAM_REPOSITORY" "$TAG"
+            printf -- '- Target branch: %s\n' "$TARGET_BRANCH"
+            printf -- '- Workflow log: %s\n\n' "$run_url"
+            if [[ "$conflict_count" -gt 0 ]]; then
+              printf 'Conflicting files:\n\n'
+              printf '%s\n' "$conflict_preview" | sed 's/^/    /'
+              if [[ "$conflict_count" -gt 20 ]]; then
+                printf '\n%d more files; see the workflow log.\n' "$((conflict_count - 20))"
+              fi
+              printf '\n'
+            fi
+            printf '%s\n\n**Next step:** %s\n' "$merge_result" "$next_step"
+          } > "$body_file"
+
+          if existing_issue=$(gh issue list --repo "$FORK_REPOSITORY" --state open --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"$title\")] | .[0].number // empty"); then
+            if [[ -n "$existing_issue" ]]; then
+              echo "Merge failure already tracked in issue #$existing_issue."
+            elif ! gh issue create --repo "$FORK_REPOSITORY" --title "$title" --body-file "$body_file"; then
+              echo "::warning::Could not create the merge failure issue. See the log above."
+            fi
+          else
+            echo "::warning::Could not check existing issues; skipping issue creation to avoid duplicates."
+          fi
           exit 1
 
       - name: Push merged branch
