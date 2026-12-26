@@ -3518,7 +3518,7 @@ describe("forkFromMessage composer restore", () => {
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const forkedSession: Session = { ...sourceSession, id: "session-fork", title: "Forked session" }
+  const forkedSession: Session = { ...sourceSession, id: "session-fork", title: "Forked session", metadata: { openchamber: {} } }
   const textPart: Part = {
     id: "part-text",
     sessionID: sourceSession.id,
@@ -3695,7 +3695,7 @@ describe("forkAfterMessage", () => {
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 1 },
   }
-  const forkedSession: Session = { ...sourceSession, id: "session-fork", title: "Forked session" }
+  const forkedSession: Session = { ...sourceSession, id: "session-fork", title: "Forked session", metadata: { openchamber: {} } }
   // SAFETY: forkAfterMessage reads only id and role; the rest of the message shape is irrelevant here.
   const message = (id: string, role: "user" | "assistant" | "compaction") => ({ id, role, sessionID: sourceSession.id, time: { created: 1 } }) as Message
   const transcript = [
@@ -4167,7 +4167,7 @@ describe("forkFromLastCompletedTurn", () => {
     replyCalls.length = 0
     selectedSessions.length = 0
     runtimeKey = "fork-runtime"
-    sessionForkResult = { ...sourceSession, id: "session-fork" }
+    sessionForkResult = { ...sourceSession, id: "session-fork", metadata: { openchamber: {} } }
     sessionForkError = null
     beforeSessionForkResolve = null
   })
