@@ -1,0 +1,197 @@
+import { z } from 'zod';
+import { HOOK_EVENT_NAMES, HookValidationError } from './events.js';
+import type { HookEventName } from './events.js';
+import { HOOKS_EVENT_ROUTE } from './plugin.js';
+import { HookStorageError } from './runtime.js';
+import type { HookProject, HooksRuntime, HookScope } from './runtime.js';
+import type { HookRunResult, HookRunner } from './runner.js';
+import type { JsonValue } from '../magic-prompts/runtime.js';
+import type { Application, ExpressFactory, QueryValue, Request, RequestHandler } from '../shared/http-contracts.js';
+
+class RequestError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, message: string, code: string) {
+    super(message);
+    this.name = 'RequestError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const isQueryString = (value: QueryValue | undefined): value is string => typeof value === 'string';
+
+const singleQueryValue = (value: QueryValue | undefined, name: string) => {
+  if (value === undefined) return undefined;
+  const single = isQueryString(value) ? value.trim() : '';
+  if (!single) throw new RequestError(400, `${name} must be one non-empty value`, 'invalid_selector');
+  return single;
+};
+
+const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() => z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  z.array(jsonValueSchema),
+  z.record(z.string(), jsonValueSchema),
+]));
+const jsonObjectSchema = z.record(z.string(), jsonValueSchema);
+const saveBodySchema = z.object({
+  hooks: z.array(jsonValueSchema),
+  approveIds: z.array(z.string()).optional(),
+});
+
+const firstIssueMessage = (error: z.ZodError) => error.issues[0]?.message ?? 'is invalid';
+
+const errorResponse = (error: Error | null, fallbackMessage: string) => {
+  if (error instanceof RequestError) {
+    return { status: error.status, body: { error: error.message, code: error.code } };
+  }
+  if (error instanceof HookValidationError) {
+    return { status: 400, body: { error: error.message, code: 'invalid_hook' } };
+  }
+  if (error instanceof HookStorageError) {
+    return { status: 409, body: { error: error.message, code: error.code } };
+  }
+  return {
+    status: 500,
+    body: { error: error?.message ? error.message : fallbackMessage },
+  };
+};
+
+export interface HooksRouteDependencies {
+  runtime: HooksRuntime;
+}
+
+export const registerHooksRoutes = (app: Application, { runtime }: HooksRouteDependencies) => {
+  app.get('/api/hooks', async (req, res) => {
+    try {
+      const projectId = singleQueryValue(req.query?.projectId, 'projectId');
+      const project = projectId ? await runtime.findProject(projectId) : null;
+      if (projectId && !project) return res.status(404).json({ error: 'Project not found', code: 'project_not_found' });
+      return res.json(await runtime.listView(project));
+    } catch (cause) {
+      const mapped = errorResponse(cause instanceof Error ? cause : null, 'Failed to load hooks');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+
+  app.put('/api/hooks', async (req, res) => {
+    try {
+      const projectId = singleQueryValue(req.query?.projectId, 'projectId');
+      const scopeValue = singleQueryValue(req.query?.scope, 'scope');
+      if (scopeValue !== undefined && scopeValue !== 'global' && scopeValue !== 'project') {
+        throw new RequestError(400, 'scope must be "global" or "project"', 'invalid_selector');
+      }
+      if (scopeValue === 'project' && !projectId) {
+        throw new RequestError(400, 'projectId is required for the project scope', 'invalid_selector');
+      }
+      if (projectId !== undefined && scopeValue === undefined) {
+        throw new RequestError(400, 'scope is required with projectId', 'invalid_selector');
+      }
+
+      const body = jsonObjectSchema.safeParse(req.body);
+      if (!body.success) throw new HookValidationError('Request body must be an object');
+      if ('scope' in body.data || 'projectId' in body.data) {
+        throw new RequestError(400, 'scope and projectId belong in the query string', 'invalid_selector');
+      }
+      const parsedBody = saveBodySchema.safeParse(body.data);
+      if (!parsedBody.success) throw new HookValidationError(firstIssueMessage(parsedBody.error));
+
+      const scope: HookScope = scopeValue === 'project' ? 'project' : 'global';
+      let project: HookProject | null = null;
+      if (projectId) {
+        project = await runtime.findProject(projectId);
+        if (!project) throw new RequestError(404, 'Project not found', 'project_not_found');
+      }
+
+      const saved = await runtime.saveScope({
+        scope,
+        project: scope === 'project' ? project : null,
+        hooks: parsedBody.data.hooks,
+        approveIds: parsedBody.data.approveIds,
+      });
+      if (scope === 'global' && project) {
+        return res.json(await runtime.listView(project));
+      }
+      return res.json(saved);
+    } catch (cause) {
+      const mapped = errorResponse(cause instanceof Error ? cause : null, 'Failed to save hooks');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+};
+
+const hookCallbackRequestSchema = z.object({
+  event: z.enum(HOOK_EVENT_NAMES),
+  directory: z.string().min(1).optional(),
+  sessionID: z.string().min(1).optional(),
+  data: jsonObjectSchema.optional(),
+});
+
+const callbackResponse = (event: HookEventName, result: HookRunResult) => {
+  switch (event) {
+    case 'UserPromptSubmit':
+      return {
+        ran: result.ran,
+        blocked: result.blocked,
+        additionalContext: result.additionalContext,
+      };
+    case 'PreToolUse':
+      return {
+        ran: result.ran,
+        blocked: result.blocked,
+        updatedInput: result.hasUpdatedInput ? result.updatedInput : undefined,
+      };
+    case 'PermissionRequest':
+      return {
+        ran: result.ran,
+        effect: result.permission?.effect,
+        message: result.permission?.message,
+      };
+    default:
+      return { ran: result.ran };
+  }
+};
+
+export interface HookCallbackRouteDependencies {
+  authorizeRequest: (req: Pick<Request, 'socket' | 'headers'>) => boolean;
+  runtime: HooksRuntime;
+  runner: HookRunner;
+  fallbackWorkingDirectory?: () => string;
+}
+
+export const registerHookCallbackRoute = (
+  app: Application,
+  express: Pick<ExpressFactory, 'json'>,
+  { authorizeRequest, runtime, runner, fallbackWorkingDirectory = () => process.cwd() }: HookCallbackRouteDependencies,
+) => {
+  const authorize: RequestHandler = (req, res, next) => {
+    if (!authorizeRequest(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    next();
+  };
+  app.post(HOOKS_EVENT_ROUTE, authorize, express.json({ limit: '2mb' }), async (req, res) => {
+    const parsed = hookCallbackRequestSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid hook event' });
+    try {
+      const { hooks, workingDirectory } = await runtime.resolveEffectiveHooks(parsed.data.directory ?? null);
+      if (hooks.length === 0) return res.json({ ran: 0 });
+      const runInput = {
+        event: parsed.data.event,
+        directory: parsed.data.directory ?? null,
+        workingDirectory: workingDirectory ?? fallbackWorkingDirectory(),
+        data: parsed.data.data ?? {},
+      };
+      if (parsed.data.sessionID) Object.assign(runInput, { sessionID: parsed.data.sessionID });
+      const result = await runner.run(hooks, runInput);
+      return res.json(callbackResponse(parsed.data.event, result));
+    } catch {
+      return res.status(500).json({ error: 'Hook evaluation failed' });
+    }
+  });
+};
