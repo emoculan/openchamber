@@ -55,6 +55,8 @@ type RecordedRequest = {
   body: { hooks?: TestHook[]; approveIds?: string[] } | null;
 };
 
+type DeferredRelease = { current: (() => void) | null };
+
 type FetchOverride = (request: {
   url: URL;
   method: string;
@@ -422,4 +424,100 @@ test('keeps the project selector reachable after choosing the global target', as
   });
   await flush();
   expect(document.body.querySelector('[aria-label="Switch project"]')).not.toBeNull();
+});
+
+test('preserves a non-whole timeout value when editing a hook', async () => {
+  requests.length = 0;
+  fetchOverride = null;
+  await act(async () => {
+    useProjectsStore.setState({ projects: [], activeProjectId: null });
+    selectSettingsTarget('opencode', null, null);
+  });
+  state = stateFor([hook({ timeoutMs: 1500, approved: true })]);
+  await renderPage();
+
+  const editButton = document.querySelector<HTMLButtonElement>('[data-hook-id="h1"] button');
+  if (!editButton) throw new Error('Hook row button missing');
+  await act(async () => editButton.click());
+
+  const timeoutInput = document.querySelector('#hook-editor-timeout');
+  const nameInput = document.querySelector('#hook-editor-name');
+  if (!(timeoutInput instanceof HTMLInputElement) || !(nameInput instanceof HTMLInputElement)) throw new Error('Editor fields missing');
+  expect(timeoutInput.value).toBe('1.5');
+  await act(async () => setFieldValue(nameInput, 'Guard renamed'));
+
+  const form = document.querySelector('[data-slot="dialog-content"] form');
+  if (!(form instanceof HTMLFormElement)) throw new Error('Editor form missing');
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await flush();
+
+  const put = requests.filter((entry) => entry.method === 'PUT').at(-1);
+  expect(put?.body?.hooks?.[0]).toMatchObject({ name: 'Guard renamed', timeoutMs: 1500 });
+});
+
+test('disables hook editing and adding while a save is in flight', async () => {
+  requests.length = 0;
+  await act(async () => {
+    useProjectsStore.setState({ projects: [], activeProjectId: null });
+    selectSettingsTarget('opencode', null, null);
+  });
+  state = stateFor([hook({ approved: true })]);
+  const releaseRef: DeferredRelease = { current: null };
+  fetchOverride = ({ method }) => {
+    if (method !== 'PUT') return null;
+    return new Promise<Response>((resolve) => {
+      releaseRef.current = () => resolve(Response.json(state));
+    });
+  };
+  await renderPage();
+
+  const switches = [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')];
+  await act(async () => switches[0].click());
+  await flush();
+  const release = releaseRef.current;
+  if (!release) throw new Error('PUT did not start');
+  expect(buttonsWithText('Add hook')[0]?.disabled).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>('[data-hook-id="h1"] button')?.disabled).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>('[aria-label="Actions for Guard"]')?.disabled).toBe(true);
+
+  await act(async () => { release(); });
+  await flush();
+  fetchOverride = null;
+  expect(buttonsWithText('Add hook')[0]?.disabled).toBe(false);
+});
+
+test('resets project scope when the selected target has no project', async () => {
+  requests.length = 0;
+  fetchOverride = null;
+  state = projectState('p1', '/repo-a', [hook({ id: 'p1h', name: 'Project A hook', approved: true })]);
+  await act(async () => {
+    useProjectsStore.setState({
+      projects: [{ id: 'p1', path: '/repo-a' }],
+      activeProjectId: 'p1',
+    });
+    selectSettingsTarget('opencode', null, '/repo-a');
+  });
+  await renderPage();
+
+  const projectButtons = buttonsWithText('Project');
+  await act(async () => projectButtons[0].click());
+  await flush();
+  expect(document.body.textContent).toContain('Project A hook');
+
+  await act(async () => {
+    selectSettingsTarget('opencode', null, null);
+  });
+  await flush();
+  await act(async () => {
+    selectSettingsTarget('opencode', null, '/repo-a');
+  });
+  await flush();
+  expect(document.body.textContent).not.toContain('Project A hook');
+
+  const projectButtonsAgain = buttonsWithText('Project');
+  await act(async () => projectButtonsAgain[0].click());
+  await flush();
+  expect(document.body.textContent).toContain('Project A hook');
 });
