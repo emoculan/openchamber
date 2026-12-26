@@ -86,6 +86,7 @@ Full rationale and event mapping table: [`packages/web/server/lib/hooks/DOCUMENT
 | Focused UI tests (`bun test` on `HooksPage.test.tsx` and `hooks-settings.i18n.test.ts`) | 2 files, 9 tests passed, 2,478 `expect()` calls. |
 | Full tests (`LC_ALL=C LANG=C bun run test`) | scripts 72/72, sdk 47/47, ui 2,052/2,052, vscode 92/92; electron 128/129 files and web 951/970 files passed. Remaining failures are unrelated environment/parallel-timeout tests: electron `ssh-manager.test.mjs` expects no system `opencode` CLI but `/usr/bin/opencode` exists; web failures are in cli stop, register-server-sources timeout, npm permissions, dev-server page-probe timeouts, git worktree archive, and shared contracts/settings ECONNREFUSED. Default `tr_TR.UTF-8` locale additionally fails `scripts/verify/stand.test.mjs` because Git emits a Turkish error message; it passes under `LC_ALL=C`. Logs: `/tmp/opencode/full-test-final-c.log`, `/tmp/opencode/web-test-final.log`. |
 | Earlier live callback checks before worktree restart | `UserPromptSubmit` → 200 `{"ran":3}`; `PreToolUse` → 200 `{"ran":2}`. |
+| Live hooks test against configured 15 hooks (2026-12-26) | `repo-guard` blocked `rm -rf` and `.env` reads; safe `shell` ran 2 hooks; `UserPromptSubmit` ran 3; `SessionStart` ran 4; `Stop` ran 3; `SessionEnd`, `PreCompact`, `Interrupt` ran 1 each; `PostToolUse` ran 0 (no configured hooks). Hooks repo tests: repo-guard 5/5, learning-bridge 3/3, Python compile passed. A live OpenCode session create/delete marker test exposed duplicate lifecycle callbacks across per-location plugin instances (22 callbacks for one event before fix); after the event-id dedupe fix, one create/delete produced exactly 1 `SessionStart` and 1 `SessionEnd` callback. Test hooks were removed and the preview restored to 15 approved/enabled hooks. |
 | Isolated dev preview | `/health` ready on API `3901` with managed OpenCode on an allocated loopback port; `/api/hooks` returned 15 global hooks, all approved and enabled (restored after evidence capture). |
 | Plugin load check | Managed OpenCode loaded `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` and `openchamber-hooks`; old global plugins were not loaded in that isolated run. |
 | Isolation check | Existing service PID `93870` remained untouched; the isolated preview used `/tmp/opencode/openchamber-electron-preview` and `/tmp/opencode/openchamber-electron-preview-ud`. |
@@ -148,6 +149,7 @@ The branch is split into reviewable commits:
 8. `fix(ui): handle hook settings edge cases` — timeout precision and validation strings, busy-save controls, project scope reset, tests.
 9. `docs(hooks): record review, runtime matrix and visual evidence` — bilingual handoff update.
 10. `docs(hooks): archive visual evidence and link feature request #9613` — committed screenshots, manifest and issue link for this fork branch.
+11. `fix(hooks): dedupe lifecycle events across plugin locations` — dedupe global lifecycle event callbacks across OpenCode's per-location plugin instances, with regression test and module doc update.
 
 ### 8. File map
 
@@ -247,6 +249,7 @@ Tam gerekçeler ve olay eşleme tablosu: [`packages/web/server/lib/hooks/DOCUMEN
 | Odaklı arayüz testleri (`HooksPage.test.tsx` ve `hooks-settings.i18n.test.ts` üzerinde `bun test`) | 2 dosya, 9 test geçti, 2.478 `expect()` çağrısı. |
 | Tam testler (`LC_ALL=C LANG=C bun run test`) | scripts 72/72, sdk 47/47, ui 2.052/2.052, vscode 92/92; electron 128/129 dosya ve web 951/970 dosya geçti. Kalan hatalar ilgisiz ortam/paralel zaman aşımı testleri: electron `ssh-manager.test.mjs` sistemde `opencode` CLI olmamasını bekliyor ama `/usr/bin/opencode` var; web hataları cli stop, register-server-sources zaman aşımı, npm izinleri, dev-server page-probe zaman aşımları, git worktree arşivi ve shared contracts/settings ECONNREFUSED. Varsayılan `tr_TR.UTF-8` dili ayrıca `scripts/verify/stand.test.mjs` testini Git hata metni Türkçe olduğu için düşürüyor; `LC_ALL=C` ile geçiyor. Loglar: `/tmp/opencode/full-test-final-c.log`, `/tmp/opencode/web-test-final.log`. |
 | Worktree yeniden başlatması öncesi canlı geri çağırma kontrolleri | `UserPromptSubmit` → 200 `{"ran":3}`; `PreToolUse` → 200 `{"ran":2}`. |
+| Yapılandırılmış 15 kancayla canlı test (2026-12-26) | `repo-guard` `rm -rf` ve `.env` okumasını engelledi; güvenli `shell` 2 kanca çalıştırdı; `UserPromptSubmit` 3; `SessionStart` 4; `Stop` 3; `SessionEnd`, `PreCompact`, `Interrupt` birer kanca; `PostToolUse` 0 (yapılandırılmış kanca yok). Hooks deposu testleri: repo-guard 5/5, learning-bridge 3/3, Python derleme geçti. Canlı OpenCode oturum oluşturma/silme işaretçi testi, location başına plugin örnekleri nedeniyle yaşam döngüsü callback'lerinin çoğaldığını ortaya çıkardı (düzeltme öncesi tek olay için 22 callback); event-id dedupe düzeltmesinden sonra bir oluşturma/silme tam olarak 1 `SessionStart` ve 1 `SessionEnd` üretti. Test kancaları kaldırıldı ve önizleme 15 onaylı/etkin kancaya geri yüklendi. |
 | İzole dev önizleme | API `3901` üzerinde `/health` hazır, yönetilen OpenCode ayrılmış loopback portunda; `/api/hooks` 15 global kanca döndürdü, tamamı onaylı ve etkin (kanıt çekimi sonrası geri yüklendi). |
 | Eklenti yükleme kontrolü | Yönetilen OpenCode `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` ve `openchamber-hooks` eklentilerini yükledi; o izole çalıştırmada eski global eklentiler yüklenmedi. |
 | İzolasyon kontrolü | Mevcut servis PID `93870` dokunulmadı; izole önizleme `/tmp/opencode/openchamber-electron-preview` ve `/tmp/opencode/openchamber-electron-preview-ud` kullandı. |
@@ -309,6 +312,7 @@ Dal, incelenebilir commit'lere bölünmüştür:
 8. `fix(ui): handle hook settings edge cases` — zaman aşımı hassasiyeti ve doğrulama metinleri, kayıt sırasında kontroller, proje kapsamı sıfırlama, testler.
 9. `docs(hooks): record review, runtime matrix and visual evidence` — çift dilli teslim güncellemesi.
 10. `docs(hooks): archive visual evidence and link feature request #9613` — bu fork dalı için commit edilen ekran görüntüleri, manifest ve issue bağlantısı.
+11. `fix(hooks): dedupe lifecycle events across plugin locations` — OpenCode'un location başına plugin örnekleri arasında global yaşam döngüsü olay callback'lerini tekilleştirme, regresyon testi ve modül belgesi güncellemesi.
 
 ### 8. Dosya haritası
 
