@@ -224,6 +224,16 @@ describe('hook runner', () => {
     const untouched = await run([]);
     expect(untouched.permission).toBeUndefined();
     expect(untouched.ran).toBe(0);
+
+    const messageOnly = await runner.run([
+      eventHook({ id: 'm', name: 'M', event: 'PermissionRequest', command: 'permission-message|note' }),
+    ], {
+      event: 'PermissionRequest',
+      directory,
+      workingDirectory: directory,
+      data: { action: 'bash', resources: ['ls'] },
+    });
+    expect(messageOnly.permission).toEqual({ message: 'note' });
   });
 
   it('matches the agent target for UserPromptSubmit', async () => {

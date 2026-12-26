@@ -438,8 +438,8 @@ export const createHooksRuntime = ({
         approvals.global.set(hook.id, { fingerprint: hookFingerprint(hook), approvedAt: now() });
         approvalsChanged = true;
       }
-      if (approvalsChanged) await writeJsonAtomic(approvalsFilePath, serializeApprovals(approvalsDocument, approvals));
       await writeGlobalHooks(existingDocument, hooks);
+      if (approvalsChanged) await writeJsonAtomic(approvalsFilePath, serializeApprovals(approvalsDocument, approvals));
       return listView(null);
     }
 
@@ -466,8 +466,8 @@ export const createHooksRuntime = ({
     } else if (approvalsChanged) {
       approvals.projects.set(projectKey, projectMap);
     }
-    if (approvalsChanged) await writeJsonAtomic(approvalsFilePath, serializeApprovals(approvalsDocument, approvals));
     await writeProjectHooks(project, hooks);
+    if (approvalsChanged) await writeJsonAtomic(approvalsFilePath, serializeApprovals(approvalsDocument, approvals));
     return listView(project);
   });
 
@@ -480,9 +480,17 @@ export const createHooksRuntime = ({
     if (!directory || !path.isAbsolute(directory)) return owner ? owner.path : null;
     const target = path.resolve(directory);
     if (!owner) return target;
-    if (isInside(owner.path, target)) return path.resolve(owner.path);
     try {
-      return path.resolve((await resolveWorktreeTopLevel(target)).root);
+      const [checkout, primary] = await Promise.all([
+        resolveWorktreeTopLevel(target),
+        resolvePrimaryWorktreeRoot(target),
+      ]);
+      const checkoutRoot = path.resolve(checkout.root);
+      const primaryRoot = path.resolve(primary.root);
+      const ownerRoot = path.resolve(owner.path);
+      const ownerInsideCheckout = ownerRoot !== checkoutRoot && isInside(checkoutRoot, ownerRoot);
+      if (ownerInsideCheckout || isInside(checkoutRoot, primaryRoot)) return ownerRoot;
+      return checkoutRoot !== primaryRoot ? checkoutRoot : ownerRoot;
     } catch {
       return path.resolve(owner.path);
     }
