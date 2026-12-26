@@ -51,7 +51,7 @@ const createMockPluginContext = (initialTools = []) => {
   let sessionPermissions = [];
   let sessionParentID;
   let sessionMetadata;
-  let permissionHook = null;
+  let permissionHooks = [];
 
   const runToolTransform = () => {
     const added = {};
@@ -107,7 +107,7 @@ const createMockPluginContext = (initialTools = []) => {
       context: async () => [],
     },
     permission: {
-      hook: async (name, fn) => { if (name === 'evaluate') permissionHook = fn; },
+      hook: async (name, fn) => { if (name === 'evaluate') permissionHooks.push(fn); },
     },
     event: {
       subscribe: () => (async function* () {})(),
@@ -146,7 +146,9 @@ const createMockPluginContext = (initialTools = []) => {
     setSessionPermissions: (rules) => { sessionPermissions = rules; },
     setSessionParentID: (id) => { sessionParentID = id; },
     setSessionMetadata: (metadata) => { sessionMetadata = metadata; },
-    getPermissionHook: () => permissionHook,
+    getPermissionHook: () => async (event) => {
+      for (const hook of permissionHooks) await hook(event);
+    },
     getReloadCounts: () => ({ toolReloads, agentReloads }),
   };
 };
@@ -852,7 +854,7 @@ describe('external-plugin-bridge', () => {
     const mod = await import(`${path.join(pluginDir, 'index.js')}?t=${Date.now()}`);
     const mock = createMockPluginContext();
     const cleanup = await mod.default.setup(mock.ctx);
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ effect: 'ask', message: 'Held by safety net' })));
+    const fetchMock = vi.fn(async (url) => new Response(JSON.stringify(String(url).endsWith('/permission-evaluate') ? { effect: 'ask', message: 'Held by safety net' } : {})));
     vi.stubGlobal('fetch', fetchMock);
     try {
       const evaluate = mock.getPermissionHook();
@@ -880,8 +882,10 @@ describe('external-plugin-bridge', () => {
       const safety = event('ask');
       await evaluate(safety);
       expect(safety).toMatchObject({ effect: 'ask', message: 'Held by safety net' });
-      expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:41234/api/openchamber/permission-evaluate');
-      expect(fetchMock.mock.calls[0][1].headers.authorization).toBe('Bearer tok');
+      const permissionCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/permission-evaluate'));
+      expect(permissionCall?.[0]).toBe('http://127.0.0.1:41234/api/openchamber/permission-evaluate');
+      expect(permissionCall?.[1].headers.authorization).toBe('Bearer tok');
+      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/api/openchamber/hooks/event'))).toBe(true);
 
       // In an OpenCode OpenChamber started, the managed plugin applies the mode and this one stays out.
       process.env.OPENCHAMBER_AGENT_TOOL_URL = 'http://127.0.0.1:1/api/openchamber/agent-tool';
@@ -889,6 +893,51 @@ describe('external-plugin-bridge', () => {
       const managed = event('ask');
       await evaluate(managed);
       expect(managed.effect).toBe('ask');
+    } finally {
+      vi.unstubAllGlobals();
+      await cleanup?.();
+      await runtime.cleanupBridge();
+    }
+  });
+
+  it('sends hook events through the external bridge and stays out of a managed server', async () => {
+    const dataDir = await createTempDir('oc-ext-hooks-');
+    const runtime = createExternalPluginBridgeRuntime({
+      fsPromises: fs,
+      path,
+      dataDir,
+      readSettings: () => ({}),
+      ensureCredentials: () => ({ url: 'http://127.0.0.1:41234/api/openchamber/agent-tool', token: 'tok' }),
+      isExternalLocal: () => true,
+    });
+    const pluginDir = await runtime.materializePlugin();
+    await runtime.syncBridge();
+    const mod = await import(`${path.join(pluginDir, 'index.js')}?t=${Date.now()}`);
+    const mock = createMockPluginContext();
+    mock.ctx.location = { directory: '/work/repo' };
+    const cleanup = await mod.default.setup(mock.ctx);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ additionalContext: 'ctx' })));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const prompt = { sessionID: 'ses_1', messageID: 'msg_1', prompt: { text: 'hi' }, delivery: 'steer' };
+      await mock.getRequestHook('prompt')(prompt);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:41234/api/openchamber/hooks/event');
+      expect(fetchMock.mock.calls[0][1].headers.authorization).toBe('Bearer tok');
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        event: 'UserPromptSubmit',
+        directory: '/work/repo',
+        sessionID: 'ses_1',
+        data: { message_id: 'msg_1', prompt: 'hi', delivery: 'steer' },
+      });
+      expect(prompt.prompt.text).toBe('hi\n\nctx');
+
+      process.env.OPENCHAMBER_AGENT_TOOL_URL = 'http://127.0.0.1:1/api/openchamber/agent-tool';
+      fetchMock.mockClear();
+      const managed = { sessionID: 'ses_2', messageID: 'msg_2', prompt: { text: 'native' }, delivery: 'steer' };
+      await mock.getRequestHook('prompt')(managed);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(managed.prompt.text).toBe('native');
     } finally {
       vi.unstubAllGlobals();
       await cleanup?.();
