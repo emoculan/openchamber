@@ -24,3 +24,11 @@
 | `narrow-dark-hooks.png` | Narrow mobile Hooks settings page top, dark / Dar mobil Kancalar ayarları üst, koyu | 390×844, dark |
 | `narrow-dark-hooks-list.png` | Narrow mobile grouped hooks list, dark / Dar mobil gruplu kanca listesi, koyu | 390×844, dark |
 | `narrow-dark-add-dialog.png` | Narrow mobile new hook editor dialog / Dar mobil yeni kanca diyaloğu | 390×844, dark |
+
+## Verification logs / Doğrulama günlükleri
+
+| File / Dosya | Command / Komut | Result / Sonuç |
+| --- | --- | --- |
+| [`hooks-final-verified.log`](hooks-final-verified.log) | Focused hooks server tests in `packages/web` / `packages/web` odaklı hooks sunucu testleri | 5 files, 89 tests passed / 5 dosya, 89 test geçti |
+| [`check-changed-hook-fixes-final.log`](check-changed-hook-fixes-final.log) | `node scripts/check-changed.mjs --fast` | i18n parity, type-check, lint, ratchet, file size passed; 114 pre-existing unrelated react-hooks warnings omitted / tüm kontroller geçti; ilgisiz 114 mevcut uyarı çıkarıldı |
+| [`ui-hooks-test-final.log`](ui-hooks-test-final.log) | `bun test --conditions=openchamber-source ./src/components/sections/hooks/HooksPage.test.tsx` in `packages/ui` / `packages/ui` içinde HooksPage UI testi | 8 pass, 47 expect() calls / 8 test geçti |

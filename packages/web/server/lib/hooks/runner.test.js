@@ -27,6 +27,8 @@ if (mode === "record") {
   process.exit(2);
 } else if (mode === "block") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: arg || "json blocked" }));
+} else if (mode === "ask-tool") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "needs consent" } }));
 } else if (mode === "deny-tool") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: arg || "tool denied" } }));
 } else if (mode === "update") {
@@ -34,12 +36,24 @@ if (mode === "record") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", updatedInput: { ...input, changed: true } } }));
 } else if (mode === "context") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: arg || "extra context" } }));
+} else if (mode === "tool-context") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: arg || "tool context" } }));
+} else if (mode === "session-context") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: arg || "session context" } }));
 } else if (mode === "permission") {
   process.stdout.write(JSON.stringify({ decision: arg || "deny", message: extra || "because" }));
 } else if (mode === "permission-message") {
   process.stdout.write(JSON.stringify({ message: arg || "note" }));
 } else if (mode === "invalid") {
   process.stdout.write("not json");
+} else if (mode === "log-block") {
+  process.stdout.write("debug log\\n" + JSON.stringify({ decision: "block", reason: "logged block" }));
+} else if (mode === "blank") {
+  process.stdout.write("   \\n");
+} else if (mode === "big-block") {
+  process.stdout.write(JSON.stringify({ decision: "block", reason: "x".repeat(70000) }));
+} else if (mode === "big-stderr") {
+  process.stderr.write("e".repeat(70000));
 } else if (mode === "fail") {
   process.stderr.write("boom");
   process.exit(3);
@@ -76,6 +90,15 @@ const createFixture = async () => {
 };
 
 describe('hook runner', () => {
+  it.each(['ask-tool', 'fail', 'sleep'])('does not proceed when a tool guard returns %s', async (command) => {
+    const { directory, runner } = await createFixture();
+    const result = await runner.run([
+      eventHook({ command, timeoutMs: command === 'sleep' ? 100 : 5000 }),
+      eventHook({ id: 'later', command: 'update' }),
+    ], { event: 'PreToolUse', directory, workingDirectory: directory, data: { tool_name: 'shell' } });
+    expect(result.blocked?.reason).toContain(command === 'ask-tool' ? 'needs consent' : 'Hook');
+    expect(result.ran).toBe(1);
+  });
   it('runs matching hooks with the event on stdin and the hook environment', async () => {
     const { directory, runner } = await createFixture();
     const workingDirectory = path.join(directory, 'work');
@@ -194,6 +217,33 @@ describe('hook runner', () => {
     expect(blocked.ran).toBe(2);
   });
 
+  it('collects additional context for tool and session-start hooks', async () => {
+    const { directory, runner } = await createFixture();
+    const tool = await runner.run([
+      eventHook({ id: 'a', name: 'A', command: 'tool-context|first tool note' }),
+      eventHook({ id: 'b', name: 'B', command: 'tool-context|second tool note' }),
+    ], {
+      event: 'PreToolUse',
+      directory,
+      workingDirectory: directory,
+      data: { tool_name: 'bash', tool_input: { command: 'ls' } },
+    });
+    expect(tool.additionalContext).toBe('first tool note\n\nsecond tool note');
+    expect(tool.blocked).toBeUndefined();
+    expect(tool.ran).toBe(2);
+
+    const session = await runner.run([
+      eventHook({ id: 'a', name: 'A', event: 'SessionStart', command: 'session-context|session note' }),
+    ], {
+      event: 'SessionStart',
+      directory,
+      workingDirectory: directory,
+      data: { agent: 'build' },
+    });
+    expect(session.additionalContext).toBe('session note');
+    expect(session.blocked).toBeUndefined();
+  });
+
   it('merges permission decisions in order, with deny stopping later hooks', async () => {
     const { directory, runner } = await createFixture();
     const run = (hooks, effect = 'ask') => runner.run(hooks, {
@@ -234,6 +284,13 @@ describe('hook runner', () => {
       data: { action: 'bash', resources: ['ls'] },
     });
     expect(messageOnly.permission).toEqual({ message: 'note' });
+
+    const failed = await run([
+      eventHook({ id: 'f', name: 'F', event: 'PermissionRequest', command: 'fail' }),
+      eventHook({ id: 'after', name: 'After', event: 'PermissionRequest', command: 'permission|allow|late' }),
+    ]);
+    expect(failed.permission).toEqual({ effect: 'deny', message: 'Hook command exited with code 3' });
+    expect(failed.ran).toBe(1);
   });
 
   it('matches the agent target for UserPromptSubmit', async () => {
@@ -325,30 +382,168 @@ describe('hook runner', () => {
     expect(result.outcomes.map((outcome) => outcome.status)).toEqual(['blocked', 'ok']);
   });
 
-  it('treats non-zero exits, invalid stdout and timeouts as non-blocking errors', async () => {
+  it('fails closed for blocking hooks on failures while observe-only hooks ignore them', async () => {
     const { directory, runner } = await createFixture();
-    const run = (command, timeoutMs = 5_000) => runner.run([
-      eventHook({ id: 'h1', name: 'Hook', command, timeoutMs }),
+    const run = (command, timeoutMs = 5_000, event = 'PreToolUse') => runner.run([
+      eventHook({ id: 'h1', name: 'Hook', event, command, timeoutMs }),
+    ], {
+      event,
+      directory,
+      workingDirectory: directory,
+      data: event === 'PreToolUse' ? { tool_name: 'bash', tool_input: {} } : { tool_name: 'bash' },
+    });
+
+    const failed = await run('fail');
+    expect(failed.blocked).toEqual({ reason: 'Hook command exited with code 3' });
+    expect(failed.outcomes[0]).toMatchObject({ status: 'error', exitCode: 3 });
+
+    const invalid = await run('invalid');
+    expect(invalid.blocked).toEqual({ reason: 'Hook returned invalid JSON output' });
+    expect(invalid.outcomes[0]).toMatchObject({ status: 'error', exitCode: 0, reason: 'Hook returned invalid JSON output' });
+    expect(invalid.ran).toBe(1);
+
+    const logged = await run('log-block');
+    expect(logged.blocked).toEqual({ reason: 'Hook returned invalid JSON output' });
+    expect(logged.ran).toBe(1);
+
+    const started = Date.now();
+    const timedOut = await run('sleep', 200);
+    expect(Date.now() - started).toBeLessThan(4_000);
+    expect(timedOut.blocked).toEqual({ reason: 'Hook timed out after 200ms' });
+    expect(timedOut.outcomes[0]).toMatchObject({ status: 'error', timedOut: true });
+
+    const missingShell = createHookRunner({
+      spawn,
+      shell: path.join(directory, 'missing-shell'),
+      shellFlag: '-c',
+    });
+    const spawnFailed = await missingShell.run([
+      eventHook({ id: 'h1', name: 'Hook', command: 'record' }),
     ], {
       event: 'PreToolUse',
       directory,
       workingDirectory: directory,
       data: { tool_name: 'bash', tool_input: {} },
     });
+    expect(spawnFailed.blocked).toEqual({ reason: 'Hook command could not be started' });
+    expect(spawnFailed.outcomes[0]).toMatchObject({ status: 'error' });
 
-    const failed = await run('fail');
-    expect(failed.blocked).toBeUndefined();
-    expect(failed.outcomes[0]).toMatchObject({ status: 'error', exitCode: 3 });
+    const observed = await run('fail', 5_000, 'PostToolUse');
+    expect(observed.blocked).toBeUndefined();
+    expect(observed.outcomes[0]).toMatchObject({ status: 'error', exitCode: 3 });
+  });
 
-    const invalid = await run('invalid');
-    expect(invalid.blocked).toBeUndefined();
-    expect(invalid.outcomes[0]).toMatchObject({ status: 'ok', exitCode: 0 });
+  it('fails closed when hook output overflows and accepts empty stdout', async () => {
+    const { directory, runner } = await createFixture();
+    const run = (command, event = 'PreToolUse', extra = {}) => runner.run([
+      eventHook({ id: 'h1', name: 'Hook', event, command }),
+      eventHook({ id: 'later', name: 'Later', event, command: event === 'PermissionRequest' ? 'permission|allow|late' : 'record' }),
+    ], {
+      event,
+      directory,
+      workingDirectory: directory,
+      data: event === 'PreToolUse'
+        ? { tool_name: 'bash', tool_input: {} }
+        : event === 'PermissionRequest'
+          ? { action: 'bash', resources: [], effect: 'ask', ...extra }
+          : { tool_name: 'bash' },
+    });
 
-    const started = Date.now();
-    const timedOut = await run('sleep', 200);
-    expect(Date.now() - started).toBeLessThan(4_000);
-    expect(timedOut.blocked).toBeUndefined();
-    expect(timedOut.outcomes[0]).toMatchObject({ status: 'error', timedOut: true });
+    const bigJson = await run('big-block');
+    expect(bigJson.blocked).toEqual({ reason: 'Hook output exceeded 65536 bytes' });
+    expect(bigJson.outcomes[0]).toMatchObject({ status: 'error', reason: 'Hook output exceeded 65536 bytes' });
+    expect(bigJson.ran).toBe(1);
+
+    const bigStderr = await run('big-stderr');
+    expect(bigStderr.blocked).toEqual({ reason: 'Hook output exceeded 65536 bytes' });
+    expect(bigStderr.ran).toBe(1);
+
+    const empty = await run('empty');
+    expect(empty.blocked).toBeUndefined();
+    expect(empty.outcomes[0]).toMatchObject({ status: 'ok', exitCode: 0 });
+    expect(empty.ran).toBe(2);
+
+    const blank = await run('blank');
+    expect(blank.blocked).toBeUndefined();
+    expect(blank.outcomes[0]).toMatchObject({ status: 'ok', exitCode: 0 });
+    expect(blank.ran).toBe(2);
+
+    const permission = await run('big-block', 'PermissionRequest');
+    expect(permission.permission).toEqual({ effect: 'deny', message: 'Hook output exceeded 65536 bytes' });
+    expect(permission.ran).toBe(1);
+
+    const invalidPermission = await run('invalid', 'PermissionRequest');
+    expect(invalidPermission.permission).toEqual({ effect: 'deny', message: 'Hook returned invalid JSON output' });
+    expect(invalidPermission.ran).toBe(1);
+
+    const observed = await run('big-stderr', 'PostToolUse');
+    expect(observed.blocked).toBeUndefined();
+    expect(observed.outcomes[0]).toMatchObject({ status: 'error', reason: 'Hook output exceeded 65536 bytes' });
+
+    const invalidObserved = await run('invalid', 'PostToolUse');
+    expect(invalidObserved.blocked).toBeUndefined();
+    expect(invalidObserved.outcomes[0]).toMatchObject({ status: 'error', exitCode: 0, reason: 'Hook returned invalid JSON output' });
+  });
+
+  it('forwards incomplete input to observe-only hook stdin', async () => {
+    const { directory, runner } = await createFixture();
+    const recordPath = path.join(directory, 'post-incomplete.json');
+    const result = await runner.run([
+      eventHook({ id: 'post', name: 'Post', event: 'PostToolUse', command: `record|${recordPath}` }),
+    ], {
+      event: 'PostToolUse',
+      directory,
+      workingDirectory: directory,
+      data: { tool_name: 'bash', status: 'completed' },
+      inputIncomplete: true,
+    });
+    expect(result.ran).toBe(1);
+    expect(result.blocked).toBeUndefined();
+    const recorded = JSON.parse(await fs.readFile(recordPath, 'utf8'));
+    expect(recorded.payload.input_incomplete).toBe(true);
+    expect(recorded.payload.tool_name).toBe('bash');
+  });
+
+  it('does not run matching hooks for incomplete input and leaves unmatched events unchanged', async () => {
+    const { directory, runner } = await createFixture();
+    const hooks = [
+      eventHook({ id: 'tool', name: 'Tool', event: 'PreToolUse', matcher: '^bash$', command: 'update' }),
+      eventHook({ id: 'prompt', name: 'Prompt', event: 'UserPromptSubmit', matcher: '^plan$', command: 'block|prompt' }),
+      eventHook({ id: 'permission', name: 'Permission', event: 'PermissionRequest', matcher: '^bash$', command: 'permission|allow|allowed' }),
+    ];
+    const run = (event, data) => runner.run(hooks, {
+      event,
+      directory,
+      workingDirectory: directory,
+      data,
+      inputIncomplete: true,
+    });
+
+    const matchingTool = await run('PreToolUse', { tool_name: 'bash', tool_input: { command: 'ls' } });
+    expect(matchingTool.blocked?.reason).toContain('incomplete');
+    expect(matchingTool.ran).toBe(0);
+    expect(matchingTool.outcomes).toEqual([]);
+    expect(matchingTool.hasUpdatedInput).toBe(false);
+
+    const unmatchedTool = await run('PreToolUse', { tool_name: 'edit', tool_input: {} });
+    expect(unmatchedTool.blocked).toBeUndefined();
+    expect(unmatchedTool.ran).toBe(0);
+
+    const matchingPrompt = await run('UserPromptSubmit', { agent: 'plan', prompt: 'hi' });
+    expect(matchingPrompt.blocked?.reason).toContain('incomplete');
+    expect(matchingPrompt.ran).toBe(0);
+
+    const unmatchedPrompt = await run('UserPromptSubmit', { agent: 'build', prompt: 'hi' });
+    expect(unmatchedPrompt.blocked).toBeUndefined();
+    expect(unmatchedPrompt.ran).toBe(0);
+
+    const matchingPermission = await run('PermissionRequest', { action: 'bash', resources: [], effect: 'ask' });
+    expect(matchingPermission.permission).toEqual({ effect: 'deny', message: expect.stringContaining('incomplete') });
+    expect(matchingPermission.ran).toBe(0);
+
+    const unmatchedPermission = await run('PermissionRequest', { action: 'edit', resources: [], effect: 'ask' });
+    expect(unmatchedPermission.permission).toBeUndefined();
+    expect(unmatchedPermission.ran).toBe(0);
   });
 
   it('does not run hooks whose matcher does not match target or whose regex is invalid', async () => {

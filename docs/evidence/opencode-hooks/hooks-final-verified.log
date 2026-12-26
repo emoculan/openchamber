@@ -1,0 +1,8 @@
+
+ RUN  v5.1.2 /tmp/opencode/hook-fixes/packages/web
+
+
+ Test Files  5 passed (5)
+      Tests  89 passed (89)
+   Start at  19:16:50
+   Duration  3.06s (tests 77%, import 12%, transform 10%, setup 1%)

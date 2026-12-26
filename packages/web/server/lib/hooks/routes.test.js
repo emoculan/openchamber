@@ -209,6 +209,46 @@ describe('hooks routes', () => {
     expect(fixture.runner.run).not.toHaveBeenCalled();
   });
 
+  it('forwards the incomplete-input flag to the runner for blocking events', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+    fixture.setRunnerResult((_hooks, input) => (
+      input.inputIncomplete === true
+        ? { blocked: { reason: 'incomplete input' }, hasUpdatedInput: false }
+        : { hasUpdatedInput: false }
+    ));
+    const response = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({
+        event: 'PreToolUse',
+        directory: fixture.repo,
+        data: { tool_name: 'bash', tool_input: { command: 'x'.repeat(100) } },
+        inputIncomplete: true,
+      })
+      .expect(200);
+    expect(response.body).toEqual({ ran: 1, blocked: { reason: 'incomplete input' } });
+    expect(fixture.runner.run.mock.calls[0][1].inputIncomplete).toBe(true);
+  });
+
+  it('forwards the incomplete-input flag to the runner for observe-only events too', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+    fixture.setRunnerResult(() => ({ ran: 1 }));
+    const response = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({
+        event: 'PostToolUse',
+        directory: fixture.repo,
+        data: { tool_name: 'bash', status: 'completed' },
+        inputIncomplete: true,
+      })
+      .expect(200);
+    expect(response.body).toEqual({ ran: 1 });
+    expect(fixture.runner.run.mock.calls[0][1].inputIncomplete).toBe(true);
+  });
+
   it('runs approved project hooks inside their project and formats decisions for each event', async () => {
     const fixture = await createFixture();
     await request(fixture.app)
@@ -216,13 +256,13 @@ describe('hooks routes', () => {
       .send({ hooks: [hook({ id: 'p1', event: 'PreToolUse' })], approveIds: ['p1'] })
       .expect(200);
 
-    fixture.setRunnerResult(() => ({ blocked: { reason: 'no' }, updatedInput: { safe: true }, hasUpdatedInput: true }));
+    fixture.setRunnerResult(() => ({ blocked: { reason: 'no' }, updatedInput: { safe: true }, hasUpdatedInput: true, additionalContext: 'tool context' }));
     const tool = await request(fixture.app)
       .post('/api/openchamber/hooks/event')
       .set('Authorization', 'Bearer secret')
       .send({ event: 'PreToolUse', directory: fixture.repo, data: { tool_name: 'bash' } })
       .expect(200);
-    expect(tool.body).toEqual({ ran: 1, blocked: { reason: 'no' }, updatedInput: { safe: true } });
+    expect(tool.body).toEqual({ ran: 1, blocked: { reason: 'no' }, updatedInput: { safe: true }, additionalContext: 'tool context' });
     expect(fixture.runner.run.mock.calls[0][0]).toEqual([{ scope: 'project', hook: hook({ id: 'p1' }) }]);
 
     fixture.setRunnerResult(() => ({ permission: { effect: 'deny', message: 'nope' } }));
@@ -240,6 +280,14 @@ describe('hooks routes', () => {
       .send({ event: 'UserPromptSubmit', directory: fixture.repo, data: { prompt: 'hi' } })
       .expect(200);
     expect(prompt.body).toEqual({ ran: 1, blocked: { reason: 'prompt no' }, additionalContext: 'extra' });
+
+    fixture.setRunnerResult(() => ({ additionalContext: 'session context' }));
+    const sessionStart = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'SessionStart', directory: fixture.repo, data: { agent: 'build' } })
+      .expect(200);
+    expect(sessionStart.body).toEqual({ ran: 1, additionalContext: 'session context' });
 
     fixture.setRunnerResult(() => ({}));
     const stop = await request(fixture.app)

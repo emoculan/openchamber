@@ -1,0 +1,30 @@
+$ node scripts/check-changed.mjs --fast
+Base e4c510179; 49 changed source file(s); --fast: no dead code.
+
+▶ i18n key parity
+12470 keys in each of 17 locales.
+
+▶ type-check
+$ node scripts/check-workspace.mjs && bun run --cwd packages/web type-check:server && bun run --cwd packages/electron type-check
+✓ No type errors in 7,527 files across 8 projects [43.87ms]
+$ node scripts/check-server-types.mjs
+$ node --check ./entry.mjs && node --check ./early-startup.mjs && node --check ./linux-window-blur-start.mjs && node --check ./main.mjs && node --check ./preload.cjs && node --check ./browser-panel-preload.cjs
+
+▶ lint
+$ bun run --filter '*' lint
+@openchamber/mobile lint: Exited with code 0
+@openchamber/account-core lint: Exited with code 0
+@openchamber/sdk lint: Exited with code 0
+@openchamber/web lint: $ node scripts/check-server-types.mjs --lint
+@openchamber/ui lint: 114 pre-existing unrelated react-hooks warnings omitted (exit 0)
+openchamber lint: Exited with code 0
+@openchamber/web lint: Exited with code 0
+@openchamber/electron lint: Exited with code 0
+
+▶ ratchet
+  No new findings.
+
+▶ file size
+  No file over the limit grew.
+
+✓ All checks passed.

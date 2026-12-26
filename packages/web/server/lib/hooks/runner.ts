@@ -8,6 +8,7 @@ import type { EffectiveHook, HookScope } from './runtime.js';
 
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_REASON_LENGTH = 2_000;
+const MAX_ADDITIONAL_CONTEXT_BYTES = 64 * 1024;
 
 export type HookRunOutcomeStatus = 'ok' | 'blocked' | 'error';
 
@@ -40,6 +41,7 @@ export interface HookRunInput {
   workingDirectory: string;
   sessionID?: string;
   data: JsonObject;
+  inputIncomplete?: boolean;
 }
 
 export interface HookRunnerDependencies {
@@ -54,9 +56,9 @@ export interface HookRunnerDependencies {
 }
 
 type RawExecution =
-  | { outcome: 'exited'; exitCode: number | undefined; stdout: string; stderr: string }
-  | { outcome: 'timedOut'; stdout: string; stderr: string }
-  | { outcome: 'spawnError'; stdout: string; stderr: string; error: string };
+  | { outcome: 'exited'; exitCode: number | undefined; stdout: string; stderr: string; outputTruncated: boolean }
+  | { outcome: 'timedOut'; stdout: string; stderr: string; outputTruncated: boolean }
+  | { outcome: 'spawnError'; stdout: string; stderr: string; outputTruncated: boolean; error: string };
 
 const isJsonObject = (value: JsonValue | undefined): value is JsonObject => (
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -73,6 +75,23 @@ const stringField = (value: JsonValue | undefined) => (
 const clipReason = (value: string) => (
   value.length > MAX_REASON_LENGTH ? `${value.slice(0, MAX_REASON_LENGTH)}…` : value
 );
+
+const clipUtf8ToBytes = (value: string, maxBytes: number) => {
+  if (maxBytes <= 0) return '';
+  if (Buffer.byteLength(value, 'utf8') <= maxBytes) return value;
+  let low = 0;
+  let high = value.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (Buffer.byteLength(value.slice(0, mid), 'utf8') <= maxBytes) low = mid;
+    else high = mid - 1;
+  }
+  if (low > 0) {
+    const code = value.charCodeAt(low - 1);
+    if (code >= 0xd800 && code <= 0xdbff) low -= 1;
+  }
+  return value.slice(0, low);
+};
 
 const defaultBlockReason = (hook: HookDefinition) => `Blocked by hook "${hook.name}"`;
 
@@ -120,6 +139,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         outcome: 'spawnError',
         stdout: '',
         stderr: '',
+        outputTruncated: false,
         error: error instanceof Error ? error.message : String(error),
       });
       return;
@@ -140,7 +160,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       child.stdin?.destroy();
       child.stdout?.destroy();
       child.stderr?.destroy();
-      settle({ outcome: 'timedOut', stdout: '', stderr: '' });
+      settle({ outcome: 'timedOut', stdout: '', stderr: '', outputTruncated: false });
     }, timeoutMs);
 
     child.stdout?.on('data', output.stdout);
@@ -157,6 +177,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         outcome: 'spawnError',
         stdout: '',
         stderr: '',
+        outputTruncated: false,
         error: error instanceof Error ? error.message : String(error),
       });
     });
@@ -168,6 +189,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         exitCode: code === null ? undefined : code,
         stdout: captured.stdout,
         stderr: captured.stderr,
+        outputTruncated: captured.outputTruncated === true,
       });
     });
   });
@@ -177,10 +199,35 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     const matching = hooks.filter(({ hook }) => hook.event === input.event && hookMatches(hook, target));
     const outcomes: HookRunOutcome[] = [];
 
+    if (input.inputIncomplete === true && matching.length > 0) {
+      const reason = clipReason('Hook input was incomplete or could not be serialized; matching hooks were not run');
+      if (input.event === 'UserPromptSubmit' || input.event === 'PreToolUse') {
+        return { ran: 0, outcomes, hasUpdatedInput: false, blocked: { reason } };
+      }
+      if (input.event === 'PermissionRequest') {
+        return {
+          ran: 0,
+          outcomes,
+          hasUpdatedInput: false,
+          permission: { effect: 'deny', message: reason },
+        };
+      }
+    }
+
     let blocked: { reason: string } | undefined;
     let hasUpdatedInput = false;
     let updatedInput: JsonValue | undefined;
     const additionalContexts: string[] = [];
+    let additionalContextBytes = 0;
+    const addAdditionalContext = (context: string) => {
+      const separator = additionalContexts.length > 0 ? 2 : 0;
+      const remaining = MAX_ADDITIONAL_CONTEXT_BYTES - additionalContextBytes - separator;
+      if (remaining <= 0) return;
+      const clipped = clipUtf8ToBytes(context, remaining);
+      if (!clipped) return;
+      additionalContexts.push(clipped);
+      additionalContextBytes += separator + Buffer.byteLength(clipped, 'utf8');
+    };
     let budgetExceeded = false;
     const deadline = Date.now() + Math.max(0, budgetMs);
 
@@ -188,6 +235,22 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     let effect: 'allow' | 'ask' | 'deny' | undefined = input.event === 'PermissionRequest' ? initialEffect : undefined;
     let permissionTouched = false;
     let permissionMessage: string | undefined;
+
+    const failClosed = (reason: string) => {
+      if (input.event === 'UserPromptSubmit' || input.event === 'PreToolUse') {
+        if (!blocked) blocked = { reason: clipReason(reason) };
+        return true;
+      }
+      if (input.event === 'PermissionRequest') {
+        if (effect !== 'deny') {
+          effect = 'deny';
+          permissionTouched = true;
+          permissionMessage = clipReason(reason);
+        }
+        return true;
+      }
+      return false;
+    };
 
     for (const { scope, hook } of matching) {
       const remainingMs = deadline - Date.now();
@@ -211,25 +274,42 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         directory: input.directory ?? input.workingDirectory,
       };
       if (input.sessionID) Object.assign(payload, { session_id: input.sessionID });
+      if (input.inputIncomplete === true) Object.assign(payload, { input_incomplete: true });
 
       const execution = await runHookCommand(hook, payload, input.workingDirectory, timeoutMs);
       const outcomeBase = { hookId: hook.id, hookName: hook.name, scope };
 
       if (execution.outcome === 'timedOut') {
+        const reason = `Hook timed out after ${timeoutMs}ms`;
         outcomes.push({
           ...outcomeBase,
           status: 'error',
           timedOut: true,
-          reason: `Hook timed out after ${timeoutMs}ms`,
+          reason,
         });
         if (timeoutClamped) {
           budgetExceeded = true;
           break;
         }
+        if (failClosed(reason)) break;
         continue;
       }
       if (execution.outcome === 'spawnError') {
-        outcomes.push({ ...outcomeBase, status: 'error', reason: 'Hook command could not be started' });
+        const reason = 'Hook command could not be started';
+        outcomes.push({ ...outcomeBase, status: 'error', reason });
+        if (failClosed(reason)) break;
+        continue;
+      }
+      if (execution.outputTruncated) {
+        const reason = `Hook output exceeded ${maxOutputBytes} bytes`;
+        const outcome: HookRunOutcome = {
+          ...outcomeBase,
+          status: 'error',
+          reason,
+        };
+        if (execution.exitCode !== undefined) outcome.exitCode = execution.exitCode;
+        outcomes.push(outcome);
+        if (failClosed(reason)) break;
         continue;
       }
       if (execution.exitCode === 2) {
@@ -256,19 +336,27 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         continue;
       }
       if (execution.exitCode !== 0) {
+        const reason = execution.exitCode === undefined
+          ? 'Hook command ended without an exit code'
+          : `Hook command exited with code ${execution.exitCode}`;
         const outcome: HookRunOutcome = {
           ...outcomeBase,
           status: 'error',
-          reason: execution.exitCode === undefined
-            ? 'Hook command ended without an exit code'
-            : `Hook command exited with code ${execution.exitCode}`,
+          reason,
         };
         if (execution.exitCode !== undefined) outcome.exitCode = execution.exitCode;
         outcomes.push(outcome);
+        if (failClosed(reason)) break;
         continue;
       }
 
       const parsed = parseJsonObject(execution.stdout);
+      if (!parsed && execution.stdout.trim().length > 0) {
+        const reason = 'Hook returned invalid JSON output';
+        outcomes.push({ ...outcomeBase, status: 'error', exitCode: 0, reason });
+        if (failClosed(reason)) break;
+        continue;
+      }
       outcomes.push({ ...outcomeBase, status: 'ok', exitCode: 0 });
       if (!parsed) continue;
 
@@ -287,7 +375,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
           break;
         }
         const context = stringField(hookSpecific?.additionalContext) ?? stringField(parsed.additionalContext);
-        if (context) additionalContexts.push(context);
+        if (context) addAdditionalContext(context);
         continue;
       }
 
@@ -304,6 +392,16 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
           };
           break;
         }
+        if (decision === 'ask' || permissionDecision === 'ask') {
+          blocked = {
+            reason: clipReason(
+              stringField(parsed.reason)
+              ?? stringField(hookSpecific?.permissionDecisionReason)
+              ?? defaultBlockReason(hook),
+            ),
+          };
+          break;
+        }
         if (hookSpecific && hasOwn(hookSpecific, 'updatedInput')) {
           hasUpdatedInput = true;
           updatedInput = hookSpecific.updatedInput;
@@ -311,6 +409,14 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
           hasUpdatedInput = true;
           updatedInput = parsed.updatedInput;
         }
+        const context = stringField(hookSpecific?.additionalContext) ?? stringField(parsed.additionalContext);
+        if (context) addAdditionalContext(context);
+        continue;
+      }
+
+      if (input.event === 'SessionStart') {
+        const context = stringField(hookSpecific?.additionalContext) ?? stringField(parsed.additionalContext);
+        if (context) addAdditionalContext(context);
         continue;
       }
 
