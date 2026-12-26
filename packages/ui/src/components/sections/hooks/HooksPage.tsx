@@ -109,7 +109,7 @@ const draftOf = (hook: HookView): HookDraft => ({
   event: hook.event,
   matcher: hook.matcher,
   command: hook.command,
-  timeoutSeconds: String(Math.round(hook.timeoutMs / 1000)),
+  timeoutSeconds: String(Number((hook.timeoutMs / 1000).toFixed(3))),
   enabled: hook.enabled,
 });
 
@@ -160,8 +160,9 @@ const HookEditorDialog: React.FC<{
       }
     }
     const timeoutRaw = draft.timeoutSeconds.trim();
-    const timeoutSeconds = /^\d+$/.test(timeoutRaw) ? Number(timeoutRaw) : Number.NaN;
-    if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 300) {
+    const timeoutSeconds = /^\d+(?:\.\d{1,3})?$/.test(timeoutRaw) ? Number(timeoutRaw) : Number.NaN;
+    const timeoutMs = Math.round(timeoutSeconds * 1000);
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 300_000) {
       setError(t('settings.hooks.validation.timeoutInvalid'));
       return;
     }
@@ -172,7 +173,7 @@ const HookEditorDialog: React.FC<{
       event: draft.event,
       matcher,
       command,
-      timeoutMs: timeoutSeconds * 1000,
+      timeoutMs,
       enabled: draft.enabled,
     });
     if (saved) onOpenChange(false);
@@ -280,7 +281,7 @@ const HookEditorDialog: React.FC<{
                   inputMode="numeric"
                   min={1}
                   max={300}
-                  step={1}
+                  step={0.001}
                   inputSize="compact"
                   value={draft.timeoutSeconds}
                   onChange={(event) => setDraft((current) => ({ ...current, timeoutSeconds: event.target.value }))}
@@ -344,7 +345,8 @@ export const HooksPage: React.FC = () => {
   const projectId = project?.id ?? null;
   const canSelectProject = target.directories.length > 0 || Boolean(target.directory);
 
-  const [scope, setScope] = React.useState<HookScope>('global');
+  const scopeKey = `${target.machine ?? ''}\u0000${project ? 'project' : 'no-project'}`;
+  const [scope, setScope] = useTargetScopedState<HookScope>(scopeKey, 'global');
   const activeScope: HookScope = scope === 'project' && project ? 'project' : 'global';
   const { load, reload, saving: busy, save } = useHooksSettings({ directory, projectId });
   const targetKey = `${target.machine ?? ''}\u0000${directory ?? ''}\u0000${projectId ?? ''}\u0000${activeScope}`;
@@ -479,8 +481,9 @@ export const HooksPage: React.FC = () => {
           {writable ? (
             <button
               type="button"
-              onClick={() => setEditor({ mode: 'edit', hook })}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--interactive-focus-ring)]"
+              disabled={busy}
+              onClick={() => { if (!busy) setEditor({ mode: 'edit', hook }); }}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--interactive-focus-ring)] disabled:opacity-60"
             >
               {details}
             </button>
@@ -494,6 +497,7 @@ export const HooksPage: React.FC = () => {
                   <Button
                     variant="ghost"
                     size="icon"
+                    disabled={busy}
                     className="h-8 w-8 text-muted-foreground"
                     aria-label={t('settings.hooks.actions.more', { name: hook.name })}
                     title={t('settings.hooks.actions.more', { name: hook.name })}
@@ -505,6 +509,7 @@ export const HooksPage: React.FC = () => {
                   {actions.map((action) => (
                     <DropdownMenuItem
                       key={action.label}
+                      disabled={busy}
                       variant={action.destructive ? 'destructive' : 'default'}
                       onClick={action.onSelect}
                     >
@@ -636,6 +641,7 @@ export const HooksPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            disabled={busy}
             onClick={() => setEditor({ mode: 'new' })}
             data-settings-item="hooks.create"
           >
