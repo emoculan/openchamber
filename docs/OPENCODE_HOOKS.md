@@ -6,7 +6,7 @@
 >
 > Base: `e4c510179` (`main`)
 >
-> Status / Durum: implementation, independent review fixes, runtime matrix, final checks and local visual evidence complete; committed on `feat/hook-management`; issue link, evidence upload and push/PR authorization pending. / Uygulama, bağımsız inceleme düzeltmeleri, runtime matrisi, son kontroller ve yerel görsel kanıtlar tamam; `feat/hook-management` dalında commit edildi; issue bağlantısı, kanıt yüklemesi ve push/PR yetkisi bekliyor.
+> Status / Durum: implementation, independent review fixes, runtime matrix, final checks and visual evidence complete; committed on `feat/hook-management`; feature request [#9613](https://github.com/openchamber/openchamber/issues/9613) opened (acceptance pending); push/PR authorization pending. / Uygulama, bağımsız inceleme düzeltmeleri, runtime matrisi, son kontroller ve görsel kanıtlar tamam; `feat/hook-management` dalında commit edildi; feature request [#9613](https://github.com/openchamber/openchamber/issues/9613) açıldı (kabul bekliyor); push/PR yetkisi bekliyor.
 
 This document is the bilingual working record for the OpenCode Hooks feature. The English section is the reviewer-facing handoff; the Turkish section mirrors it for the maintainer. The module-level contract lives in [`packages/web/server/lib/hooks/DOCUMENTATION.md`](../packages/web/server/lib/hooks/DOCUMENTATION.md).
 
@@ -105,30 +105,30 @@ Full rationale and event mapping table: [`packages/web/server/lib/hooks/DOCUMENT
 
 Two independent `review-changes` passes found no blocker-level defects. The first pass raised seven minor issues (timeout millisecond round trip, nested linked worktree cwd, approval/definition write order, controls enabled during save, stale project scope state, callback directory fallback, and message-only permission output); all were fixed with regression tests in `fix(hooks): harden runtime edge cases` and `fix(ui): handle hook settings edge cases`. The verification pass confirmed all seven and raised two follow-up minor issues (submodule/separate-git-dir and registered-subproject cwd preservation, plus the bilingual doc still showing optional `directory`); both are fixed with tests and this doc update.
 
-#### 6c. Visual evidence (local, not committed)
+#### 6c. Visual evidence (committed archive)
 
-Captured from the isolated preview at the current feature HEAD in English at 1440×1100 (wide) and 390×844 (narrow), light and dark themes. The unapproved-hook states used a temporary `lint-check (PostToolUse)` definition and captured the approval warning, the row warning pill and the approval dialog; original hooks and approvals were restored afterward. There is no meaningful before screenshot because Settings > Hooks is a new page.
+Captured from the isolated preview at the current feature HEAD in English at 1440×1100 (wide) and 390×844 (narrow), light and dark themes. The unapproved-hook states used a temporary `lint-check (PostToolUse)` definition and captured the approval warning, the row warning pill and the approval dialog; original hooks and approvals were restored afterward. There is no meaningful before screenshot because Settings > Hooks is a new page. The files are archived under [`docs/evidence/opencode-hooks/`](evidence/opencode-hooks/MANIFEST.md) with a manifest, at the maintainer's explicit request for this fork branch.
 
-- `/tmp/opencode/hooks-evidence/wide-light-hooks.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-hooks.png`
-- `/tmp/opencode/hooks-evidence/wide-light-add-dialog.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-approval-warning.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-approval-row.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-approval-dialog.png`
-- `/tmp/opencode/hooks-evidence/narrow-light-hooks.png`
-- `/tmp/opencode/hooks-evidence/narrow-light-hooks-list.png`
-- `/tmp/opencode/hooks-evidence/narrow-dark-hooks.png`
-- `/tmp/opencode/hooks-evidence/narrow-dark-hooks-list.png`
-- `/tmp/opencode/hooks-evidence/narrow-dark-add-dialog.png`
+- [`wide-light-hooks.png`](evidence/opencode-hooks/wide-light-hooks.png)
+- [`wide-dark-hooks.png`](evidence/opencode-hooks/wide-dark-hooks.png)
+- [`wide-light-add-dialog.png`](evidence/opencode-hooks/wide-light-add-dialog.png)
+- [`wide-dark-approval-warning.png`](evidence/opencode-hooks/wide-dark-approval-warning.png)
+- [`wide-dark-approval-row.png`](evidence/opencode-hooks/wide-dark-approval-row.png)
+- [`wide-dark-approval-dialog.png`](evidence/opencode-hooks/wide-dark-approval-dialog.png)
+- [`narrow-light-hooks.png`](evidence/opencode-hooks/narrow-light-hooks.png)
+- [`narrow-light-hooks-list.png`](evidence/opencode-hooks/narrow-light-hooks-list.png)
+- [`narrow-dark-hooks.png`](evidence/opencode-hooks/narrow-dark-hooks.png)
+- [`narrow-dark-hooks-list.png`](evidence/opencode-hooks/narrow-dark-hooks-list.png)
+- [`narrow-dark-add-dialog.png`](evidence/opencode-hooks/narrow-dark-add-dialog.png)
 
-Upload with `node scripts/pr-evidence.mjs` before opening the PR; never commit screenshots, recordings or logs to the branch.
+Upstream `CONTRIBUTING.md` normally expects evidence in the PR description and flags committed evidence on the branch (`evidence-in-branch`). Before opening the upstream PR, decide whether to keep this branch archive and link/upload the files from the PR description, or move them out of the branch if following the upstream intake rule strictly.
 
 Isolated preview settings: data `/tmp/opencode/openchamber-electron-preview`, user data `/tmp/opencode/openchamber-electron-preview-ud`, host `127.0.0.1`, UI `5173`, API `3901`, isolated `OPENCODE_CONFIG_DIR=/tmp/opencode/openchamber-electron-preview/opencode-config`.
 
 ### 7. Remaining work before opening a PR
 
-1. Resolve the issue link and accepted scope per [`CONTRIBUTING.md`](../CONTRIBUTING.md): new feature behavior needs an accepted feature request or maintainer-approved scope; link `Fixes #N` or `Part of #N`. Public GitHub search found no matching accepted issue, and `gh` CLI auth is currently invalid.
-2. Upload the local visual evidence with `node scripts/pr-evidence.mjs` once GitHub auth is valid, or attach the files manually to the PR description; never commit them to the branch.
+1. Feature request [#9613](https://github.com/openchamber/openchamber/issues/9613) is opened; wait for maintainer acceptance or approval of the scope per [`CONTRIBUTING.md`](../CONTRIBUTING.md), then link `Fixes #9613` (or the decided issue) in the PR.
+2. Decide how to present visual evidence for upstream PR intake: the files are committed in `docs/evidence/opencode-hooks/` on this fork branch per request, while upstream normally expects evidence in the PR description and flags `evidence-in-branch`.
 3. If the Capacitor shell is claimed separately, run it in the Capacitor shell / iOS Simulator; currently the shared mobile UI is verified through hosted mobile `/mobile.html`.
 4. Inspect recent merged PRs (checked examples: #9524, #9526) and follow [`PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) exactly: What and why, Affected surfaces/runtime matrix, Validation, Live run, Visual evidence, Known problems.
 5. Push `feat/hook-management` to the fork and open the cross-repo PR against `openchamber/openchamber` base `main` only with authorization.
@@ -146,7 +146,8 @@ The branch is split into reviewable commits:
 6. `docs(hooks): add bilingual development and PR handoff` — this bilingual development/PR record.
 7. `fix(hooks): harden runtime edge cases` — server review fixes: worktree cwd, write ordering, callback directory, permission message-only behavior, tests and module docs.
 8. `fix(ui): handle hook settings edge cases` — timeout precision and validation strings, busy-save controls, project scope reset, tests.
-9. `docs(hooks): record review, runtime matrix and visual evidence` — this final bilingual handoff update.
+9. `docs(hooks): record review, runtime matrix and visual evidence` — bilingual handoff update.
+10. `docs(hooks): archive visual evidence and link feature request #9613` — committed screenshots, manifest and issue link for this fork branch.
 
 ### 8. File map
 
@@ -165,8 +166,9 @@ The branch is split into reviewable commits:
 
 ### 9. Known open items
 
-- Issue link / accepted feature request or maintainer-approved scope is still pending; public search found no matching accepted issue.
-- `gh` CLI authentication is invalid, so `node scripts/pr-evidence.mjs` upload and CLI PR creation are blocked until re-authentication or manual GitHub UI use.
+- Feature request [#9613](https://github.com/openchamber/openchamber/issues/9613) is open; maintainer acceptance / approved scope is pending before linking `Fixes #9613` in a PR.
+- Visual evidence is archived in `docs/evidence/opencode-hooks/` on this fork branch by request; upstream PR intake normally expects evidence in the PR description and flags committed evidence on the branch.
+- OpenChamber GitHub integration token can create issues as `emoculan`; `gh` CLI auth remains invalid, so CLI-based gist upload/PR creation is unavailable unless re-authenticated or done via API/UI.
 - Capacitor mobile / iOS Simulator shell was not separately run; shared mobile UI was verified via hosted mobile `/mobile.html`.
 - No blocking review or implemented-feature problems remain; the full-suite failures above are unrelated environment/test assumptions.
 - Changes are committed on `feat/hook-management`; `main` is untouched at `e4c510179`. Push/PR not performed.
@@ -264,30 +266,30 @@ Tam gerekçeler ve olay eşleme tablosu: [`packages/web/server/lib/hooks/DOCUMEN
 
 İki bağımsız `review-changes` turu bloklayıcı bulgu vermedi. İlk tur yedi küçük sorun bildirdi (zaman aşımı milisaniye gidiş-dönüşü, iç içe bağlı worktree çalışma dizini, onay/tanım yazım sırası, kayıt sırasında açık kalan kontroller, bayat proje kapsamı durumu, geri çağırma dizini geri düşmesi ve yalnızca mesaj içeren izin çıktısı); tümü `fix(hooks): harden runtime edge cases` ve `fix(ui): handle hook settings edge cases` commit'lerinde regresyon testleriyle düzeltildi. Doğrulama turu yedisini de onayladı ve iki küçük takip sorunu bildirdi (alt modül/ayrı git dizini ve kayıtlı alt proje çalışma dizini koruması, ayrıca çift dilli belgede hâlâ isteğe bağlı `directory` görünmesi); ikisi de testler ve bu belge güncellemesiyle düzeltildi.
 
-#### 6c. Görsel kanıtlar (yerel, commit edilmedi)
+#### 6c. Görsel kanıtlar (commit edilmiş arşiv)
 
-Güncel özellik HEAD'inden izole önizlemede İngilizce arayüzle 1440×1100 (geniş) ve 390×844 (dar), açık ve koyu temalarda alındı. Onaysız kanca durumları geçici bir `lint-check (PostToolUse)` tanımıyla yakalandı; onay uyarısı, satırdaki uyarı etiketi ve onay diyaloğu görüntülendi, ardından orijinal kancalar ve onaylar geri yüklendi. Ayarlar > Kancalar yeni bir sayfa olduğu için anlamlı bir önceki durum ekran görüntüsü yoktur.
+Güncel özellik HEAD'inden izole önizlemede İngilizce arayüzle 1440×1100 (geniş) ve 390×844 (dar), açık ve koyu temalarda alındı. Onaysız kanca durumları geçici bir `lint-check (PostToolUse)` tanımıyla yakalandı; onay uyarısı, satırdaki uyarı etiketi ve onay diyaloğu görüntülendi, ardından orijinal kancalar ve onaylar geri yüklendi. Ayarlar > Kancalar yeni bir sayfa olduğu için anlamlı bir önceki durum ekran görüntüsü yoktur. Dosyalar bu fork dalı için açık bakımcı talebiyle [`docs/evidence/opencode-hooks/`](evidence/opencode-hooks/MANIFEST.md) altında manifest ile arşivlendi.
 
-- `/tmp/opencode/hooks-evidence/wide-light-hooks.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-hooks.png`
-- `/tmp/opencode/hooks-evidence/wide-light-add-dialog.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-approval-warning.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-approval-row.png`
-- `/tmp/opencode/hooks-evidence/wide-dark-approval-dialog.png`
-- `/tmp/opencode/hooks-evidence/narrow-light-hooks.png`
-- `/tmp/opencode/hooks-evidence/narrow-light-hooks-list.png`
-- `/tmp/opencode/hooks-evidence/narrow-dark-hooks.png`
-- `/tmp/opencode/hooks-evidence/narrow-dark-hooks-list.png`
-- `/tmp/opencode/hooks-evidence/narrow-dark-add-dialog.png`
+- [`wide-light-hooks.png`](evidence/opencode-hooks/wide-light-hooks.png)
+- [`wide-dark-hooks.png`](evidence/opencode-hooks/wide-dark-hooks.png)
+- [`wide-light-add-dialog.png`](evidence/opencode-hooks/wide-light-add-dialog.png)
+- [`wide-dark-approval-warning.png`](evidence/opencode-hooks/wide-dark-approval-warning.png)
+- [`wide-dark-approval-row.png`](evidence/opencode-hooks/wide-dark-approval-row.png)
+- [`wide-dark-approval-dialog.png`](evidence/opencode-hooks/wide-dark-approval-dialog.png)
+- [`narrow-light-hooks.png`](evidence/opencode-hooks/narrow-light-hooks.png)
+- [`narrow-light-hooks-list.png`](evidence/opencode-hooks/narrow-light-hooks-list.png)
+- [`narrow-dark-hooks.png`](evidence/opencode-hooks/narrow-dark-hooks.png)
+- [`narrow-dark-hooks-list.png`](evidence/opencode-hooks/narrow-dark-hooks-list.png)
+- [`narrow-dark-add-dialog.png`](evidence/opencode-hooks/narrow-dark-add-dialog.png)
 
-PR açmadan önce `node scripts/pr-evidence.mjs` ile yükle; ekran görüntüsü, video veya logları dala asla commit etme.
+Upstream `CONTRIBUTING.md` normalde görsel kanıtı PR açıklamasında bekler ve dala commit edilen kanıtı (`evidence-in-branch`) işaretler. Upstream PR açmadan önce bu dal arşivini tutup dosyaları PR açıklamasından bağlamaya/yüklemeye veya upstream kuralına sıkı uymak için dalın dışına taşımaya karar ver.
 
 İzole önizleme ayarları: veri `/tmp/opencode/openchamber-electron-preview`, kullanıcı verisi `/tmp/opencode/openchamber-electron-preview-ud`, host `127.0.0.1`, arayüz `5173`, API `3901`, izole `OPENCODE_CONFIG_DIR=/tmp/opencode/openchamber-electron-preview/opencode-config`.
 
 ### 7. PR açmadan önce kalan işler
 
-1. [`CONTRIBUTING.md`](../CONTRIBUTING.md) uyarınca issue bağlantısını ve kabul kapsamını netleştir: yeni özellik davranışı için kabul edilmiş özellik isteği veya bakımcı onaylı kapsam gerekir; `Fixes #N` ya da `Part of #N` bağla. Public GitHub aramasında eşleşen kabul edilmiş issue bulunamadı ve `gh` CLI kimlik doğrulaması şu anda geçersiz.
-2. GitHub kimlik doğrulaması geçerli olunca yerel görsel kanıtları `node scripts/pr-evidence.mjs` ile yükle veya PR açıklamasına elle ekle; dala asla commit etme.
+1. Feature request [#9613](https://github.com/openchamber/openchamber/issues/9613) açıldı; [`CONTRIBUTING.md`](../CONTRIBUTING.md) uyarınca bakımcı kabulünü veya kapsam onayını bekle, sonra PR'da `Fixes #9613` (veya kararlaştırılan issue) bağla.
+2. Upstream PR kabulü için görsel kanıtın nasıl sunulacağına karar ver: dosyalar talep üzerine bu fork dalında `docs/evidence/opencode-hooks/` altında commit edildi; upstream normalde kanıtı PR açıklamasında bekler ve `evidence-in-branch` işaretler.
 3. Capacitor kabuğu ayrıca iddia edilecekse Capacitor kabuğu / iOS Simulator'da çalıştır; şu anda paylaşılan mobil arayüz hosted mobil `/mobile.html` üzerinden doğrulandı.
 4. Son birleştirilmiş PR'ları incele (kontrol edilen örnekler: #9524, #9526) ve [`PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) şablonunu tam uygula: What and why, Affected surfaces/runtime matrisi, Validation, Live run, Visual evidence, Known problems.
 5. `feat/hook-management` dalını fork'a push et ve cross-repo PR'ı `openchamber/openchamber` base `main` hedefine yalnızca yetkiyle aç.
@@ -305,7 +307,8 @@ Dal, incelenebilir commit'lere bölünmüştür:
 6. `docs(hooks): add bilingual development and PR handoff` — bu çift dilli geliştirme/PR kaydı.
 7. `fix(hooks): harden runtime edge cases` — sunucu inceleme düzeltmeleri: worktree çalışma dizini, yazım sırası, geri çağırma dizini, yalnızca mesaj izin davranışı, testler ve modül belgeleri.
 8. `fix(ui): handle hook settings edge cases` — zaman aşımı hassasiyeti ve doğrulama metinleri, kayıt sırasında kontroller, proje kapsamı sıfırlama, testler.
-9. `docs(hooks): record review, runtime matrix and visual evidence` — bu son çift dilli teslim güncellemesi.
+9. `docs(hooks): record review, runtime matrix and visual evidence` — çift dilli teslim güncellemesi.
+10. `docs(hooks): archive visual evidence and link feature request #9613` — bu fork dalı için commit edilen ekran görüntüleri, manifest ve issue bağlantısı.
 
 ### 8. Dosya haritası
 
@@ -324,8 +327,9 @@ Dal, incelenebilir commit'lere bölünmüştür:
 
 ### 9. Bilinen açık işler
 
-- Issue bağlantısı / kabul edilmiş özellik isteği veya bakımcı onaylı kapsam hâlâ bekliyor; public aramada eşleşen kabul edilmiş issue bulunamadı.
-- `gh` CLI kimlik doğrulaması geçersiz; bu yüzden `node scripts/pr-evidence.mjs` yüklemesi ve CLI ile PR açma, yeniden kimlik doğrulanana veya GitHub arayüzü elle kullanılana kadar engelli.
+- Feature request [#9613](https://github.com/openchamber/openchamber/issues/9613) açık; PR'da `Fixes #9613` bağlamadan önce bakımcı kabulü / onaylı kapsam bekliyor.
+- Görsel kanıtlar talep üzerine bu fork dalında `docs/evidence/opencode-hooks/` altında arşivlendi; upstream PR kabulü normalde kanıtı PR açıklamasında bekler ve dala commit edilen kanıtı işaretler.
+- OpenChamber GitHub entegrasyon token'ı `emoculan` olarak issue açabiliyor; `gh` CLI kimlik doğrulaması hâlâ geçersiz, bu yüzden CLI tabanlı gist yüklemesi/PR açma yeniden kimlik doğrulanana veya API/UI kullanılana kadar yok.
 - Capacitor mobil / iOS Simulator kabuğu ayrıca çalıştırılmadı; paylaşılan mobil arayüz hosted mobil `/mobile.html` üzerinden doğrulandı.
 - Uygulanan özellikte veya incelemede bloklayıcı sorun kalmadı; yukarıdaki tam test hataları ilgisiz ortam/test varsayımlarıdır.
 - Değişiklikler `feat/hook-management` dalında commit edildi; `main` `e4c510179` konumunda dokunulmadan duruyor. Push/PR yapılmadı.

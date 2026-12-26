@@ -1,0 +1,26 @@
+# OpenCode Hooks — Visual Evidence Manifest / Görsel Kanıt Manifestosu
+
+- Date / Tarih: 2026-12-26
+- Branch / Dal: `feat/hook-management`
+- Base / Taban: `e4c510179` (`main`)
+- Feature request / Özellik isteği: [#9613](https://github.com/openchamber/openchamber/issues/9613)
+- Runtime / Çalışma zamanı: isolated Electron dev preview served at `http://127.0.0.1:5173` on Linux; wide evidence captured in headless Chrome, runtime matrix also exercised Desktop Electron via CDP and hosted mobile at `/mobile.html` / Linux üzerinde `http://127.0.0.1:5173` adresinde izole Electron dev önizlemesi; geniş kanıtlar headless Chrome ile alındı, runtime matrisi Desktop Electron CDP ve `/mobile.html` hosted mobil üzerinde de çalıştırıldı.
+- Locale / Dil: English for review readability; preview settings restored to `tr` after capture / İnceleyici okunabilirliği için İngilizce; çekim sonrası önizleme ayarları `tr` olarak geri yüklendi.
+- Wide / Geniş: 1440×1100 · Narrow / Dar: 390×844 · Themes / Temalar: light / dark
+- Temporary state / Geçici durum: unapproved-hook states used a temporary `lint-check (PostToolUse)` global hook; original `hooks.json` and `hook-approvals.json` were restored afterwards (`/api/hooks`: 15 hooks, all approved and enabled) / onaysız kanca durumları geçici `lint-check (PostToolUse)` global kancasıyla alındı; ardından orijinal `hooks.json` ve `hook-approvals.json` geri yüklendi (`/api/hooks`: 15 kanca, tamamı onaylı ve etkin).
+- Before state / Önceki durum: none — Settings > OpenCode > Hooks is a new page / yok — Ayarlar > OpenCode > Kancalar yeni bir sayfa.
+- Commit note / Commit notu: upstream `CONTRIBUTING.md` normally expects visual evidence in the PR description and flags committed evidence on the branch; these files are archived here per explicit maintainer request for this fork branch / upstream `CONTRIBUTING.md` normalde görsel kanıtı PR açıklamasında bekler ve dala commit edilen kanıtı işaretler; bu dosyalar bu fork dalı için açık bakımcı talebiyle burada arşivlendi.
+
+| File / Dosya | Scenario / Senaryo | Viewport / Theme |
+| --- | --- | --- |
+| `wide-light-hooks.png` | Wide Hooks settings page with 5 package groups / 5 paket gruplu geniş Kancalar ayarları sayfası | 1440×1100, light |
+| `wide-dark-hooks.png` | Wide Hooks settings page, dark theme / Geniş Kancalar ayarları, koyu tema | 1440×1100, dark |
+| `wide-light-add-dialog.png` | New hook editor dialog with validation-ready fields / Yeni kanca düzenleyici diyaloğu | 1440×1100, light |
+| `wide-dark-approval-warning.png` | Approval warning notice and Approve all action / Onay uyarısı ve tümünü onayla aksiyonu | 1440×1100, dark |
+| `wide-dark-approval-row.png` | Unapproved hook row with Needs approval pill / `Needs approval` etiketli onaysız kanca satırı | 1440×1100, dark |
+| `wide-dark-approval-dialog.png` | Approval confirmation dialog for the unapproved hook / Onaysız kanca için onay onay diyaloğu | 1440×1100, dark |
+| `narrow-light-hooks.png` | Narrow mobile Hooks settings page top / Dar mobil Kancalar ayarları üst bölümü | 390×844, light |
+| `narrow-light-hooks-list.png` | Narrow mobile grouped hooks list / Dar mobil gruplu kanca listesi | 390×844, light |
+| `narrow-dark-hooks.png` | Narrow mobile Hooks settings page top, dark / Dar mobil Kancalar ayarları üst, koyu | 390×844, dark |
+| `narrow-dark-hooks-list.png` | Narrow mobile grouped hooks list, dark / Dar mobil gruplu kanca listesi, koyu | 390×844, dark |
+| `narrow-dark-add-dialog.png` | Narrow mobile new hook editor dialog / Dar mobil yeni kanca diyaloğu | 390×844, dark |
