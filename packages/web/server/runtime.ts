@@ -197,7 +197,7 @@ import { createInsideSpaceTaskNaming, SPACE_TASK_TITLE_ROUTE } from './lib/space
 import { dockerHostOf } from './lib/spaces/places/ssh-host.js';
 import { SPACE_IDLE_EXIT_CODE } from './lib/spaces/layout.js';
 import { createSwitchController, registerSpaceRoutes } from './lib/spaces/routes.js';
-import { configureProjectWorktreeSetupCheck, createProjectWorktreeSetupCheck, createWorktreeInstanceDisposer, getWorktreeBootstrapGateStatus, getWorktrees, isWorktreeDirectoryPinned, readRenameableGeneratedBranch, renameGeneratedWorktreeBranch, resolvePrimaryWorktreeRoot } from './lib/git/index.js';
+import { configureProjectWorktreeSetupCheck, createProjectWorktreeSetupCheck, createWorktreeInstanceDisposer, getWorktreeBootstrapGateStatus, getWorktrees, isWorktreeDirectoryPinned, readRenameableGeneratedBranch, renameGeneratedWorktreeBranch, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from './lib/git/index.js';
 import { followRenamedSession, setLinkedTaskTitle } from './lib/git/task-title-session.js';
 import { createEnvironmentStore } from './lib/environment/store.js';
 import { configureIntegrateSessions, readProjectPaths } from './lib/git/integrate-sessions.js';
@@ -222,7 +222,7 @@ import { createDevTunnelRuntime } from './lib/dev-tunnel/runtime.js';
 import { registerBrowserControlRoutes } from './lib/browser-control/routes.js';
 import { registerViewedPlanRoute } from './lib/nodes/tool-view.js';
 import { createUploadStore, registerUploadRoute } from './lib/browser-control/uploads.js';
-import { createManagedConfigRuntime, retireClaudePlugin } from './lib/opencode/managed-config-file.js';
+import { createManagedConfigRuntime, retireClaudePlugin } from './lib/opencode/managed-config-file.js'; import { createHooksRuntime } from './lib/hooks/runtime.js'; import { createHookRunner } from './lib/hooks/runner.js'; import { registerHookCallbackRoute } from './lib/hooks/routes.js';
 import { createSharedOpenCodeServiceConnector, resolveServiceCliBinary } from './lib/opencode/shared-service.js';
 import { createAdaptivePluginSwitchStore, createGlobalConfigPluginSwitchStore } from './lib/opencode/global-plugin-switches.js';
 import { openCodePluginDelivery } from './lib/guests/opencode-plugin.js';
@@ -756,7 +756,7 @@ const { projectIdentityRuntime, projectConfigRuntime, projectContextRuntime, age
 const isAgentMemoryEnabled = async () => {
   const settings = await readSettingsFromDiskMigrated().catch(() => null);
   return settings?.agentMemoryToolEnabled === true;
-};
+}; const hooksRuntime = createHooksRuntime({ fsPromises, path, dataDir: OPENCHAMBER_DATA_DIR, projectConfigRuntime, listProjects: async () => sanitizeProjectList((await readSettingsFromDiskMigrated()).projects), resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel }); const hooksRunner = createHookRunner({ spawn });
 
 const hmrStateRuntime = createHmrStateRuntime({
   globalThisLike: globalThis,
@@ -1619,7 +1619,7 @@ const bootstrapRuntime = createBootstrapRuntime({
   registerOpenChamberRoutes,
   registerAgentToolRoutes: (app, options) => {
     options.agentToolRuntime.registerRoutes(app, options.express);
-    for (const callbacks of [sessionLead, routingRuntime, environmentRuntime]) callbacks.registerRoutes(app, options.express, options.agentToolRuntime.authorizeRequest);
+    for (const callbacks of [sessionLead, routingRuntime, environmentRuntime]) callbacks.registerRoutes(app, options.express, options.agentToolRuntime.authorizeRequest); registerHookCallbackRoute(app, options.express, { authorizeRequest: options.agentToolRuntime.authorizeRequest, runtime: hooksRuntime, runner: hooksRunner });
   },
   express,
 });
@@ -2682,7 +2682,7 @@ async function main(options: WebUiServerOptions = {}) {
   });
   registerMcpUpdateTrustGate(app, { resolveOptionalProjectDirectory, openCodeTrust });
   await featureRoutesRuntime.registerRoutes(app, {
-    settingsRuntime, magicPromptRuntime,
+    settingsRuntime, magicPromptRuntime, hooksRuntime,
     environmentStore, environmentRuntime,
     listConfiguredProjects,
     messageSearchRuntime,

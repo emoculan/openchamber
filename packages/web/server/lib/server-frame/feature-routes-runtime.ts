@@ -29,7 +29,7 @@ import { SOURCE_CONTROL_OUTBOUND_PATH, TRACKER_OUTBOUND_PATH } from '@openchambe
 import { extensionsPersistPath } from '../guests/persist.js';
 import { createWorktreeInstanceDisposer, registerGitRoutes } from '../git/routes.js';
 import { registerMachineActivityRoutes } from './machine-activity.js';
-import { registerMagicPromptRoutes } from '../magic-prompts/routes.js';
+import { registerMagicPromptRoutes } from '../magic-prompts/routes.js'; import { registerHooksRoutes } from '../hooks/routes.js';
 import { registerSessionFoldersRoutes } from '../session-folders/routes.js';
 import type { SessionFoldersStore } from '../session-folders/store.js';
 import { registerSessionDraftRoutes, type createSessionDraftsStore } from '../session-drafts/routes.js';
@@ -174,7 +174,7 @@ type RouteDependencies =
   & Required<Pick<ScheduledTaskOptions, 'scheduledTaskService'>>
   & Pick<Parameters<typeof registerSkillRoutes>[1], 'sanitizeSkillCatalogs' | 'isUnsafeSkillRelativePath' | 'getOpenCodePort' | 'getManagedOpenCodeProcessEnv'>
   & {
-    themeRuntime: ThemeRoutesRuntime; magicPromptRuntime?: Parameters<typeof registerMagicPromptRoutes>[1]['runtime'];
+    themeRuntime: ThemeRoutesRuntime; magicPromptRuntime?: Parameters<typeof registerMagicPromptRoutes>[1]['runtime']; hooksRuntime: Parameters<typeof registerHooksRoutes>[1]['runtime'];
     settingsRuntime: Pick<SettingsRuntime, 'readSettingsFromDisk' | 'readSettingsFromDiskMigrated' | 'persistSettings' | 'persistResolvedSettings' | 'watchSettingsFiles' | 'reconcileExternalSettings' | 'subscribeSettingsChanges' | 'takeSetAsideSettingsFiles'>;
     fs: typeof import('node:fs');
     formatSettingsResponse: ReturnType<typeof createSettingsHelpers>['formatSettingsResponse'];
@@ -323,7 +323,7 @@ export const createFeatureRoutesRuntime = (dependencies: FeatureRuntimeDependenc
   const registerRoutes = async (app: Application, routeDependencies: RouteDependencies) => {
     const {
       messageSearchRuntime,
-      sessionWarmingRuntime,
+      sessionWarmingRuntime, hooksRuntime,
       sessionTodosRuntime,
       usageHistoryRuntime,
       sessionFoldersStore, sessionDraftsStore,
@@ -927,7 +927,7 @@ export const createFeatureRoutesRuntime = (dependencies: FeatureRuntimeDependenc
       openchamberDataDir, runtime: routeDependencies.magicPromptRuntime,
       projectConfigRuntime, readSettingsFromDisk, sanitizeProjects,
       resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel,
-    });
+    }); registerHooksRoutes(app, { runtime: hooksRuntime });
     registerProjectContextRoutes(app, { projectContextRuntime });
     registerProjectDirectoryRoutes(app, {
       fsPromises,

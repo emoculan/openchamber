@@ -1,0 +1,256 @@
+import express from 'express';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createProjectConfigRuntime } from '../projects/project-config.js';
+import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js';
+import { createHooksRuntime } from './runtime.js';
+import { registerHookCallbackRoute, registerHooksRoutes } from './routes.js';
+
+const temporaryDirectories = [];
+
+afterEach(async () => {
+  await Promise.all(temporaryDirectories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
+const hook = (overrides = {}) => ({
+  id: 'h1',
+  name: 'Guard',
+  event: 'PreToolUse',
+  matcher: '^bash$',
+  command: 'exit 0',
+  timeoutMs: 60_000,
+  enabled: true,
+  ...overrides,
+});
+
+const createFixture = async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-hooks-routes-'));
+  temporaryDirectories.push(tempRoot);
+  const dataDir = path.join(tempRoot, 'data');
+  const repo = path.join(tempRoot, 'repo');
+  await fs.mkdir(dataDir, { recursive: true });
+  await fs.mkdir(repo, { recursive: true });
+  const projects = [{ id: 'repo', path: repo }];
+  const runtime = createHooksRuntime({
+    fsPromises: fs,
+    path,
+    dataDir,
+    projectConfigRuntime: createProjectConfigRuntime({ fsPromises: fs, path, projectsDirPath: path.join(dataDir, 'projects') }),
+    listProjects: () => projects,
+    resolvePrimaryWorktreeRoot: async (directory) => ({ root: directory }),
+    resolveWorktreeTopLevel: async (directory) => ({ root: directory }),
+  });
+  let override = () => ({});
+  const runner = {
+    run: vi.fn(async (hooks, input) => ({
+      ran: hooks.length,
+      outcomes: hooks.map((entry) => ({ hookId: entry.hook.id, hookName: entry.hook.name, scope: entry.scope, status: 'ok', exitCode: 0 })),
+      hasUpdatedInput: false,
+      ...override(hooks, input),
+    })),
+  };
+  const app = express();
+  registerCommonRequestMiddleware(app, { express });
+  registerHooksRoutes(app, { runtime });
+  registerHookCallbackRoute(app, express, {
+    authorizeRequest: (req) => req.headers.authorization === 'Bearer secret',
+    runtime,
+    runner,
+    fallbackWorkingDirectory: () => repo,
+  });
+  return {
+    app,
+    runtime,
+    runner,
+    repo,
+    dataDir,
+    globalPath: path.join(dataDir, 'hooks.json'),
+    approvalsPath: path.join(dataDir, 'hook-approvals.json'),
+    sharedPath: path.join(repo, '.openchamber', 'project.json'),
+    setRunnerResult: (next) => {
+      override = next;
+    },
+  };
+};
+
+describe('hooks routes', () => {
+  it('reads the global state and an optional project scope', async () => {
+    const fixture = await createFixture();
+    const global = await request(fixture.app).get('/api/hooks').expect(200);
+    expect(global.body).toMatchObject({
+      version: 1,
+      approvals: { status: 'ok' },
+      global: { status: 'ok', hooks: [] },
+    });
+    expect(global.body.events.map((entry) => entry.event)).toContain('PreToolUse');
+    expect(global.body.project).toBeUndefined();
+
+    const scoped = await request(fixture.app).get('/api/hooks?projectId=repo').expect(200);
+    expect(scoped.body.project).toMatchObject({
+      id: 'repo',
+      path: fixture.repo,
+      file: '.openchamber/project.json',
+      scope: { status: 'ok', hooks: [] },
+    });
+
+    await request(fixture.app).get('/api/hooks?projectId=missing').expect(404);
+    await request(fixture.app).get('/api/hooks?projectId=repo&projectId=other').expect(400);
+  });
+
+  it('saves hooks and approvals only for the scope named in the query', async () => {
+    const fixture = await createFixture();
+    const saved = await request(fixture.app)
+      .put('/api/hooks')
+      .send({ hooks: [hook()], approveIds: ['h1'] })
+      .expect(200);
+    expect(saved.body.global).toMatchObject({
+      status: 'ok',
+      hooks: [{ id: 'h1', scope: 'global', approved: true }],
+    });
+    expect(JSON.parse(await fs.readFile(fixture.globalPath, 'utf8'))).toEqual({ version: 1, hooks: [hook()] });
+
+    const external = await request(fixture.app)
+      .put('/api/hooks')
+      .send({ hooks: [hook({ name: 'Changed elsewhere' })] })
+      .expect(200);
+    expect(external.body.global.hooks[0].approved).toBe(false);
+
+    const project = await request(fixture.app)
+      .put('/api/hooks?scope=project&projectId=repo')
+      .send({ hooks: [hook({ id: 'p1' })], approveIds: ['p1'] })
+      .expect(200);
+    expect(project.body.project).toMatchObject({ id: 'repo' });
+    expect(project.body.project.scope.hooks).toEqual([expect.objectContaining({ id: 'p1', scope: 'project', approved: true })]);
+    expect(JSON.parse(await fs.readFile(fixture.sharedPath, 'utf8'))).toEqual({ version: 1, hooks: [hook({ id: 'p1' })] });
+
+    const globalWhileViewingProject = await request(fixture.app)
+      .put('/api/hooks?scope=global&projectId=repo')
+      .send({ hooks: [hook({ id: 'g2' })], approveIds: ['g2'] })
+      .expect(200);
+    expect(globalWhileViewingProject.body.global.hooks).toEqual([expect.objectContaining({ id: 'g2', approved: true })]);
+    expect(globalWhileViewingProject.body.project.scope.hooks).toEqual([expect.objectContaining({ id: 'p1', approved: true })]);
+  });
+
+  it('rejects malformed selectors, request bodies and unknown approval ids', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ scope: 'global', hooks: [hook()] }).expect(400);
+    await request(fixture.app).put('/api/hooks?projectId=repo').send({ hooks: [hook()] }).expect(400);
+    await request(fixture.app).put('/api/hooks?scope=project').send({ hooks: [hook()] }).expect(400);
+    await request(fixture.app).put('/api/hooks?scope=project&projectId=missing').send({ hooks: [hook()] }).expect(404);
+    await request(fixture.app).put('/api/hooks?scope=other').send({ hooks: [hook()] }).expect(400);
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook({ matcher: '([' })] }).expect(400);
+    const unknownApproval = await request(fixture.app)
+      .put('/api/hooks')
+      .send({ hooks: [hook()], approveIds: ['missing'] })
+      .expect(400);
+    expect(unknownApproval.body.code).toBe('invalid_hook');
+    await request(fixture.app).put('/api/hooks').send('[]').set('Content-Type', 'application/json').expect(400);
+    await expect(fs.readFile(fixture.globalPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('reports invalid files as state and refuses writes with 409', async () => {
+    const fixture = await createFixture();
+    await fs.writeFile(fixture.globalPath, '{"version":1,"hooks":[');
+    const read = await request(fixture.app).get('/api/hooks').expect(200);
+    expect(read.body.global).toMatchObject({ status: 'invalid' });
+    const write = await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(409);
+    expect(write.body.code).toBe('global_hooks_invalid');
+    expect(await fs.readFile(fixture.globalPath, 'utf8')).toBe('{"version":1,"hooks":[');
+
+    await fs.writeFile(fixture.globalPath, JSON.stringify({ version: 1, hooks: [] }));
+    await fs.writeFile(fixture.approvalsPath, 'not json');
+    const approvalsRead = await request(fixture.app).get('/api/hooks').expect(200);
+    expect(approvalsRead.body.approvals).toMatchObject({ status: 'invalid' });
+    const approvalsWrite = await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(409);
+    expect(approvalsWrite.body.code).toBe('approvals_invalid');
+  });
+
+  it('authorizes hook callbacks and never invokes the runner for unapproved or disabled hooks', async () => {
+    const fixture = await createFixture();
+    const body = { event: 'PreToolUse', directory: fixture.repo, sessionID: 'ses_1', data: { tool_name: 'bash', tool_input: { command: 'ls' } } };
+
+    await request(fixture.app).post('/api/openchamber/hooks/event').send(body).expect(401);
+    await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer wrong').send(body).expect(401);
+    await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Content-Type', 'application/json')
+      .send('{')
+      .expect(401);
+    await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret').send({ event: 'Unknown' }).expect(400);
+
+    const idle = await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret').send(body).expect(200);
+    expect(idle.body).toEqual({ ran: 0 });
+    expect(fixture.runner.run).not.toHaveBeenCalled();
+
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+    const run = await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret').send(body).expect(200);
+    expect(run.body).toEqual({ ran: 1 });
+    expect(fixture.runner.run).toHaveBeenCalledTimes(1);
+    expect(fixture.runner.run.mock.calls[0][0]).toEqual([{ scope: 'global', hook: hook() }]);
+    expect(fixture.runner.run.mock.calls[0][1]).toEqual({
+      event: 'PreToolUse',
+      directory: fixture.repo,
+      workingDirectory: fixture.repo,
+      sessionID: 'ses_1',
+      data: { tool_name: 'bash', tool_input: { command: 'ls' } },
+    });
+
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook({ enabled: false })], approveIds: ['h1'] }).expect(200);
+    fixture.runner.run.mockClear();
+    await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret').send(body).expect(200);
+    expect(fixture.runner.run).not.toHaveBeenCalled();
+  });
+
+  it('runs approved project hooks inside their project and formats decisions for each event', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app)
+      .put('/api/hooks?scope=project&projectId=repo')
+      .send({ hooks: [hook({ id: 'p1', event: 'PreToolUse' })], approveIds: ['p1'] })
+      .expect(200);
+
+    fixture.setRunnerResult(() => ({ blocked: { reason: 'no' }, updatedInput: { safe: true }, hasUpdatedInput: true }));
+    const tool = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'PreToolUse', directory: fixture.repo, data: { tool_name: 'bash' } })
+      .expect(200);
+    expect(tool.body).toEqual({ ran: 1, blocked: { reason: 'no' }, updatedInput: { safe: true } });
+    expect(fixture.runner.run.mock.calls[0][0]).toEqual([{ scope: 'project', hook: hook({ id: 'p1' }) }]);
+
+    fixture.setRunnerResult(() => ({ permission: { effect: 'deny', message: 'nope' } }));
+    const permission = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'PermissionRequest', directory: fixture.repo, data: { action: 'bash', effect: 'ask' } })
+      .expect(200);
+    expect(permission.body).toEqual({ ran: 1, effect: 'deny', message: 'nope' });
+
+    fixture.setRunnerResult(() => ({ blocked: { reason: 'prompt no' }, additionalContext: 'extra' }));
+    const prompt = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'UserPromptSubmit', directory: fixture.repo, data: { prompt: 'hi' } })
+      .expect(200);
+    expect(prompt.body).toEqual({ ran: 1, blocked: { reason: 'prompt no' }, additionalContext: 'extra' });
+
+    fixture.setRunnerResult(() => ({}));
+    const stop = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'PostToolUse', directory: fixture.repo, data: { tool_name: 'bash' } })
+      .expect(200);
+    expect(stop.body).toEqual({ ran: 1 });
+
+    fixture.runner.run.mockRejectedValueOnce(new Error('unexpected'));
+    const failed = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'PostToolUse', directory: fixture.repo, data: {} })
+      .expect(500);
+    expect(failed.body).toEqual({ error: 'Hook evaluation failed' });
+  });
+});
