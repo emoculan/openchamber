@@ -1,0 +1,351 @@
+name: Fork Release
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream stable release tag (vX.Y.Z). Leave empty for the latest published upstream stable release.'
+        required: false
+        type: string
+
+concurrency:
+  group: fork-release-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  FORK_REPOSITORY: ${{ github.repository }}
+  UPSTREAM_REPOSITORY: openchamber/openchamber
+  TARGET_BRANCH: fork/release
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      version: ${{ steps.target.outputs.version }}
+      should_release: ${{ steps.target.outputs.should_release }}
+    steps:
+      - name: Resolve target upstream stable release
+        id: target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+            release=$(gh api "repos/$UPSTREAM_REPOSITORY/releases/tags/$INPUT_TAG")
+          else
+            release=$(gh api "repos/$UPSTREAM_REPOSITORY/releases/latest")
+          fi
+          tag=$(jq -r '.tag_name // empty' <<<"$release")
+          draft=$(jq -r '.draft' <<<"$release")
+          prerelease=$(jq -r '.prerelease' <<<"$release")
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Upstream release tag is not a stable vX.Y.Z tag: ${tag:-<empty>}"
+            exit 1
+          fi
+          if [[ "$draft" != "false" || "$prerelease" != "false" ]]; then
+            echo "::error::Upstream release $tag is not published stable (draft=$draft prerelease=$prerelease)"
+            exit 1
+          fi
+          if [[ -n "${INPUT_TAG:-}" && "$tag" != "$INPUT_TAG" ]]; then
+            echo "::error::Requested tag $INPUT_TAG but upstream returned $tag"
+            exit 1
+          fi
+          version=${tag#v}
+          should_release=true
+          fork_release=""
+          if ! fork_release=$(gh api "repos/$FORK_REPOSITORY/releases/tags/$tag" 2>"$RUNNER_TEMP/fork-release-lookup.err"); then
+            if ! grep -q "HTTP 404" "$RUNNER_TEMP/fork-release-lookup.err"; then
+              cat "$RUNNER_TEMP/fork-release-lookup.err" >&2
+              exit 1
+            fi
+            fork_release=""
+          fi
+          if [[ -n "$fork_release" ]]; then
+            fork_draft=$(jq -r '.draft' <<<"$fork_release")
+            fork_prerelease=$(jq -r '.prerelease' <<<"$fork_release")
+            app_image="OpenChamber-${version}-linux-x86_64.AppImage"
+            if [[ "$fork_draft" == "false" && "$fork_prerelease" == "false" ]] \
+              && jq -e --arg app "$app_image" '
+                any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
+                and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
+              ' <<<"$fork_release" >/dev/null; then
+              should_release=false
+            fi
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "should_release=$should_release"
+          } >> "$GITHUB_OUTPUT"
+          echo "Upstream stable release: $tag; fork release needed: $should_release"
+
+      - name: Checkout fork/release
+        if: steps.target.outputs.should_release == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: fork/release
+          fetch-depth: 0
+          persist-credentials: true
+          # Upstream release tags change .github/workflows files; GITHUB_TOKEN
+          # cannot push workflow updates, so this fork scales with a PAT.
+          token: ${{ secrets.FORK_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream stable release tag
+        id: merge
+        if: steps.target.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags "https://github.com/${UPSTREAM_REPOSITORY}.git" "refs/tags/${TAG}:refs/fork-sync/${TAG}"
+          upstream_commit=$(git rev-parse "refs/fork-sync/${TAG}^{commit}")
+          echo "merged=false" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor "$upstream_commit" HEAD; then
+            echo "Upstream $TAG is already contained in $TARGET_BRANCH; no merge needed."
+            exit 0
+          fi
+
+          set +e
+          merge_output=$(git merge --no-ff --no-edit -m "Merge upstream release $TAG into $TARGET_BRANCH" "$upstream_commit" 2>&1)
+          merge_status=$?
+          set -e
+          printf '%s\n' "$merge_output"
+          if [[ $merge_status -eq 0 ]]; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          conflicts=$(git diff --name-only --diff-filter=U || true)
+          status=$(git status --short || true)
+          recent=$(git log --oneline -10 || true)
+          merge_log=$(printf '%s\n' "$merge_output" | tail -n 80)
+          git merge --abort >/dev/null 2>&1 || true
+
+          title="Upstream release merge conflict: $TAG"
+          body_file="$RUNNER_TEMP/merge-conflict-issue.md"
+          {
+            printf 'Automatic sync of upstream release `%s` into `%s` stopped because the merge conflicted.\n\n' "$TAG" "$TARGET_BRANCH"
+            printf -- '- Upstream release: https://github.com/%s/releases/tag/%s\n' "$UPSTREAM_REPOSITORY" "$TAG"
+            printf -- '- Workflow run: %s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf 'Conflicting files:\n\n```\n%s\n```\n\n' "${conflicts:-<none>}"
+            printf 'Merge status:\n\n```\n%s\n```\n\n' "${status:-<empty>}"
+            printf 'Recent commits:\n\n```\n%s\n```\n\n' "${recent:-<none>}"
+            printf 'Merge output (last 80 lines):\n\n```\n%s\n```\n\n' "${merge_log:-<empty>}"
+            printf 'The merge was aborted and nothing was pushed. Resolve the conflict in `%s` and re-run the workflow.\n' "$TARGET_BRANCH"
+          } > "$body_file"
+
+          existing_issue=$(gh issue list --repo "$FORK_REPOSITORY" --state open --limit 100 --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1 || true)
+          if [[ -n "$existing_issue" ]]; then
+            echo "Merge conflict for $TAG is already tracked in issue #$existing_issue; nothing was pushed."
+          else
+            gh issue create --repo "$FORK_REPOSITORY" --title "$title" --body-file "$body_file"
+          fi
+
+          echo "::error::Upstream release $TAG conflicts with $TARGET_BRANCH; merge aborted and nothing was pushed."
+          exit 1
+
+      - name: Push merged branch
+        if: steps.target.outputs.should_release == 'true' && steps.merge.outputs.merged == 'true'
+        run: git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: fork/release
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Verify package version matches upstream tag
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { RELEASE_PACKAGE_FILES } from './scripts/bump-version.mjs';
+
+          const version = process.env.VERSION;
+          for (const file of RELEASE_PACKAGE_FILES) {
+            const actual = JSON.parse(readFileSync(file, 'utf8')).version;
+            if (actual !== version) {
+              throw new Error(`${file} is ${actual}, expected ${version} for upstream tag v${version}`);
+            }
+          }
+          console.log(`All release package manifests match ${version}`);
+          NODE
+
+      - name: Install Rust for the notifier
+        shell: bash
+        run: |
+          if ! command -v cargo > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install Linux packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm xvfb xauth libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1
+
+      - name: Get bundled OpenCode server version
+        id: opencode_server_version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./packages/electron/package.json').devDependencies['@opencode/server']")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Cache bundled OpenCode server native packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/electron/.cache/opencode-server
+          key: opencode-server-${{ runner.os }}-x64-${{ steps.opencode_server_version.outputs.version }}
+          restore-keys: |
+            opencode-server-${{ runner.os }}-x64-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run focused Electron release tests
+        working-directory: packages/electron
+        run: |
+          bun run test:architecture
+          bun run test:updater
+
+      - name: Build Linux x64 AppImage
+        working-directory: packages/electron
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+          OPENCHAMBER_TARGET_ARCH: x64
+        run: |
+          set -euo pipefail
+          bun run build:web-assets
+          bun run prepare:opencode-server
+          bun run verify:opencode-server
+          bun run prepare:ripgrep
+          bun run build:notifier
+          bun run bundle:main
+          bun run rebuild:native
+          node ./scripts/package.mjs --linux AppImage --x64 --publish=never
+          bun run verify:opencode-server:packaged
+          bun run verify:linux-appimage
+          node ./scripts/verify-update-manifest.mjs \
+            dist/latest-linux.yml "$VERSION" \
+            "dist/OpenChamber-${VERSION}-linux-x86_64.AppImage"
+
+      - name: Publish fork release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.sync.outputs.tag }}
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          set -euo pipefail
+          app_image_name="OpenChamber-${VERSION}-linux-x86_64.AppImage"
+          app_image_path="packages/electron/dist/${app_image_name}"
+          manifest_path="packages/electron/dist/latest-linux.yml"
+          test -s "$app_image_path"
+          test -s "$manifest_path"
+
+          releases_json=$(gh api "repos/$FORK_REPOSITORY/releases?per_page=100")
+          existing=$(jq -c --arg tag "$TAG" '[.[] | select(.tag_name == $tag)][0] // empty' <<<"$releases_json")
+          if [[ -n "$existing" ]]; then
+            existing_id=$(jq -r '.id' <<<"$existing")
+            existing_draft=$(jq -r '.draft' <<<"$existing")
+            existing_prerelease=$(jq -r '.prerelease' <<<"$existing")
+            if [[ "$existing_draft" == "false" && "$existing_prerelease" == "false" ]] \
+              && jq -e --arg app "$app_image_name" '
+                any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
+                and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
+              ' <<<"$existing" >/dev/null; then
+              echo "Release $TAG is already published with the AppImage and manifest; nothing to do."
+              exit 0
+            fi
+            if [[ "$existing_draft" != "true" ]]; then
+              echo "::error::Release $TAG already exists but is not a complete published fork release; refusing to overwrite it."
+              exit 1
+            fi
+            echo "Deleting stale draft release $existing_id for $TAG."
+            gh api --method DELETE "repos/$FORK_REPOSITORY/releases/$existing_id" >/dev/null
+          fi
+          if gh api "repos/$FORK_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api --method DELETE "repos/$FORK_REPOSITORY/git/refs/tags/$TAG" >/dev/null
+          fi
+
+          upstream_release=$(gh api "repos/$UPSTREAM_REPOSITORY/releases/tags/$TAG")
+          upstream_url=$(jq -r '.html_url' <<<"$upstream_release")
+          upstream_body=$(jq -r '.body // ""' <<<"$upstream_release")
+          notes_file="$RUNNER_TEMP/fork-release-notes.md"
+          {
+            printf 'Linux x64 AppImage build for `%s`, based on upstream OpenChamber `%s`. This fork branch includes the OpenChamber hooks feature.\n\n' "$FORK_REPOSITORY" "$TAG"
+            printf 'Upstream release: %s\n\n' "$upstream_url"
+            printf '%s\n' "$upstream_body"
+          } > "$notes_file"
+
+          release_sha=$(git rev-parse HEAD)
+          gh release create "$TAG" \
+            --repo "$FORK_REPOSITORY" \
+            --target "$release_sha" \
+            --draft \
+            --title "OpenChamber ${TAG} (fork)" \
+            --notes-file "$notes_file" \
+            "$app_image_path" \
+            "$manifest_path"
+
+          releases_json=$(gh api "repos/$FORK_REPOSITORY/releases?per_page=100")
+          release_id=$(jq -r --arg tag "$TAG" '[.[] | select(.tag_name == $tag)][0].id // empty' <<<"$releases_json")
+          if [[ -z "$release_id" ]]; then
+            echo "::error::Created draft release for $TAG was not found."
+            exit 1
+          fi
+          draft=$(gh api "repos/$FORK_REPOSITORY/releases/$release_id")
+          if ! jq -e --arg app "$app_image_name" '
+            .draft == true and .prerelease == false
+            and any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
+            and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
+          ' <<<"$draft" >/dev/null; then
+            echo "::error::Draft release $TAG is missing the verified AppImage or latest-linux.yml asset."
+            gh api "repos/$FORK_REPOSITORY/releases/$release_id" | jq '{id, tag_name, draft, prerelease, assets: [.assets[] | {name, size, state}]}' || true
+            exit 1
+          fi
+
+          published=$(gh api --method PATCH "repos/$FORK_REPOSITORY/releases/$release_id" \
+            -F draft=false -F prerelease=false -f make_latest=true)
+          if ! jq -e --arg tag "$TAG" --arg app "$app_image_name" '
+            .tag_name == $tag and .draft == false and .prerelease == false
+            and any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
+            and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
+          ' <<<"$published" >/dev/null; then
+            echo "::error::Published release $TAG failed post-publish verification."
+            exit 1
+          fi
+
+          manifest_url="https://github.com/${FORK_REPOSITORY}/releases/latest/download/latest-linux.yml"
+          live_manifest=$(curl -fsSL "$manifest_url")
+          live_version=$(awk '/^version:/ {print $2; exit}' <<<"$live_manifest")
+          if [[ "$live_version" != "$VERSION" ]]; then
+            echo "::error::Latest updater manifest reports ${live_version:-<missing>} instead of $VERSION at $manifest_url"
+            exit 1
+          fi
+          echo "Published $TAG with ${app_image_name} and latest-linux.yml; latest updater manifest reports $live_version."
