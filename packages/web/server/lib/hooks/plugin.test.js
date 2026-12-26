@@ -15,6 +15,8 @@ afterEach(async () => {
   if (pending) {
     pending.sessions?.clear?.();
     pending.tools?.clear?.();
+    pending.prompts?.clear?.();
+    pending.cancelledPrompts?.clear?.();
     pending.sessionEpochs?.clear?.();
     if ('totalBytes' in pending) pending.totalBytes = 0;
     if ('order' in pending) pending.order = 0;
@@ -37,6 +39,7 @@ const createMockContext = () => {
   let eventWaiter = null;
   let subscription = null;
   let sessionRecord = null;
+  const sessionContexts = new Map();
 
   const pushEvent = (event) => {
     if (eventWaiter) {
@@ -67,6 +70,7 @@ const createMockContext = () => {
         return { dispose: async () => {} };
       },
       get: async ({ sessionID }) => (sessionRecord && sessionRecord.id === sessionID ? sessionRecord : null),
+      context: async ({ sessionID }) => sessionContexts.get(sessionID) ?? [],
     },
     tool: {
       hook: async (name, fn) => {
@@ -98,6 +102,7 @@ const createMockContext = () => {
     pushEvent,
     getSubscription: () => subscription,
     setSession: (record) => { sessionRecord = record; },
+    setSessionContext: (sessionID, messages) => { sessionContexts.set(sessionID, messages); },
   };
 };
 
@@ -258,7 +263,7 @@ describe('hooks plugin', () => {
     expect(requests[2].data.tool_input).toHaveLength(1001);
   });
 
-  it('appends additional prompt context and fails closed when the callback cannot answer blocking events', async () => {
+  it('queues additional prompt context without changing the prompt and fails closed when the callback cannot answer blocking events', async () => {
     configureCallback();
     stubFetch((body) => (
       body.event === 'UserPromptSubmit' ? { additionalContext: 'policy context' } : {}
@@ -269,7 +274,7 @@ describe('hooks plugin', () => {
 
     const prompt = { sessionID: 'ses_1', messageID: 'msg_1', prompt: { text: 'hello' }, delivery: 'steer' };
     await mock.sessionHooks.get('prompt')[0](prompt);
-    expect(prompt.prompt.text).toBe('hello\n\npolicy context');
+    expect(prompt.prompt.text).toBe('hello');
 
     const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
     vi.stubGlobal('fetch', vi.fn(async () => { throw timeout; }));
@@ -402,7 +407,7 @@ describe('hooks plugin', () => {
     const mock = createMockContext();
     await plugin.setup(mock.ctx);
 
-    expect(mock.getSubscription().types).toEqual(['session.created', 'session.deleted', 'session.execution.interrupted']);
+    expect(mock.getSubscription().types).toEqual(['session.created', 'session.deleted', 'session.execution.interrupted', 'session.execution.failed', 'session.inbox.cancelled']);
 
     mock.toolHooks.get('execute.after')[0]({
       tool: 'bash',
@@ -1004,5 +1009,293 @@ describe('hooks plugin', () => {
     first.toolHooks.get('execute.after')[0](after);
     expect(after.result.content).toEqual([{ type: 'text', text: 'tool ok' }]);
     expect(Array.from(state.tools.values()).some((entry) => entry.sessionID === 'ses_late_tool')).toBe(false);
+  });
+
+  it('delivers UserPromptSubmit additionalContext once as model-only context and never changes the prompt', async () => {
+    configureCallback();
+    stubFetch((body) => (body.event === 'UserPromptSubmit' ? { additionalContext: 'policy context' } : {}));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    const state = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
+
+    const prompt = { sessionID: 'ses_ctx_once', messageID: 'msg_ctx_once', prompt: { text: 'hello' }, delivery: 'steer' };
+    await mock.sessionHooks.get('prompt')[0](prompt);
+    expect(prompt.prompt.text).toBe('hello');
+    expect(state.prompts.size).toBe(1);
+
+    mock.setSessionContext('ses_ctx_once', [{ id: 'msg_ctx_once', type: 'user', text: 'hello' }]);
+    const draft = { sessionID: 'ses_ctx_once', messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }] };
+    await mock.sessionHooks.get('context')[0](draft);
+    expect(draft.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+      { role: 'user', content: [{ type: 'text', text: 'policy context' }] },
+    ]);
+    expect(prompt.prompt.text).toBe('hello');
+    expect(state.prompts.size).toBe(0);
+    const repeated = { sessionID: 'ses_ctx_once', messages: [] };
+    await mock.sessionHooks.get('context')[0](repeated);
+    expect(repeated.messages).toEqual([]);
+
+    const emptyPrompt = { sessionID: 'ses_ctx_empty', messageID: 'msg_ctx_empty', prompt: { text: '' }, delivery: 'steer' };
+    await mock.sessionHooks.get('prompt')[0](emptyPrompt);
+    expect(emptyPrompt.prompt.text).toBe('');
+    mock.setSessionContext('ses_ctx_empty', [{ id: 'msg_ctx_empty', type: 'user', text: '' }]);
+    const emptyDraft = { sessionID: 'ses_ctx_empty', messages: [] };
+    await mock.sessionHooks.get('context')[0](emptyDraft);
+    expect(emptyDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'policy context' }] }]);
+    expect(emptyPrompt.prompt.text).toBe('');
+
+    const missingMessageID = { sessionID: 'ses_ctx_missing', prompt: { text: 'no id' }, delivery: 'steer' };
+    await mock.sessionHooks.get('prompt')[0](missingMessageID);
+    expect(missingMessageID.prompt.text).toBe('no id');
+    expect(Array.from(state.prompts.values()).some((entry) => entry.sessionID === 'ses_ctx_missing')).toBe(false);
+  });
+
+  it('isolates prompt context by session and message and discards blocked, cancelled and interrupted turns', async () => {
+    configureCallback();
+    const answers = new Map([
+      ['msg_a', { additionalContext: 'ctx a' }],
+      ['msg_b', { additionalContext: 'ctx b' }],
+      ['msg_cancel', { additionalContext: 'ctx cancel' }],
+      ['msg_block', { blocked: { reason: 'blocked' } }],
+    ]);
+    let duplicateCount = 0;
+    stubFetch((body) => {
+      if (body.event !== 'UserPromptSubmit') return {};
+      if (body.data.message_id === 'msg_dup') {
+        duplicateCount += 1;
+        return { additionalContext: `dup ${duplicateCount}` };
+      }
+      return answers.get(body.data.message_id) ?? {};
+    });
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    const state = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
+    const promptHook = mock.sessionHooks.get('prompt')[0];
+    const contextHook = mock.sessionHooks.get('context')[0];
+
+    const promptA = { sessionID: 'ses_iso', messageID: 'msg_a', prompt: { text: 'a' }, delivery: 'steer' };
+    const promptB = { sessionID: 'ses_iso', messageID: 'msg_b', prompt: { text: 'b' }, delivery: 'queue' };
+    await promptHook(promptA);
+    await promptHook(promptB);
+    expect(promptA.prompt.text).toBe('a');
+    expect(promptB.prompt.text).toBe('b');
+    mock.setSessionContext('ses_iso', [{ id: 'msg_a', type: 'user', text: 'a' }]);
+    const firstDraft = { sessionID: 'ses_iso', messages: [] };
+    await contextHook(firstDraft);
+    expect(firstDraft.messages.map((message) => message.content[0].text)).toEqual(['ctx a']);
+    expect(Array.from(state.prompts.values()).some((entry) => entry.messageID === 'msg_b')).toBe(true);
+
+    const otherSession = { sessionID: 'ses_other', messages: [] };
+    mock.setSessionContext('ses_other', [{ id: 'msg_b', type: 'user', text: 'b' }]);
+    await contextHook(otherSession);
+    expect(otherSession.messages).toEqual([]);
+
+    mock.setSessionContext('ses_iso', [{ id: 'msg_a', type: 'user', text: 'a' }, { id: 'msg_b', type: 'user', text: 'b' }]);
+    const secondDraft = { sessionID: 'ses_iso', messages: [] };
+    await contextHook(secondDraft);
+    expect(secondDraft.messages.map((message) => message.content[0].text)).toEqual(['ctx b']);
+
+    await expect(promptHook({ sessionID: 'ses_iso', messageID: 'msg_block', prompt: { text: 'blocked' }, delivery: 'steer' })).rejects.toThrow('blocked');
+    expect(state.prompts.has(JSON.stringify(['ses_iso', 'msg_block']))).toBe(false);
+
+    const cancelPrompt = { sessionID: 'ses_iso', messageID: 'msg_cancel', prompt: { text: 'cancel' }, delivery: 'queue' };
+    await promptHook(cancelPrompt);
+    expect(state.prompts.has(JSON.stringify(['ses_iso', 'msg_cancel']))).toBe(true);
+    mock.pushEvent({ id: 'evt_cancel_prompt', type: 'session.inbox.cancelled', data: { sessionID: 'ses_iso', inboxID: 'msg_cancel' }, location: { directory: '/work/repo' } });
+    await vi.waitFor(() => {
+      expect(state.prompts.has(JSON.stringify(['ses_iso', 'msg_cancel']))).toBe(false);
+    });
+    mock.setSessionContext('ses_iso', [{ id: 'msg_cancel', type: 'user', text: 'cancel' }]);
+    const cancelledDraft = { sessionID: 'ses_iso', messages: [] };
+    await contextHook(cancelledDraft);
+    expect(cancelledDraft.messages).toEqual([]);
+
+    const dupPrompt = { sessionID: 'ses_iso', messageID: 'msg_dup', prompt: { text: 'dup' }, delivery: 'steer' };
+    await promptHook(dupPrompt);
+    await promptHook(dupPrompt);
+    const dupEntries = Array.from(state.prompts.values()).filter((entry) => entry.messageID === 'msg_dup');
+    expect(dupEntries).toHaveLength(1);
+    expect(dupEntries[0].context).toBe('dup 2');
+    mock.setSessionContext('ses_iso', [{ id: 'msg_dup', type: 'user', text: 'dup' }]);
+    const dupDraft = { sessionID: 'ses_iso', messages: [] };
+    await contextHook(dupDraft);
+    expect(dupDraft.messages.map((message) => message.content[0].text)).toEqual(['dup 2']);
+
+    const gate = createDeferred();
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (body.event === 'UserPromptSubmit') {
+        await gate.promise;
+        return new Response(JSON.stringify({ additionalContext: 'late ctx' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const latePrompt = { sessionID: 'ses_late_prompt', messageID: 'msg_late', prompt: { text: 'late' }, delivery: 'steer' };
+    const latePromise = promptHook(latePrompt);
+    await flushMicrotasks();
+    mock.pushEvent({ id: 'evt_late_prompt_interrupt', type: 'session.execution.interrupted', data: { sessionID: 'ses_late_prompt', reason: 'user' }, location: { directory: '/work/repo' } });
+    await vi.waitFor(() => { expect(state.sessionEpochs.get('ses_late_prompt')?.epoch).toBe(1); });
+    gate.resolve();
+    await latePromise;
+    expect(latePrompt.prompt.text).toBe('late');
+    expect(Array.from(state.prompts.values()).some((entry) => entry.sessionID === 'ses_late_prompt')).toBe(false);
+    mock.setSessionContext('ses_late_prompt', [{ id: 'msg_late', type: 'user', text: 'late' }]);
+    const lateDraft = { sessionID: 'ses_late_prompt', messages: [] };
+    await contextHook(lateDraft);
+    expect(lateDraft.messages).toEqual([]);
+  });
+
+  it('bounds pending prompt contexts, evicts oldest, expires and clears on session delete', async () => {
+    configureCallback();
+    const big = 'p'.repeat(100000);
+    stubFetch((body) => (body.event === 'UserPromptSubmit' ? { additionalContext: big } : {}));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    const state = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
+    const promptHook = mock.sessionHooks.get('prompt')[0];
+    const contextHook = mock.sessionHooks.get('context')[0];
+
+    for (let index = 1; index <= 12; index += 1) {
+      await promptHook({ sessionID: 'ses_prompt_cap', messageID: `msg_cap_${index}`, prompt: { text: `p${index}` }, delivery: 'steer' });
+    }
+    expect(state.totalBytes).toBeLessThanOrEqual(524288);
+    expect(state.prompts.size).toBeLessThan(12);
+    expect(state.prompts.has(JSON.stringify(['ses_prompt_cap', 'msg_cap_1']))).toBe(false);
+    const newest = state.prompts.get(JSON.stringify(['ses_prompt_cap', 'msg_cap_12']));
+    expect(Buffer.byteLength(newest.context, 'utf8')).toBeLessThanOrEqual(65536);
+    mock.setSessionContext('ses_prompt_cap', [{ id: 'msg_cap_12', type: 'user', text: 'p12' }]);
+    const draft = { sessionID: 'ses_prompt_cap', messages: [] };
+    await contextHook(draft);
+    expect(draft.messages.map((message) => message.content[0].text)).toEqual([big.slice(0, 65536)]);
+    mock.pushEvent({ id: 'evt_prompt_cap_delete', type: 'session.deleted', data: { sessionID: 'ses_prompt_cap' }, location: { directory: '/work/repo' } });
+    await vi.waitFor(() => {
+      expect(state.prompts.size).toBe(0);
+    });
+    expect(state.totalBytes).toBe(0);
+
+    await promptHook({ sessionID: 'ses_prompt_expire', messageID: 'msg_expire', prompt: { text: 'expire' }, delivery: 'steer' });
+    const expireKey = JSON.stringify(['ses_prompt_expire', 'msg_expire']);
+    state.prompts.get(expireKey).expiresAt = Date.now() - 1;
+    mock.setSessionContext('ses_prompt_expire', [{ id: 'msg_expire', type: 'user', text: 'expire' }]);
+    const expiredDraft = { sessionID: 'ses_prompt_expire', messages: [] };
+    await contextHook(expiredDraft);
+    expect(expiredDraft.messages).toEqual([]);
+    expect(state.prompts.has(expireKey)).toBe(false);
+
+    await promptHook({ sessionID: 'ses_prompt_delete', messageID: 'msg_delete', prompt: { text: 'delete' }, delivery: 'steer' });
+    mock.pushEvent({ id: 'evt_prompt_delete', type: 'session.deleted', data: { sessionID: 'ses_prompt_delete' }, location: { directory: '/work/repo' } });
+    await vi.waitFor(() => {
+      expect(Array.from(state.prompts.values()).some((entry) => entry.sessionID === 'ses_prompt_delete')).toBe(false);
+    });
+    mock.setSessionContext('ses_prompt_delete', [{ id: 'msg_delete', type: 'user', text: 'delete' }]);
+    const deletedDraft = { sessionID: 'ses_prompt_delete', messages: [] };
+    await contextHook(deletedDraft);
+    expect(deletedDraft.messages).toEqual([]);
+  });
+
+  it('applies prompt context only to the last delivered user message and discards older or failed lookups', async () => {
+    configureCallback();
+    stubFetch((body) => {
+      if (body.event !== 'UserPromptSubmit') return {};
+      return { additionalContext: `ctx ${body.data.message_id}` };
+    });
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    const state = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
+    const promptHook = mock.sessionHooks.get('prompt')[0];
+    const contextHook = mock.sessionHooks.get('context')[0];
+
+    for (const id of ['msg_a', 'msg_b', 'msg_future']) {
+      await promptHook({ sessionID: 'ses_last', messageID: id, prompt: { text: id }, delivery: id === 'msg_future' ? 'queue' : 'steer' });
+    }
+    mock.setSessionContext('ses_last', [{ id: 'msg_a', type: 'user', text: 'msg_a' }]);
+    const originalContext = mock.ctx.session.context;
+    mock.ctx.session.context = async () => { throw new Error('context lookup failed'); };
+    const failedLookup = { sessionID: 'ses_last', messages: [] };
+    await contextHook(failedLookup);
+    expect(failedLookup.messages).toEqual([]);
+    expect(state.prompts.has(JSON.stringify(['ses_last', 'msg_a']))).toBe(true);
+    mock.ctx.session.context = originalContext;
+
+    mock.setSessionContext('ses_last', [
+      { id: 'msg_a', type: 'user', text: 'msg_a' },
+      { id: 'msg_b', type: 'user', text: 'msg_b' },
+    ]);
+    const draft = { sessionID: 'ses_last', messages: [] };
+    await contextHook(draft);
+    expect(draft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'ctx msg_b' }] }]);
+    expect(state.prompts.has(JSON.stringify(['ses_last', 'msg_a']))).toBe(false);
+    expect(state.prompts.has(JSON.stringify(['ses_last', 'msg_b']))).toBe(false);
+    expect(state.prompts.has(JSON.stringify(['ses_last', 'msg_future']))).toBe(true);
+  });
+
+  it('discards late async prompt callbacks after cancellation or execution failure', async () => {
+    configureCallback();
+    const gate = createDeferred();
+    const requests = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      if (body.event === 'UserPromptSubmit') {
+        await gate.promise;
+        return new Response(JSON.stringify({ additionalContext: 'late ctx' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    const state = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
+    const promptHook = mock.sessionHooks.get('prompt')[0];
+    const contextHook = mock.sessionHooks.get('context')[0];
+
+    const cancelledPrompt = { sessionID: 'ses_late_cancel', messageID: 'msg_late_cancel', prompt: { text: 'cancel late' }, delivery: 'steer' };
+    const cancelledPromise = promptHook(cancelledPrompt);
+    await vi.waitFor(() => {
+      expect(requests.some((entry) => entry.event === 'UserPromptSubmit' && entry.sessionID === 'ses_late_cancel')).toBe(true);
+    });
+    mock.pushEvent({ id: 'evt_late_cancel', type: 'session.inbox.cancelled', data: { sessionID: 'ses_late_cancel', inboxID: 'msg_late_cancel' }, location: { directory: '/work/repo' } });
+    await flushMicrotasks();
+    gate.resolve();
+    await cancelledPromise;
+    expect(cancelledPrompt.prompt.text).toBe('cancel late');
+    expect(state.prompts.has(JSON.stringify(['ses_late_cancel', 'msg_late_cancel']))).toBe(false);
+    expect(state.cancelledPrompts.has(JSON.stringify(['ses_late_cancel', 'msg_late_cancel']))).toBe(true);
+    mock.setSessionContext('ses_late_cancel', [{ id: 'msg_late_cancel', type: 'user', text: 'cancel late' }]);
+    const cancelledDraft = { sessionID: 'ses_late_cancel', messages: [] };
+    await contextHook(cancelledDraft);
+    expect(cancelledDraft.messages).toEqual([]);
+
+    const failedGate = createDeferred();
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (body.event === 'UserPromptSubmit') {
+        await failedGate.promise;
+        return new Response(JSON.stringify({ additionalContext: 'failed ctx' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const failedPrompt = { sessionID: 'ses_late_failed', messageID: 'msg_late_failed', prompt: { text: 'failed late' }, delivery: 'steer' };
+    const failedPromise = promptHook(failedPrompt);
+    await vi.waitFor(() => {
+      expect(state.sessionEpochs.get('ses_late_failed')?.epoch ?? 0).toBe(0);
+    });
+    mock.pushEvent({ id: 'evt_late_failed', type: 'session.execution.failed', data: { sessionID: 'ses_late_failed', reason: 'error' }, location: { directory: '/work/repo' } });
+    await vi.waitFor(() => {
+      expect(state.sessionEpochs.get('ses_late_failed')?.epoch).toBe(1);
+    });
+    failedGate.resolve();
+    await failedPromise;
+    expect(failedPrompt.prompt.text).toBe('failed late');
+    expect(state.prompts.has(JSON.stringify(['ses_late_failed', 'msg_late_failed']))).toBe(false);
+    mock.setSessionContext('ses_late_failed', [{ id: 'msg_late_failed', type: 'user', text: 'failed late' }]);
+    const failedDraft = { sessionID: 'ses_late_failed', messages: [] };
+    await contextHook(failedDraft);
+    expect(failedDraft.messages).toEqual([]);
   });
 });

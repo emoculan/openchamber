@@ -55,6 +55,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
       await ctx.session.hook("prompt", async (event) => {
         const callback = activeHooksCallback()
         if (!callback) return
+        const epoch = sessionEpoch(event.sessionID)
         const agent = await resolveHookAgent(event)
         const builder = createHookInputBuilder()
         const data = {
@@ -75,10 +76,32 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
           throw new Error(answer.blocked.reason)
         }
         if (!incomplete && typeof answer.additionalContext === "string" && answer.additionalContext) {
-          const text = typeof event.prompt?.text === "string" ? event.prompt.text : ""
-          event.prompt.text = text ? text + "\n\n" + answer.additionalContext : answer.additionalContext
+          rememberPromptContext(event.sessionID, event.messageID, answer.additionalContext, epoch)
         }
       })
+      try {
+        await ctx.session.hook("context", async (event) => {
+          const sessionID = event?.sessionID
+          if (!hasPendingPromptContext(sessionID)) return
+          if (!Array.isArray(event?.messages)) return
+          if (typeof ctx.session?.context !== "function") return
+          let messages
+          try {
+            messages = await ctx.session.context({ sessionID })
+          } catch {
+            return
+          }
+          if (!Array.isArray(messages)) return
+          const userMessageIDs = []
+          for (const message of messages) {
+            if (message && message.type === "user" && typeof message.id === "string" && message.id) userMessageIDs.push(message.id)
+          }
+          const contexts = takePromptContexts(sessionID, userMessageIDs)
+          for (const text of contexts) {
+            event.messages.push({ role: "user", content: [{ type: "text", text }] })
+          }
+        })
+      } catch {}
       try {
         await ctx.session.hook("compaction", (event) => {
           const callback = activeHooksCallback()
@@ -222,11 +245,16 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
     }
     if (ctx.event?.subscribe) {
       const followHookEvents = async () => {
-        for await (const event of ctx.event.subscribe({ types: ["session.created", "session.deleted", "session.execution.interrupted"] })) {
+        for await (const event of ctx.event.subscribe({ types: ["session.created", "session.deleted", "session.execution.interrupted", "session.execution.failed", "session.inbox.cancelled"] })) {
           const data = event.data && typeof event.data === "object" ? event.data : {}
           const sessionID = typeof data.sessionID === "string" ? data.sessionID : undefined
-          const isCleanupEvent = event.type === "session.deleted" || event.type === "session.execution.interrupted"
+          const isCleanupEvent = event.type === "session.deleted" || event.type === "session.execution.interrupted" || event.type === "session.execution.failed"
           if (isCleanupEvent) clearHookSession(sessionID)
+          if (event.type === "session.inbox.cancelled") {
+            removePromptContext(sessionID, typeof data.inboxID === "string" ? data.inboxID : undefined)
+            continue
+          }
+          if (event.type === "session.execution.failed") continue
           const callback = activeHooksCallback()
           if (!callback) continue
           if (!shouldReportGlobalHookEvent(event)) continue

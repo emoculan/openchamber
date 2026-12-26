@@ -1,4 +1,5 @@
 import { HOOKS_CALLBACK_TIMEOUT_MS, HOOKS_EVENT_ROUTE } from './plugin-contract.js';
+import { HOOKS_PROMPT_CONTEXT_HELPERS } from './plugin-prompt-context.js';
 
 export const HOOKS_PLUGIN_HELPERS = String.raw`const HOOKS_EVENT_ROUTE = ${JSON.stringify(HOOKS_EVENT_ROUTE)}
 const HOOKS_CALLBACK_TIMEOUT_MS = ${HOOKS_CALLBACK_TIMEOUT_MS}
@@ -13,6 +14,7 @@ const HOOKS_SESSION_EPOCH_TTL_MS = 60 * 60 * 1000
 const HOOKS_SESSION_START_WAIT_MS = 1000
 const HOOKS_MAX_SESSION_ENTRIES = 500
 const HOOKS_MAX_TOOL_ENTRIES = 1000
+const HOOKS_MAX_PROMPT_ENTRIES = 1000
 const HOOKS_MAX_SESSION_EPOCHS = 2000
 const HOOK_UNSERIALIZABLE_TEXT = "[unserializable]"
 
@@ -382,6 +384,7 @@ const hookPendingContext = globalThis[HOOKS_PENDING_CONTEXT] && typeof globalThi
   : {}
 if (!(hookPendingContext.sessions instanceof Map)) hookPendingContext.sessions = new Map()
 if (!(hookPendingContext.tools instanceof Map)) hookPendingContext.tools = new Map()
+if (!(hookPendingContext.prompts instanceof Map)) hookPendingContext.prompts = new Map()
 if (!(hookPendingContext.sessionEpochs instanceof Map)) hookPendingContext.sessionEpochs = new Map()
 if (typeof hookPendingContext.totalBytes !== "number") hookPendingContext.totalBytes = 0
 if (typeof hookPendingContext.order !== "number") hookPendingContext.order = 0
@@ -479,6 +482,9 @@ const pruneHookPendingContext = () => {
   for (const [key, entry] of Array.from(hookPendingContext.tools)) {
     if (!entry || entry.expiresAt <= now) removeToolEntry(key, entry)
   }
+  for (const [key, entry] of Array.from(hookPendingContext.prompts)) {
+    if (!entry || entry.expiresAt <= now) removePromptEntry(key, entry)
+  }
   for (const [sessionID, info] of Array.from(hookPendingContext.sessionEpochs)) {
     if (!info || info.at + HOOKS_SESSION_EPOCH_TTL_MS <= now) hookPendingContext.sessionEpochs.delete(sessionID)
   }
@@ -497,10 +503,16 @@ const enforceHookContextCaps = (protectedEntry) => {
       if (!entry || !entry.bytes || entry === protectedEntry) continue
       if (!oldest || entry.order < oldest.entry.order) oldest = { kind: "tool", key, entry }
     }
+    for (const [key, entry] of hookPendingContext.prompts) {
+      if (!entry || !entry.bytes || entry === protectedEntry) continue
+      if (!oldest || entry.order < oldest.entry.order) oldest = { kind: "prompt", key, entry }
+    }
     if (!oldest) break
     if (oldest.kind === "session") {
       oldest.entry.abandoned = true
       removeSessionEntry(oldest.key, oldest.entry)
+    } else if (oldest.kind === "prompt") {
+      removePromptEntry(oldest.key, oldest.entry)
     } else {
       removeToolEntry(oldest.key, oldest.entry)
     }
@@ -517,6 +529,11 @@ const enforceHookContextCaps = (protectedEntry) => {
     if (oldestKey === undefined) break
     removeToolEntry(oldestKey, hookPendingContext.tools.get(oldestKey))
   }
+  while (hookPendingContext.prompts.size > HOOKS_MAX_PROMPT_ENTRIES) {
+    const oldestKey = hookPendingContext.prompts.keys().next().value
+    if (oldestKey === undefined) break
+    removePromptEntry(oldestKey, hookPendingContext.prompts.get(oldestKey))
+  }
 }
 
 const clearHookSession = (sessionID) => {
@@ -529,6 +546,9 @@ const clearHookSession = (sessionID) => {
   }
   for (const [key, tool] of Array.from(hookPendingContext.tools)) {
     if (tool && tool.sessionID === sessionID) removeToolEntry(key, tool)
+  }
+  for (const [key, prompt] of Array.from(hookPendingContext.prompts)) {
+    if (prompt && prompt.sessionID === sessionID) removePromptEntry(key, prompt)
   }
 }
 
@@ -572,130 +592,6 @@ const takeToolContext = (sessionID, callID) => {
   return typeof entry.context === "string" && entry.context ? entry.context : undefined
 }
 
-const callHooks = async (callback, body) => {
-  if (!callback || typeof callback.url !== "string" || typeof callback.token !== "string") {
-    return { status: "inactive" }
-  }
-  try {
-    const response = await fetch(new URL(HOOKS_EVENT_ROUTE, callback.url).href, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer " + callback.token },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(HOOKS_CALLBACK_TIMEOUT_MS),
-    })
-    if (!response.ok) return { status: "failed", reason: "http " + response.status }
-    const answer = await response.json()
-    return { status: "ok", answer: answer && typeof answer === "object" ? answer : null }
-  } catch (error) {
-    const name = error && typeof error === "object" && "name" in error ? String(error.name) : ""
-    return { status: "failed", reason: name === "TimeoutError" || name === "AbortError" ? "timeout" : "unavailable" }
-  }
-}
-
-const askHooks = async (event, sessionID, data, directory, callback, inputIncomplete) => {
-  if (!callback) return { status: "inactive" }
-  const body = {
-    event,
-    directory,
-    sessionID: typeof sessionID === "string" ? sessionID : undefined,
-    data: data || {},
-  }
-  if (inputIncomplete === true) body.inputIncomplete = true
-  return await callHooks(callback, body)
-}
-
-const reportHookEvent = (event, sessionID, data, directory, callback, inputIncomplete) => {
-  if (!callback) return
-  const body = {
-    event,
-    directory,
-    sessionID: typeof sessionID === "string" ? sessionID : undefined,
-    data: data || {},
-  }
-  if (inputIncomplete === true) body.inputIncomplete = true
-  void callHooks(callback, body)
-}
-
-const startSessionStartContext = (sessionID, callback, startData, directory, inputIncomplete) => {
-  if (typeof sessionID !== "string" || !sessionID || !callback) return
-  pruneHookPendingContext()
-  const previous = hookPendingContext.sessions.get(sessionID)
-  if (previous) {
-    previous.abandoned = true
-    removeSessionEntry(sessionID, previous)
-  }
-  if (sessionHasStepped(sessionID)) {
-    const request = askHooks("SessionStart", sessionID, startData, directory, callback, inputIncomplete)
-    void request.catch(() => undefined)
-    return
-  }
-  const now = Date.now()
-  const entry = {
-    epoch: sessionEpoch(sessionID),
-    createdAt: now,
-    expiresAt: now + HOOKS_CONTEXT_TTL_MS,
-    done: false,
-    context: undefined,
-    bytes: 0,
-    order: 0,
-    abandoned: false,
-    promise: undefined,
-  }
-  const request = askHooks("SessionStart", sessionID, startData, directory, callback, inputIncomplete)
-  const promise = request.then((result) => {
-    if (!result || result.status !== "ok" || !result.answer) return undefined
-    const raw = result.answer.additionalContext
-    if (typeof raw !== "string" || !raw) return undefined
-    if (entry.abandoned || hookPendingContext.sessions.get(sessionID) !== entry || sessionEpoch(sessionID) !== entry.epoch) return undefined
-    const text = trimHookContext(raw)
-    if (!text) return undefined
-    entry.context = text
-    entry.bytes = hookValueBytes(text)
-    entry.order = nextHookContextOrder()
-    addHookContextBytes(entry.bytes)
-    enforceHookContextCaps(entry)
-    return text
-  }).catch(() => undefined).then((context) => {
-    entry.done = true
-    entry.promise = undefined
-    if (!context && hookPendingContext.sessions.get(sessionID) === entry) removeSessionEntry(sessionID, entry)
-    return context
-  })
-  entry.promise = promise
-  hookPendingContext.sessions.set(sessionID, entry)
-  enforceHookContextCaps(entry)
-}
-
-const takeSessionStartContext = async (sessionID) => {
-  if (typeof sessionID !== "string" || !sessionID) return undefined
-  pruneHookPendingContext()
-  markSessionStepped(sessionID)
-  const entry = hookPendingContext.sessions.get(sessionID)
-  if (!entry || entry.abandoned) return undefined
-  if (!entry.done && entry.promise) {
-    let timerID
-    const timeout = new Promise((resolve) => {
-      timerID = setTimeout(() => resolve(false), HOOKS_SESSION_START_WAIT_MS)
-      if (timerID && typeof timerID.unref === "function") timerID.unref()
-    })
-    const finished = entry.promise.then(() => true, () => true)
-    const completed = await Promise.race([finished, timeout])
-    if (timerID !== undefined) clearTimeout(timerID)
-    if (!completed) {
-      entry.abandoned = true
-      if (hookPendingContext.sessions.get(sessionID) === entry) removeSessionEntry(sessionID, entry)
-      return undefined
-    }
-  } else if (!entry.done) {
-    entry.abandoned = true
-    if (hookPendingContext.sessions.get(sessionID) === entry) removeSessionEntry(sessionID, entry)
-    return undefined
-  }
-  if (hookPendingContext.sessions.get(sessionID) !== entry || entry.abandoned) return undefined
-  const context = entry.context
-  removeSessionEntry(sessionID, entry)
-  return typeof context === "string" && context ? context : undefined
-}
 
 const HOOKS_DEDUPE_STORE = Symbol.for("openchamber.hooks.eventDedupe")
 const seenGlobalHookEvents = globalThis[HOOKS_DEDUPE_STORE] instanceof Map
@@ -731,4 +627,4 @@ const hookFailureReason = (failure, event) => {
   const detail = failure && typeof failure.reason === "string" ? " (" + failure.reason + ")" : ""
   return "OpenChamber hooks could not be evaluated for " + event + detail
 }
-`;
+` + HOOKS_PROMPT_CONTEXT_HELPERS;
