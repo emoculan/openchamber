@@ -258,7 +258,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "openchamber",
+      "owner": "emoculan",
       "repo": "openchamber"
     }
   }

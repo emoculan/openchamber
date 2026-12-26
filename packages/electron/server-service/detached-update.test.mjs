@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 
 import { checkDetachedDesktopUpdate } from './detached-update.mjs';
 
-const STABLE_MIRROR = 'https://downloads.openchamber.dev/desktop/stable/';
-const CANARY_MIRROR = 'https://downloads.openchamber.dev/desktop/canary/';
-const STABLE_GITHUB = 'https://github.com/openchamber/openchamber/releases/latest/download/';
-const CANARY_GITHUB = 'https://github.com/openchamber/openchamber/releases/download/canary/';
+const STABLE_MIRROR = 'https://github.com/emoculan/openchamber/releases/latest/download/';
+const CANARY_MIRROR = 'https://github.com/emoculan/openchamber/releases/download/canary/';
+const STABLE_GITHUB = 'https://github.com/emoculan/openchamber/releases/latest/download/';
+const CANARY_GITHUB = 'https://github.com/emoculan/openchamber/releases/download/canary/';
 
 afterEach(() => mock.restore());
 
