@@ -155,6 +155,60 @@ const hookOutcome = (overrides = {}) => ({
 });
 
 describe('hooks plugin', () => {
+  it('expires unanswered consent and cancels the specific pending form', async () => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));
+    const mock = createMockContext();
+    const pending = createDeferred();
+    const cancel = vi.fn();
+    mock.ctx.session.form = {
+      create: async () => ({ sessionID: 's', id: 'f' }),
+      get: () => { pending.resolve(); return new Promise(() => {}); },
+      cancel,
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    vi.useFakeTimers();
+    try {
+      const run = mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input: { command: 'git push' } });
+      const denied = expect(run).rejects.toThrow('needs consent');
+      await pending.promise;
+      await vi.advanceTimersByTimeAsync(120000);
+      await denied;
+      expect(cancel).toHaveBeenCalledWith({ sessionID: 's', formID: 'f' });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['wrong-session', 'unavailable', 'secret', 'wrong-id'])('blocks an unverifiable approval: %s', async (scenario) => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));
+    const mock = createMockContext();
+    if (scenario !== 'unavailable') mock.ctx.session.form = {
+      create: async () => ({ sessionID: 's', id: 'f' }),
+      get: async () => ({ sessionID: scenario === 'wrong-session' ? 'other' : 's', id: scenario === 'wrong-id' ? 'other' : 'f',
+        state: { status: 'answered', answer: { approval: 'onaylıyorum' } } }),
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    const input = scenario === 'secret' ? { token: 'fixture' } : { command: 'git push' };
+    await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input })).rejects.toThrow();
+  });
+  it.each(['onaylıyorum', 'no', 'yes', 'onaylıyorum!', undefined])('accepts only an explicit form decision: %s', async (approval) => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));
+    const mock = createMockContext();
+    const form = mock.ctx.session.form = {
+      create: vi.fn(async () => ({ sessionID: 's', id: 'f' })),
+      get: vi.fn(async () => ({ sessionID: 's', id: 'f', state: approval
+        ? { status: 'answered', answer: { approval } } : { status: 'cancelled' } })),
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    const run = mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input: { command: 'git push origin topic' } });
+    if (approval === 'onaylıyorum') await expect(run).resolves.toBeUndefined();
+    else await expect(run).rejects.toThrow();
+    expect(JSON.stringify(form.create.mock.calls[0])).toContain('git push origin topic');
+    expect(form.get).toHaveBeenCalledWith({ sessionID: 's', formID: 'f' });
+  });
   it('calls the callback route for prompt, tool and permission hooks', async () => {
     configureCallback();
     const answers = [];

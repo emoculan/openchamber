@@ -29,7 +29,7 @@ export interface HookRunResult {
   outcomes: HookRunOutcome[];
   hasUpdatedInput: boolean;
   updatedInput?: JsonValue | undefined;
-  blocked?: { reason: string };
+  blocked?: { reason: string; requiresApproval?: true };
   additionalContext?: string;
   permission?: HookPermissionResult;
   budgetExceeded?: boolean;
@@ -215,6 +215,8 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     }
 
     let blocked: { reason: string } | undefined;
+    let consentReason: string | undefined;
+    let inputLocked = false;
     let hasUpdatedInput = false;
     let updatedInput: JsonValue | undefined;
     const additionalContexts: string[] = [];
@@ -393,13 +395,17 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
           break;
         }
         if (decision === 'ask' || permissionDecision === 'ask') {
-          blocked = {
-            reason: clipReason(
-              stringField(parsed.reason)
-              ?? stringField(hookSpecific?.permissionDecisionReason)
-              ?? defaultBlockReason(hook),
-            ),
-          };
+          consentReason ??= clipReason(stringField(parsed.reason)
+            ?? stringField(hookSpecific?.permissionDecisionReason) ?? defaultBlockReason(hook));
+          if (!input.sessionID || !stringField(input.data.tool_use_id)) {
+            blocked = { reason: consentReason };
+            break;
+          }
+        }
+        // A policy can require the input it checked to remain unchanged.
+        if (hookSpecific?.lockInput === true) inputLocked = true;
+        if (inputLocked && ((hookSpecific && hasOwn(hookSpecific, 'updatedInput')) || hasOwn(parsed, 'updatedInput'))) {
+          blocked = { reason: 'A hook tried to replace protected tool input.' };
           break;
         }
         if (hookSpecific && hasOwn(hookSpecific, 'updatedInput')) {
@@ -463,6 +469,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       hasUpdatedInput,
     };
     if (blocked) result.blocked = blocked;
+    else if (consentReason) result.blocked = { reason: consentReason, requiresApproval: true };
     if (hasUpdatedInput) result.updatedInput = updatedInput;
     if (additionalContexts.length > 0) result.additionalContext = additionalContexts.join('\n\n');
     if (input.event === 'PermissionRequest' && permissionTouched && (effect || permissionMessage)) {

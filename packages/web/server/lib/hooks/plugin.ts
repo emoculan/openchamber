@@ -39,6 +39,61 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         return undefined
       }
     }
+    const requestHookApproval = async (event, input, epoch, reason) => {
+      const { sessionID, id, tool } = event
+      const forms = ctx.session?.form
+      if (!forms?.create || !forms.get || !forms.cancel || !sessionID || !id) return false
+      const directory = hooksDirectory()
+      const scope = JSON.stringify({ directory, tool, input })
+      if (!directory || input === undefined || scope.length > 8000) return false
+      // Form fields are visible to clients. Never include likely credentials or render input as Markdown.
+      if (/(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret|authorization|api[_-]?key|private[_-]?key)["'\s:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i.test(scope)) return false
+      const display = JSON.stringify({ directory, tool, input, reason }).replace(/[\u202a-\u202e\u2066-\u2069]/g,
+        char => "\\u" + char.charCodeAt(0).toString(16))
+      const deadline = Date.now() + 120000
+      const current = () => Date.now() < deadline && sessionEpoch(sessionID) === epoch &&
+        event.sessionID === sessionID && event.id === id && event.tool === tool && hooksDirectory() === directory
+      let request
+      let timer
+      let closed = false
+      const cancel = async () => {
+        try { if (request) await forms.cancel(request) } catch {}
+      }
+      const wait = async () => {
+        if (!current()) return false
+        const form = await forms.create({
+          sessionID, title: "Approval required: " + tool,
+          fields: [{ key: "approval", type: "string", required: true, custom: true,
+            title: "Approve this call once? (2 minutes)",
+            description: "~~~json\n" + display + "\n~~~",
+            options: [{ value: "no", label: "Reject" }, { value: "onaylıyorum", label: "Approve once" }] }],
+        })
+        if (!form?.id || form.sessionID !== sessionID) return false
+        request = { sessionID, formID: form.id }
+        if (closed) { void cancel(); return false }
+        while (!closed && current()) {
+          const detail = await forms.get(request)
+          if (detail?.id !== form.id || detail.sessionID !== sessionID) return false
+          if (detail.state?.status !== "pending") {
+            return !closed && current() && detail.state?.status === "answered" &&
+              detail.state.answer?.approval === "onaylıyorum" && JSON.stringify({ directory, tool, input }) === scope
+          }
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        return false
+      }
+      let approved = false
+      try {
+        approved = await Promise.race([wait(), new Promise(resolve => {
+          timer = setTimeout(() => resolve(false), 120000)
+        })])
+        return approved
+      } catch { return false } finally {
+        closed = true
+        clearTimeout(timer)
+        if (!approved) void cancel()
+      }
+    }
     const appendToolContext = (event, text) => {
       if (!event.result || typeof event.result !== "object") return
       const extra = { type: "text", text }
@@ -190,14 +245,21 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         }
         const incomplete = builder.isIncomplete()
         const result = await askHooks("PreToolUse", event.sessionID, data, hooksDirectory(), callback, incomplete)
+        const answer = result.answer
+        if (result.status === "ok" && answer?.blocked?.requiresApproval === true && !incomplete) {
+          const nextInput = Object.prototype.hasOwnProperty.call(answer, "updatedInput") ? answer.updatedInput : event.input
+          if (await requestHookApproval(event, nextInput, epoch, answer.blocked.reason)) {
+            delete answer.blocked
+            event.input = nextInput
+          }
+        }
         await emitHookNotice(ctx, "PreToolUse", event.sessionID, result)
         if (result.status === "failed") {
           throw new Error(hookFailureReason(result, "PreToolUse"))
         }
-        const answer = result.answer
         if (!answer) return
-        if (answer.blocked && typeof answer.blocked.reason === "string" && answer.blocked.reason) {
-          throw new Error(answer.blocked.reason)
+        if (answer.blocked) {
+          throw new Error(answer.blocked.reason || "Tool approval was not granted.")
         }
         if (incomplete) return
         if (Object.prototype.hasOwnProperty.call(answer, "updatedInput")) event.input = answer.updatedInput

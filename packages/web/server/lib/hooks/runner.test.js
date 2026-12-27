@@ -27,6 +27,8 @@ if (mode === "record") {
   process.exit(2);
 } else if (mode === "block") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: arg || "json blocked" }));
+} else if (mode === "lock") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { lockInput: true } }));
 } else if (mode === "ask-tool") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "needs consent" } }));
 } else if (mode === "deny-tool") {
@@ -90,6 +92,21 @@ const createFixture = async () => {
 };
 
 describe('hook runner', () => {
+  it('blocks a later replacement of an input locked by a policy', async () => {
+    const { directory, runner } = await createFixture();
+    const result = await runner.run([eventHook({ command: 'lock' }), eventHook({ id: 'next', command: 'update' })],
+      { event: 'PreToolUse', directory, workingDirectory: directory, data: { tool_name: 'shell' } });
+    expect(result.blocked?.reason).toContain('protected tool input');
+  });
+  it('keeps consent blocked for older clients and lets later guards veto it', async () => {
+    const { directory, runner } = await createFixture();
+    const input = { event: 'PreToolUse', directory, workingDirectory: directory, sessionID: 's',
+      data: { tool_name: 'shell', tool_use_id: 't', tool_input: { command: 'git push' } } };
+    const ask = eventHook({ command: 'ask-tool' });
+    expect((await runner.run([ask], input)).blocked).toEqual({ reason: 'needs consent', requiresApproval: true });
+    expect((await runner.run([ask, eventHook({ id: 'later', command: 'deny-tool' })], input)).blocked)
+      .toEqual({ reason: 'tool denied' });
+  });
   it.each(['ask-tool', 'fail', 'sleep'])('does not proceed when a tool guard returns %s', async (command) => {
     const { directory, runner } = await createFixture();
     const result = await runner.run([
