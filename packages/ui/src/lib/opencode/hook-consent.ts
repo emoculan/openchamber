@@ -1,5 +1,6 @@
 import type { I18nContextValue } from '@/lib/i18n/react-context';
 import type { FormField, FormRequest, JsonValue } from './model';
+import { hookConsentMetadataSchema } from './session-status';
 
 type ConsentForm = Pick<FormRequest, 'title' | 'metadata'> & { fields?: FormField[] };
 
@@ -43,14 +44,17 @@ function formatSummary(target: JsonValue | undefined, reason: JsonValue | undefi
 }
 
 export function presentHookConsent(form: ConsentForm, t: I18nContextValue['t']) {
-  const { metadata, fields } = form;
-  if (metadata?.kind !== 'openchamber.hook-consent' || typeof metadata.tool !== 'string' || fields?.length !== 1) return null;
+  const { fields } = form;
+  if (form.metadata?.kind !== 'openchamber.hook-consent' || fields?.length !== 1) return null;
+  const parsed = hookConsentMetadataSchema.safeParse(form.metadata);
+  if (!parsed.success) return null;
+  const metadata = parsed.data;
   const [field] = fields;
   if (field.type !== 'string' || field.key !== 'approval' || !field.options) return null;
   const { options } = field;
   const hasSession = options.length === 3 && options[2].value === 'session';
   if ((!hasSession && options.length !== 2) || options[0].value !== 'no' || options[1].value !== 'onaylıyorum') return null;
-  const { target, reason } = typeof metadata.target === 'string' ? metadata : legacySummary(field.description);
+  const { target, reason } = metadata.target === undefined ? legacySummary(field.description) : metadata;
   return {
     title: t('chat.hookConsent.title'),
     fields: [{

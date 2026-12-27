@@ -1,0 +1,7 @@
+RUN  v5.1.2 $PR/packages/web
+
+
+ Test Files  5 passed (5)
+      Tests  142 passed (142)
+   Start at  21:43:45
+   Duration  3.78s (tests 68%, transform 25%, import 7%)

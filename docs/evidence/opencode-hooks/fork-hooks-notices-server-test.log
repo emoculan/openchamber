@@ -1,0 +1,8 @@
+
+ RUN  v5.1.2 /tmp/opencode/openchamber-fork-release/packages/web
+
+
+ Test Files  4 passed (4)
+      Tests  77 passed (77)
+   Start at  04:14:04
+   Duration  2.48s (tests 81%, transform 9%, import 8%, setup 2%)

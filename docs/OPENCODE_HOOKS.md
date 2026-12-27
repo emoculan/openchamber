@@ -96,6 +96,7 @@ Full rationale and event mapping table: [`packages/web/server/lib/hooks/DOCUMENT
 | Isolated dev preview | `/health` ready on API `3901` with managed OpenCode on an allocated loopback port; `/api/hooks` returned 15 global hooks, all approved and enabled (restored after evidence capture). |
 | Plugin load check | Managed OpenCode loaded `cbm-augment.ts`, `superpowers-loader`, `hindsight-wrapper` and `openchamber-hooks`; old global plugins were not loaded in that isolated run. |
 | Isolation check | Existing service PID `93870` remained untouched; the isolated preview used `/tmp/opencode/openchamber-electron-preview` and `/tmp/opencode/openchamber-electron-preview-ud`. |
+| Fork `fork/release` focused tests and local AppImage (2026-12-26) | Hook server tests: 5 files, 89 tests passed; hook UI/i18n tests: 2 files, 9 tests passed; Electron architecture tests: 57 passed; updater tests: 61 passed, 1 skipped. Local Linux x64 AppImage build `2.12.0` completed and passed packaged OpenCode server, AppImage and `latest-linux.yml` verification. Logs: [`docs/evidence/opencode-hooks/MANIFEST.md`](evidence/opencode-hooks/MANIFEST.md). |
 
 #### 6a. Runtime matrix
 
@@ -127,6 +128,8 @@ Captured from the isolated preview at the current feature HEAD in English at 144
 - [`narrow-dark-hooks.png`](evidence/opencode-hooks/narrow-dark-hooks.png)
 - [`narrow-dark-hooks-list.png`](evidence/opencode-hooks/narrow-dark-hooks-list.png)
 - [`narrow-dark-add-dialog.png`](evidence/opencode-hooks/narrow-dark-add-dialog.png)
+
+Hook notice timeline visibility (merged from `feat/hook-management` at `e2ec69616e`) was additionally verified in the isolated Linux x64 AppImage 2.12.1 build on 2026-12-27: failed `SessionStart`/`UserPromptSubmit` hooks render as bold red expandable rows, while a successful `SessionStart` hook renders as a grey summary row. Screenshots, computed styles and verification logs are in the manifest under "Hook notice timeline verification": [`hook-notice-fail-live.png`](evidence/opencode-hooks/hook-notice-fail-live.png), [`hook-notice-fail-expanded-live.png`](evidence/opencode-hooks/hook-notice-fail-expanded-live.png), [`hook-notice-ok-live.png`](evidence/opencode-hooks/hook-notice-ok-live.png), and [`live-hook-notices-verify.md`](evidence/opencode-hooks/live-hook-notices-verify.md).
 
 Upstream `CONTRIBUTING.md` normally expects evidence in the PR description and flags committed evidence on the branch (`evidence-in-branch`). Before opening the upstream PR, decide whether to keep this branch archive and link/upload the files from the PR description, or move them out of the branch if following the upstream intake rule strictly.
 
@@ -298,6 +301,8 @@ Güncel özellik HEAD'inden izole önizlemede İngilizce arayüzle 1440×1100 (g
 - [`narrow-dark-hooks.png`](evidence/opencode-hooks/narrow-dark-hooks.png)
 - [`narrow-dark-hooks-list.png`](evidence/opencode-hooks/narrow-dark-hooks-list.png)
 - [`narrow-dark-add-dialog.png`](evidence/opencode-hooks/narrow-dark-add-dialog.png)
+
+Hook notice zaman çizelgesi görünürlüğü (`feat/hook-management` dalından `e2ec69616e` ile birleştirildi) ayrıca 2026-12-27'de izole Linux x64 AppImage 2.12.1 derlemesinde doğrulandı: başarısız `SessionStart`/`UserPromptSubmit` kancaları kalın kırmızı ve genişletilebilir satırlar, başarılı `SessionStart` kancası ise gri özet satırı olarak görünüyor. Ekran görüntüleri, hesaplanan stiller ve doğrulama günlükleri manifestteki "Hook notice timeline verification" bölümündedir: [`hook-notice-fail-live.png`](evidence/opencode-hooks/hook-notice-fail-live.png), [`hook-notice-fail-expanded-live.png`](evidence/opencode-hooks/hook-notice-fail-expanded-live.png), [`hook-notice-ok-live.png`](evidence/opencode-hooks/hook-notice-ok-live.png) ve [`live-hook-notices-verify.md`](evidence/opencode-hooks/live-hook-notices-verify.md).
 
 Upstream `CONTRIBUTING.md` normalde görsel kanıtı PR açıklamasında bekler ve dala commit edilen kanıtı (`evidence-in-branch`) işaretler. Upstream PR açmadan önce bu dal arşivini tutup dosyaları PR açıklamasından bağlamaya/yüklemeye veya upstream kuralına sıkı uymak için dalın dışına taşımaya karar ver.
 

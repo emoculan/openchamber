@@ -411,18 +411,18 @@ export const HooksPage: React.FC = () => {
     if (!deleteTarget) return;
     const saved = await save({ scope: activeScope, hooks: scopeHooks.filter((entry) => entry.id !== deleteTarget.id) });
     if (saved) setDeleteTarget(null);
-  }, [activeScope, deleteTarget, save, scopeHooks]);
+  }, [activeScope, deleteTarget, save, scopeHooks, setDeleteTarget]);
 
   const handleApprove = React.useCallback(async () => {
     if (!approveTarget) return;
     const saved = await save({ scope: activeScope, hooks: scopeHooks, approveIds: [approveTarget.id] });
     if (saved) setApproveTarget(null);
-  }, [activeScope, approveTarget, save, scopeHooks]);
+  }, [activeScope, approveTarget, save, scopeHooks, setApproveTarget]);
 
   const handleApproveAll = React.useCallback(async () => {
     const saved = await save({ scope: activeScope, hooks: scopeHooks, approveIds: unapproved.map((entry) => entry.id) });
     if (saved) setApproveAllOpen(false);
-  }, [activeScope, save, scopeHooks, unapproved]);
+  }, [activeScope, save, scopeHooks, unapproved, setApproveAllOpen]);
 
   const renderAlert = (message: string, onRetry?: () => void) => (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--status-error-background)] px-4 py-3">

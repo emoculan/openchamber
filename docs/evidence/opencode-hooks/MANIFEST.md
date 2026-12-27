@@ -32,3 +32,27 @@
 | [`hooks-final-verified.log`](hooks-final-verified.log) | Focused hooks server tests in `packages/web` / `packages/web` odaklı hooks sunucu testleri | 5 files, 89 tests passed / 5 dosya, 89 test geçti |
 | [`check-changed-hook-fixes-final.log`](check-changed-hook-fixes-final.log) | `node scripts/check-changed.mjs --fast` | i18n parity, type-check, lint, ratchet, file size passed; 114 pre-existing unrelated react-hooks warnings omitted / tüm kontroller geçti; ilgisiz 114 mevcut uyarı çıkarıldı |
 | [`ui-hooks-test-final.log`](ui-hooks-test-final.log) | `bun test --conditions=openchamber-source ./src/components/sections/hooks/HooksPage.test.tsx` in `packages/ui` / `packages/ui` içinde HooksPage UI testi | 8 pass, 47 expect() calls / 8 test geçti |
+| [`fork-hooks-server-test.log`](fork-hooks-server-test.log) | Focused hooks server tests in `packages/web` on `fork/release` / `fork/release` üzerinde `packages/web` odaklı hooks sunucu testleri | 5 files, 89 tests passed / 5 dosya, 89 test geçti |
+| [`fork-hooks-ui-test.log`](fork-hooks-ui-test.log) | Focused hooks UI and i18n tests in `packages/ui` on `fork/release` / `fork/release` üzerinde `packages/ui` odaklı hooks UI ve i18n testleri | 2 files, 9 tests passed / 2 dosya, 9 test geçti |
+| [`fork-appimage-2.12.0.log`](fork-appimage-2.12.0.log) | Local Linux x64 AppImage build and verification on `fork/release` (workflow steps) / `fork/release` üzerinde yerel Linux x64 AppImage derlemesi ve doğrulaması (workflow adımları) | AppImage, packaged OpenCode server and `latest-linux.yml` verified / AppImage, paketlenmiş OpenCode sunucusu ve `latest-linux.yml` doğrulandı |
+
+## Hook notice timeline verification / Hook notice zaman çizelgesi doğrulaması (2026-12-27)
+
+- Feature / Özellik: hook run notices in the session timeline (`feat/hook-management` commit `e2ec69616e`, merged to `fork/release` at `1b138c8e98`).
+- Runtime / Çalışma zamanı: Linux x64 AppImage 2.12.1 in an isolated temporary profile via Electron CDP; details and computed styles in [`live-hook-notices-verify.md`](live-hook-notices-verify.md).
+- Logs / Günlükler:
+
+| File / Dosya | Command / Komut | Result / Sonuç |
+| --- | --- | --- |
+| [`fork-hooks-notices-server-test.log`](fork-hooks-notices-server-test.log) | Focused router/plugin notice server tests in `packages/web` on `fork/release` / `packages/web` odaklı notice sunucu testleri | 4 files, 77 tests passed / 4 dosya, 77 test geçti |
+| [`fork-hooks-notices-ui-test.log`](fork-hooks-notices-ui-test.log) | Focused notice UI and i18n tests in `packages/ui` on `fork/release` / `packages/ui` odaklı notice UI ve i18n testleri | 3 files, 61 tests passed / 3 dosya, 61 test geçti |
+| [`fork-hooks-notices-parity-test.log`](fork-hooks-notices-parity-test.log) | Native timeline notice parity test in `packages/ui` (isolated run) / `packages/ui` yerel timeline notice parity testi (izole çalıştırma) | 83 pass, 0 fail / 83 test geçti |
+| [`fork-appimage-2.12.1.log`](fork-appimage-2.12.1.log) | Local Linux x64 AppImage 2.12.1 build and verification on `fork/release` / `fork/release` üzerinde yerel Linux x64 AppImage 2.12.1 derlemesi ve doğrulaması | AppImage, packaged OpenCode server, native modules and `latest-linux.yml` verified / AppImage, paketlenmiş OpenCode sunucusu, yerel modüller ve `latest-linux.yml` doğrulandı |
+
+- Combined UI + parity invocation note: one combined run hit the pre-existing `height: auto` vs `height: 0px` transition flake in the parity fixture; the isolated parity run archived above passed 83/83. / Birleşik UI + parity çalıştırması parity fixture'ındaki mevcut `height: auto` vs `height: 0px` geçiş dalgalanmasına takıldı; yukarıda arşivlenen izole parity çalıştırması 83/83 geçti.
+
+| Screenshot / Ekran görüntüsü | Scenario / Senaryo |
+| --- | --- |
+| [`hook-notice-fail-live.png`](hook-notice-fail-live.png) | Collapsed red error rows for failed `SessionStart` and `UserPromptSubmit` hooks in the session timeline / Oturum zaman çizelgesinde başarısız `SessionStart` ve `UserPromptSubmit` kancaları için daraltılmış kırmızı hata satırları |
+| [`hook-notice-fail-expanded-live.png`](hook-notice-fail-expanded-live.png) | Expanded error detail with event, status, hook identity, exit code and reason / Olay, durum, kanca kimliği, çıkış kodu ve gerekçeli genişletilmiş hata ayrıntısı |
+| [`hook-notice-ok-live.png`](hook-notice-ok-live.png) | Grey success summary row for a successful `SessionStart` hook / Başarılı `SessionStart` kancası için gri başarı özet satırı |

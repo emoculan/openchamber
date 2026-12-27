@@ -4,8 +4,9 @@ export const meta = {
   phases: ['Review', 'Fix', 'Second look', 'Apply', 'Commit'],
 };
 
-// args: { models?: { reviewer?, editor?, second? }, groups: number[][], decisions?: { [number]: string }, ready?: verdict[], editors?: number }
+// args: { models?: { reviewer?, editor?, second? }, groups: number[][], decisions?: { [number]: string }, notes?: { [number]: string }, ready?: verdict[], editors?: number }
 // second checks the editor's work in a fresh session.
+// notes are facts from the coordinator for the reviewer and editor, such as a stacked or overlapping PR. They settle no product question.
 // ready holds verdicts from an earlier run whose question is settled in decisions: they go straight to Fix.
 // One with a repair ({ commit, base, subject, problem }) starts from its unpushed landing commit in its worktree.
 // editors caps the Fix and Apply agents at once (default 3).
@@ -50,7 +51,11 @@ const editSlot = async (task) => {
   }
 };
 
-const decisionLines = (list) => list.filter((n) => decisions[n]).map((n) => `Maintainer's decision on #${n}, binding: ${decisions[n]}`).join('\n');
+const notes = args.notes || {};
+const decisionLines = (list) => [
+  ...list.filter((n) => decisions[n]).map((n) => `Maintainer's decision on #${n}, binding: ${decisions[n]}`),
+  ...list.filter((n) => notes[n]).map((n) => `Coordinator's note on #${n}, a fact to check and not a decision: ${notes[n]}`),
+].join('\n');
 
 const reviewPrompt = (list) => `Review these OpenChamber pull requests: ${list.map(link).join(', ')}.
 ${decisionLines(list)}

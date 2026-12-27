@@ -8,6 +8,7 @@ This folder owns OpenChamber's user-defined hooks: definitions, fingerprint appr
 - `runtime.ts` owns definitions in `<data dir>/hooks.json` and `.openchamber/project.json` (`hooks` key, written through `../projects`), approval records in `<data dir>/hook-approvals.json`, and resolving the effective approved hooks for a session directory.
 - `runner.ts` runs matching commands with the event JSON on stdin and merges their exit codes and JSON decisions.
 - `plugin.ts` materializes the managed OpenCode plugin (`hooks/openchamber-hooks`) and exports the setup code embedded in the external local plugin bridge (`../opencode/external-plugin-bridge.ts`); `plugin-helpers.ts` holds the embedded runtime helpers and `plugin-contract.ts` the shared id/route/timeout constants.
+- `server.ts` shares one runtime between the authenticated agent callback during bootstrap and the Settings endpoints behind the UI access checks.
 - `routes.ts` serves `GET/PUT /api/hooks` for Settings and `POST /api/openchamber/hooks/event` for plugins.
 
 ## Invariants
