@@ -1,0 +1,7 @@
+RUN  v5.1.2 $RECOVERY/packages/web
+
+
+ Test Files  13 passed (13)
+      Tests  293 passed (293)
+   Start at  23:30:04
+   Duration  3.25s (transform 42%, tests 33%, import 23%, setup 1%)

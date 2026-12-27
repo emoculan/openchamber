@@ -1,0 +1,4 @@
+PASS old approval recognized and unauthenticated callback rejected
+PASS the approved legacy hook ran and the bundled server returned the expected file
+PASS both old configuration files are byte-identical
+PASS custom hook settings visible: true

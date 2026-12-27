@@ -1,0 +1,7 @@
+RUN  v5.1.2 $FEATURE/packages/web
+
+
+ Test Files  5 passed (5)
+      Tests  147 passed (147)
+   Start at  23:30:44
+   Duration  3.17s (tests 82%, transform 10%, import 8%)

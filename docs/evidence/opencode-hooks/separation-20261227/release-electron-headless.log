@@ -1,0 +1,210 @@
+$ node --test ./startup-url-selection.test.mjs ./menu-locales.test.mjs ./scripts/target-architecture.test.mjs ./scripts/windows-executable.test.mjs ./scripts/verify-linux-appimage.test.mjs ./scripts/verify-update-manifest.test.mjs ./scripts/ensure-electron.test.mjs
+✔ menuLabel returns proper English labels for en and other locales (1.028781ms)
+✔ menuLabel falls back to the raw key for unknown keys (0.069767ms)
+✔ normalizeMenuLocale keeps translated locales and defaults everything else to en (0.054048ms)
+✔ menu dictionaries share identical key sets across locales (0.542537ms)
+✔ createContextMenuLabels starts in English and applies locale dictionaries (0.136503ms)
+✔ roleMenuItem keeps Electron role labels in English and translates other locales (0.095124ms)
+[electron:ensure] electron install at $SCRATCH<electron-ensure> is incomplete (missing binary, path.txt, version, or architecture mismatch); repairing…
+[electron:ensure] repaired electron install at $SCRATCH<electron-ensure>
+[electron:ensure] electron install at $SCRATCH<electron-ensure> is incomplete (missing binary, path.txt, version, or architecture mismatch); repairing…
+[electron:ensure] `<bun>/bun install-fail.js` exited with code 1
+[electron:ensure] repaired electron install at $SCRATCH<electron-ensure>
+[electron:ensure] electron install at $SCRATCH<electron-ensure> is incomplete (missing binary, path.txt, version, or architecture mismatch); repairing…
+[electron:ensure] `node install-fail-1.js` exited with code 1
+[electron:ensure] `node install-fail-2.js` exited with code 1
+[electron:ensure] electron is still incomplete after repair; run `bun run --cwd packages/electron ensure:electron` with a network connection.
+[electron:ensure] electron install at $SCRATCH<electron-ensure> is incomplete (missing binary, path.txt, version, or architecture mismatch); repairing…
+[electron:ensure] `node install-fail.js` exited with code 1
+[electron:ensure] electron is still incomplete after repair; run `bun run --cwd packages/electron ensure:electron` with a network connection.
+[electron:ensure] electron binary is missing but ELECTRON_SKIP_BINARY_DOWNLOAD is set; skipping repair.
+[electron:ensure] electron binary is missing but ELECTRON_SKIP_BINARY_DOWNLOAD is set; skipping repair.
+[electron:ensure] could not locate the installed `electron` package
+[electron:ensure] could not locate the installed `electron` package
+[electron:ensure] could not run `bun install.js`: spawn failed
+[electron:ensure] could not run `node install.js`: spawn failed
+[electron:ensure] repaired electron install at $SCRATCH<electron-ensure>
+[electron:ensure] `bun install-fail.js` exited with code 1
+[electron:ensure] repaired electron install at $SCRATCH<electron-ensure>
+✔ isComplete accepts a healthy same-version, same-arch install (1.449064ms)
+✔ isComplete rejects a missing dist directory (0.260331ms)
+✔ isComplete rejects a stale/mismatched version (0.335435ms)
+✔ isComplete rejects a missing path.txt (0.357297ms)
+✔ isComplete rejects a binary of the wrong architecture (0.419547ms)
+✔ detectExecutableArch returns null for a non-executable file (0.322871ms)
+✔ resolveElectronPackageDir locates the electron package in the monorepo (0.374955ms)
+✔ main returns 0 for a healthy install without attempting repair (0.94527ms)
+✔ main repairs an incomplete install via the injected command (20.887697ms)
+✔ main falls back from a failing first command to a succeeding second (24.277628ms)
+✔ main returns 1 when every repair command fails (40.619942ms)
+✔ main --best-effort returns 0 when repair is impossible (23.320963ms)
+✔ main honors ELECTRON_SKIP_BINARY_DOWNLOAD and skips repair (0.433209ms)
+✔ main reports a missing electron package (0.139045ms)
+✔ repair skips a command whose runner errors and keeps trying the rest (0.620009ms)
+✔ repair resolves Bun before invoking the install command (0.406166ms)
+✔ repair runs injected commands in order and stops after the first success (0.485765ms)
+✔ normalizes host and release architecture aliases (0.434207ms)
+✔ reads a single electron-builder target architecture (0.10647ms)
+✔ rejects unsupported architectures (0.203273ms)
+✔ rejects conflicting architecture inputs (0.111393ms)
+✔ rejects cross-architecture Linux packaging (0.134385ms)
+✔ accepts matching native Linux architecture aliases (0.049438ms)
+✔ reads supported ELF architectures (0.807744ms)
+✔ AppImage artifact names use electron-builder arch suffixes (0.066683ms)
+✔ verifies identity, version, and native payload architecture (1.051111ms)
+✔ fails on a missing native module (0.879357ms)
+✔ fails on a failed bundled server check or native architecture (0.791727ms)
+✔ accepts a scalable theme icon (0.703407ms)
+✔ fails when the theme cannot resolve Icon=openchamber (1.487826ms)
+✔ fails when .DirIcon is dangling (0.514234ms)
+✔ validates architecture-specific latest-linux.yml with the AppImage, .deb and .rpm (2.19281ms)
+✔ validates architecture-specific latest-linux-arm64.yml with the AppImage, .deb and .rpm (0.561377ms)
+✔ accepts electron-builder field ordering and optional blockMapSize (0.415167ms)
+✔ rejects a manifest that points at the other architecture artifact (0.533439ms)
+✔ rejects a manifest that leaves out one of the release files (0.842891ms)
+✔ rejects a listed file whose bytes changed (0.468365ms)
+✔ reads the architecture a Windows executable is built for (0.770237ms)
+✔ rejects an unsupported PE machine (0.345937ms)
+✔ rejects a file that is not a Windows executable (0.179066ms)
+✔ bundled development never probes HMR endpoints (0.719738ms)
+✔ HMR development probes both API and UI endpoints (0.076201ms)
+✔ serverless HMR development skips only the local API probe (0.051384ms)
+✔ production does not probe HMR endpoints (0.03982ms)
+✔ keeps Chromium connection limits for the Vite HMR module graph (0.068265ms)
+✔ a launch that skips the built-in server and opens another address says so (0.086627ms)
+✔ the logged address keeps only its origin (0.054957ms)
+✔ an address startup cannot use is named as ignored, without its text (0.104674ms)
+✔ a plain launch logs nothing (0.082217ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 178.325677
+$ node --test ./auto-update.test.mjs ./updater-capability.test.mjs ./updater-channel.test.mjs ./updater-check.test.mjs ./updater-differential-download.test.mjs ./updater-feed.test.mjs ./scripts/directory-update-config.test.cjs ./scripts/finalize-latest-yml.test.mjs ./scripts/updater-e2e-fixture.test.mjs
+✔ background failures report the cause without forwarding local paths or download URLs (1.44366ms)
+✔ background transfers survive a renderer reload and ignore a superseded download (0.40747ms)
+✔ ordinary Quit needs positive idle confirmation to replace a background server (0.19116ms)
+✔ readAutoUpdateEnabled defaults to true and respects explicit false (0.133764ms)
+✔ startBackgroundDesktopUpdateDownload skips when disabled, ineligible, or Linux deb/rpm, and rechecks after channel switch (0.398723ms)
+✔ tryInstallUpdateOnQuit disables macOS relaunch and falls back to plain exit on updater error (0.301819ms)
+✔ createSystemShutdownTracker handles Windows query-session-end grace window and permanent session-end across early and new windows (0.251764ms)
+✔ createSystemShutdownTracker uses grace window on macOS and permanent shutdown on Linux (0.120476ms)
+updater cache dir: $SCRATCH<directory-updater>/fixture-updater
+✔ a Mac directory build supplies the cache configuration omitted by electron-builder (3.013412ms)
+✔ writes separate x64 and ARM64 Windows update channels (0.404508ms)
+✔ fails instead of publishing an incomplete Windows channel set (26.428017ms)
+✔ lists both Mac architectures in one manifest (0.113038ms)
+✔ keeps Macs older than macOS 13 off the update (0.129356ms)
+✔ fails instead of publishing a Mac manifest without the arm64 build (26.000974ms)
+✔ stages architecture-specific generic updater fixtures with valid metadata (2.117446ms)
+✔ serves only staged fixture files over loopback (16.166105ms)
+✔ macOS direct-Contents updates leave other platforms untouched (1.416689ms)
+✔ macOS direct-Contents updates turn on when only the parent folder blocks the install (0.457965ms)
+✔ macOS direct-Contents updates follow the real bundle path behind a symlink (0.199637ms)
+✔ a writable parent folder keeps the usual install path (0.085086ms)
+✔ a bundle that cannot take a Contents rename keeps the usual privileged path (0.113582ms)
+✔ ACL entries, file flags or a sticky bundle keep the usual privileged path (0.308384ms)
+﹣ a real bundle whose Contents denies deletion keeps the usual privileged path (0.05158ms) # SKIP
+✔ a stored preference is never overwritten, including the explicit false opt-out (0.0738ms)
+✔ a path outside an app bundle is left alone (0.109908ms)
+✔ failed probes and preference reads never interrupt startup (0.270033ms)
+✔ preserves updater behavior outside packaged Linux (0.166985ms)
+✔ rejects packaged Linux execution outside an AppImage or an installed package (0.21662ms)
+✔ accepts installed .deb and .rpm packages (0.04964ms)
+✔ rejects missing and non-writable AppImages with actionable errors (0.167306ms)
+✔ accepts a writable packaged AppImage (0.066094ms)
+✔ uses an architecture-specific Windows ARM64 update channel (0.433653ms)
+✔ keeps the default channel for other desktop targets (0.086717ms)
+✔ signals failed checks without replacing an existing pending update (2.022339ms)
+✔ names a failed check by its status or network code, without the response dump (0.255291ms)
+✔ reports ENOTFOUND as a failed check without a pending update (0.231829ms)
+✔ reports HTTP 404 as a failed check without a pending update (0.111659ms)
+✔ reports HTTP 503 as a failed check without a pending update (3.509982ms)
+✔ treats an unpublished fallback manifest as no update available (0.195283ms)
+✔ preserves a downloaded update when the fallback manifest is missing (0.17376ms)
+✔ download A, check B, finish A never marks B ready or starts a second download (0.435315ms)
+✔ a cached payload without an event is ready and a failed download can retry (0.24474ms)
+✔ authoritative no-update result clears pending update (0.197711ms)
+✔ takes the updater verdict, so a downgrade it allows is an available update (0.155924ms)
+✔ only the release before the one a Canary build leads to is a downgrade (0.118455ms)
+✔ an ordinary update is not a downgrade (0.100169ms)
+✔ a verdict without a version is not an update (0.086759ms)
+✔ keeps the downloaded payload when the same version is checked again (0.130867ms)
+✔ drops the downloaded payload when a newer version appears (0.099777ms)
+✔ reports a missing mirror manifest as a failed check (0.135715ms)
+✖ a mid-body reset falls back to the full download and emits update-downloaded (7.827238ms)
+✖ a complete multipart response assembles both ranges without a full download (4.413426ms)
+✔ production updater feed is immutable GitHub configuration for the fork (0.748123ms)
+✔ the Canary channel reads the canary pre-release; on a release build every other stored value is Stable (0.256689ms)
+✔ no updater feed falls back to the upstream OpenChamber repository or mirror (0.162371ms)
+✔ a Canary build nobody picked a channel for stays on Canary; a stored pick wins (0.057819ms)
+✔ a Canary build is told by the canary pre-release part of its version (0.055337ms)
+✔ requires the complete E2E environment and embedded build-marker conjunction (0.255ms)
+✔ accepts only credential-free loopback HTTP(S) URLs (3.513233ms)
+✔ uses a generic feed only when every test-only gate is valid (0.184561ms)
+✔ invalid URLs fall back to the production feed even with both test gates (0.106321ms)
+✔ both channels read the mirror, and GitHub for an hour after the mirror failed (0.209363ms)
+ℹ tests 62
+ℹ suites 0
+ℹ pass 59
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 136.943508
+
+✖ failing tests:
+
+test at updater-differential-download.test.mjs:107:1
+✖ a mid-body reset falls back to the full download and emits update-downloaded (7.827238ms)
+  Error: Updater download failed after []:
+
+      at file://$RECOVERY/packages/electron/updater-differential-download.test.mjs:95:13
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async download (file://$RECOVERY/packages/electron/updater-differential-download.test.mjs:84:20)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    [cause]: Error: spawn xvfb-run ENOENT
+        at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+        at onErrorNT (node:internal/child_process:554:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+      errno: -2,
+      code: 'ENOENT',
+      syscall: 'spawn xvfb-run',
+      path: 'xvfb-run',
+      spawnargs: [ '-a', 'timeout', '--signal=KILL', '12s', '$RECOVERY/node_modules/.bun/electron@45.8.1/node_modules/electron/dist/electron', '--no-sandbox', '--disable-gpu', '--noerrdialogs', '--user-data-dir=$SCRATCH/tmp/openchamber-updater-range-Cgi2A4/profile', '$SCRATCH/tmp/openchamber-updater-range-Cgi2A4' ],
+      cmd: 'xvfb-run -a timeout --signal=KILL 12s $RECOVERY/node_modules/.bun/electron@45.8.1/node_modules/electron/dist/electron --no-sandbox --disable-gpu --noerrdialogs --user-data-dir=$SCRATCH/tmp/openchamber-updater-range-Cgi2A4/profile $SCRATCH/tmp/openchamber-updater-range-Cgi2A4',
+      timedOut: false,
+      stdout: '',
+      stderr: ''
+    }
+  }
+
+test at updater-differential-download.test.mjs:108:1
+✖ a complete multipart response assembles both ranges without a full download (4.413426ms)
+  Error: Updater download failed after []:
+
+      at file://$RECOVERY/packages/electron/updater-differential-download.test.mjs:95:13
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async download (file://$RECOVERY/packages/electron/updater-differential-download.test.mjs:84:20)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    [cause]: Error: spawn xvfb-run ENOENT
+        at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+        at onErrorNT (node:internal/child_process:554:16)
+        at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+      errno: -2,
+      code: 'ENOENT',
+      syscall: 'spawn xvfb-run',
+      path: 'xvfb-run',
+      spawnargs: [ '-a', 'timeout', '--signal=KILL', '12s', '$RECOVERY/node_modules/.bun/electron@45.8.1/node_modules/electron/dist/electron', '--no-sandbox', '--disable-gpu', '--noerrdialogs', '--user-data-dir=$SCRATCH/tmp/openchamber-updater-range-vHYc9A/profile', '$SCRATCH/tmp/openchamber-updater-range-vHYc9A' ],
+      cmd: 'xvfb-run -a timeout --signal=KILL 12s $RECOVERY/node_modules/.bun/electron@45.8.1/node_modules/electron/dist/electron --no-sandbox --disable-gpu --noerrdialogs --user-data-dir=$SCRATCH/tmp/openchamber-updater-range-vHYc9A/profile $SCRATCH/tmp/openchamber-updater-range-vHYc9A',
+      timedOut: false,
+      stdout: '',
+      stderr: ''
+    }
+  }
+error: script "test:updater" exited with code 1

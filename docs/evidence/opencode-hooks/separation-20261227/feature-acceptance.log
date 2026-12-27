@@ -1,0 +1,12 @@
+PASS isolated project and two fingerprint approvals
+PASS localized notification for a new pending request
+PASS Turkish action, target and reason, exactly three choices, no raw JSON, custom input or time limit
+PASS rejection: tool error, blocked notice, no PostToolUse
+PASS fresh form, one explicit grant, expected path, exactly one PostToolUse, no pending form or dock
+PASS a one-time choice did not authorize the next call in the same session
+PASS same form still pending and call not executed after 126 seconds
+PASS late answer worked, same session repeated without a form, both pre and post hooks ran
+PASS localized notification for a new pending request
+PASS Turkish action, target and reason, exactly three choices, no raw JSON, custom input or time limit
+PASS same call in a different session needs its own decision
+PASS dismissal left the new call blocked

@@ -1,0 +1,99 @@
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/apps/mobileSettingsNavigation.test.ts:
+(pass) mobile Settings navigation > opens the Settings surface on the requested page and clears the dialog flag [0.78ms]
+(pass) mobile Settings navigation > opens the page list when no page or a page the phone hides is requested [0.47ms]
+(pass) mobile Settings navigation > handles a request made before it connected, and none after it disconnects [0.23ms]
+
+ 3 pass
+ 0 fail
+ 5 expect() calls
+Ran 3 tests across 1 file. [116.00ms]
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/lib/sessionForkInheritance.test.ts:
+(pass) a fork of an agent's worker session > is the user's own session: no link to the agent and the question tool back [2.34ms]
+(pass) a fork drops the copied machine-move pointer and keeps unrelated metadata [0.45ms]
+(pass) withoutSourceOwnedLinks > pauses an active goal so the fork does not pursue it in parallel [0.05ms]
+(pass) withoutSourceOwnedLinks > keeps the goal and drops the source btw and review links, its lead mark and the status it reported [0.10ms]
+(pass) withoutSourceOwnedLinks > drops the btw marker when the source is a btw thread [0.03ms]
+(pass) withoutSourceOwnedLinks > drops the sign of a reply the fork may not have [0.06ms]
+(pass) withoutSourceOwnedLinks > drops the scheduled-run marker, so the fork can go into In work [0.02ms]
+(pass) withoutSourceOwnedLinks > keeps a review marker and returns the same object when nothing changes [0.03ms]
+(pass) applyForkInheritance > marks a fork of a session created outside OpenChamber with the OpenChamber namespace [0.09ms]
+(pass) applyForkInheritance > does nothing for a fork with an inline goal and no source links [0.13ms]
+(pass) applyForkInheritance > copies a file-backed objective to the fork [0.11ms]
+(pass) applyForkInheritance > skips the copy when the fork got a new goal meanwhile [0.13ms]
+(pass) applyForkInheritance > inlines the objective when the file write fails [0.17ms]
+(pass) applyForkInheritance > a failed copy or patch never throws [0.14ms]
+(pass) applyForkInheritance > remaps copied pins, drops pins beyond the fork, and keeps new fork pins [0.85ms]
+(pass) applyForkInheritance > reads no transcripts when the fork inherited no pin [0.16ms]
+(pass) applyForkInheritance > keeps one pin when the user pinned the copy while the repair ran [0.18ms]
+[fork] failed to repair inherited pins warn: offline
+      at readMessages ($FEATURE/packages/ui/src/lib/sessionForkInheritance.test.ts:220:74)
+      at applyForkInheritance ($FEATURE/packages/ui/src/lib/sessionForkInheritance.ts:187:54)
+      at <anonymous> ($FEATURE/packages/ui/src/lib/sessionForkInheritance.test.ts:221:11)
+
+(pass) applyForkInheritance > does not guess on duplicate timestamps or discard pins when messages fail to load [0.19ms]
+(pass) applyForkInheritance > cleans source links independently of conditional pin repair [0.16ms]
+(pass) applyForkInheritance > writes no pins after the runtime changes during a message read [0.14ms]
+[fork] failed to update the fork metadata warn: offline
+      at patchMetadata ($FEATURE/packages/ui/src/lib/sessionForkInheritance.test.ts:269:35)
+      at applyForkInheritance ($FEATURE/packages/ui/src/lib/sessionForkInheritance.ts:176:18)
+      at <anonymous> ($FEATURE/packages/ui/src/lib/sessionForkInheritance.test.ts:272:11)
+
+(pass) applyForkInheritance > repairs pins even when source link cleanup fails [0.19ms]
+
+ 21 pass
+ 0 fail
+ 28 expect() calls
+Ran 21 tests across 1 file. [85.00ms]
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/apps/mobileSettingsNavigation.test.ts:
+(pass) mobile Settings navigation > opens the Settings surface on the requested page and clears the dialog flag [0.78ms]
+(pass) mobile Settings navigation > opens the page list when no page or a page the phone hides is requested [0.44ms]
+(pass) mobile Settings navigation > handles a request made before it connected, and none after it disconnects [0.23ms]
+
+ 3 pass
+ 0 fail
+ 5 expect() calls
+Ran 3 tests across 1 file. [115.00ms]
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/lib/sessionForkInheritance.test.ts:
+(pass) a fork of an agent's worker session > is the user's own session: no link to the agent and the question tool back [2.19ms]
+(pass) a fork drops the copied machine-move pointer and keeps unrelated metadata [0.33ms]
+(pass) withoutSourceOwnedLinks > pauses an active goal so the fork does not pursue it in parallel [0.06ms]
+(pass) withoutSourceOwnedLinks > keeps the goal and drops the source btw and review links, its lead mark and the status it reported [0.09ms]
+(pass) withoutSourceOwnedLinks > drops the btw marker when the source is a btw thread [0.03ms]
+(pass) withoutSourceOwnedLinks > drops the sign of a reply the fork may not have [0.06ms]
+(pass) withoutSourceOwnedLinks > drops the scheduled-run marker, so the fork can go into In work [0.02ms]
+(pass) withoutSourceOwnedLinks > keeps a review marker and returns the same object when nothing changes [0.03ms]
+(pass) applyForkInheritance > does nothing for a fork with an inline goal and no source links [0.14ms]
+(pass) applyForkInheritance > copies a file-backed objective to the fork [0.12ms]
+(pass) applyForkInheritance > skips the copy when the fork got a new goal meanwhile [0.13ms]
+(pass) applyForkInheritance > inlines the objective when the file write fails [0.17ms]
+(pass) applyForkInheritance > a failed copy or patch never throws [0.12ms]
+(pass) applyForkInheritance > remaps copied pins, drops pins beyond the fork, and keeps new fork pins [0.83ms]
+(pass) applyForkInheritance > reads no transcripts when the fork inherited no pin [0.17ms]
+(pass) applyForkInheritance > keeps one pin when the user pinned the copy while the repair ran [0.17ms]
+[fork] failed to repair inherited pins warn: offline
+      at readMessages ($RECOVERY/packages/ui/src/lib/sessionForkInheritance.test.ts:214:74)
+      at applyForkInheritance ($RECOVERY/packages/ui/src/lib/sessionForkInheritance.ts:183:54)
+      at <anonymous> ($RECOVERY/packages/ui/src/lib/sessionForkInheritance.test.ts:215:11)
+
+(pass) applyForkInheritance > does not guess on duplicate timestamps or discard pins when messages fail to load [0.22ms]
+(pass) applyForkInheritance > cleans source links independently of conditional pin repair [0.15ms]
+(pass) applyForkInheritance > writes no pins after the runtime changes during a message read [0.13ms]
+[fork] failed to update the fork metadata warn: offline
+      at patchMetadata ($RECOVERY/packages/ui/src/lib/sessionForkInheritance.test.ts:263:35)
+      at applyForkInheritance ($RECOVERY/packages/ui/src/lib/sessionForkInheritance.ts:173:18)
+      at <anonymous> ($RECOVERY/packages/ui/src/lib/sessionForkInheritance.test.ts:266:11)
+
+(pass) applyForkInheritance > repairs pins even when source link cleanup fails [0.15ms]
+
+ 20 pass
+ 0 fail
+ 27 expect() calls
+Ran 20 tests across 1 file. [82.00ms]

@@ -1,0 +1,13 @@
+PASS exact comparison with ad75c5534b1e857c8ee3ee14078aab19c31db91d except one obsolete sentence in release notes
+PASS unchanged triggers schedule, workflow_dispatch
+PASS YAML parsed and 11 shell blocks pass bash -n across 2 jobs
+PASS only these eight paths differ from 39b3bfa64cb8a92a48186c26ebb1e2e6e6b72bd7
+.github/workflows/fork-release.yml
+docs/FORK_RELEASES.md
+packages/electron/README.md
+packages/electron/package.json
+packages/electron/scripts/updater-e2e-fixture.md
+packages/electron/server-service/detached-update.test.mjs
+packages/electron/updater-feed.mjs
+packages/electron/updater-feed.test.mjs
+PASS all 86 hook paths restored or removed and the six fork Electron paths match the release base

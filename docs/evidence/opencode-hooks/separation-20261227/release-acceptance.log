@@ -1,0 +1,7 @@
+GET /api/hooks 404 no page
+PUT /api/hooks 404 no page
+POST /api/openchamber/hooks/event 404 no page
+PASS no public hook configuration endpoint or plugin callback
+PASS the bundled server found the expected file without invoking the approved legacy hook, producing a hook notice or opening a form
+PASS both old configuration files are byte-identical
+PASS opened settings with no custom hook page

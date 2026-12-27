@@ -56,3 +56,7 @@
 | [`hook-notice-fail-live.png`](hook-notice-fail-live.png) | Collapsed red error rows for failed `SessionStart` and `UserPromptSubmit` hooks in the session timeline / Oturum zaman çizelgesinde başarısız `SessionStart` ve `UserPromptSubmit` kancaları için daraltılmış kırmızı hata satırları |
 | [`hook-notice-fail-expanded-live.png`](hook-notice-fail-expanded-live.png) | Expanded error detail with event, status, hook identity, exit code and reason / Olay, durum, kanca kimliği, çıkış kodu ve gerekçeli genişletilmiş hata ayrıntısı |
 | [`hook-notice-ok-live.png`](hook-notice-ok-live.png) | Grey success summary row for a successful `SessionStart` hook / Başarılı `SessionStart` kancası için gri başarı özet satırı |
+
+## Release separation on 2026-12-27
+
+The [paired Linux AppImage runs](separation-20261227/manifest.md) cover hook consent on the feature branch and the same approved configuration on the recovery branch. Both runs preserved the existing settings.

@@ -1,0 +1,41 @@
+fixture subprocess started
+OpenCode location initial registry approved_project 200 record count 0
+OpenCode location initial registry outside_project 200 record count 0
+MCP child CWD labels ['outside_project', 'approved_project'] actual tools/list [['hindsight_recall', 'hindsight_retain'], ['hindsight_recall', 'hindsight_retain']]
+OpenCode location settled registry approved_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+OpenCode location settled registry outside_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+MCP fixture results recall sentinel PASS, synchronous retain acknowledgment PASS, no_memory rejection PASS, outside path rejection PASS, unauthorized legacy rejection PASS
+Recorded fake-only HTTP operations ['status', 'recall', 'status', 'retain']
+fixture subprocess terminated 143
+fixture subprocess started
+OpenCode location initial registry approved_project 200 record count 0
+OpenCode location initial registry outside_project 200 record count 0
+MCP child CWD labels ['outside_project', 'approved_project'] actual tools/list [['hindsight_recall', 'hindsight_retain'], ['hindsight_recall', 'hindsight_retain']]
+OpenCode location settled registry approved_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+OpenCode location settled registry outside_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+created isolated model session 200 has id True
+fixture prompt admission 200
+model request evidence [{'tool_visible': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': []}, {'tool_visible': True, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': ['edit', 'glob', 'grep', 'hindsight_hindsight_recall', 'hindsight_hindsight_retain', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'sentinel': True, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'hindsight_hindsight_recall', 'hindsight_hindsight_retain', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}]
+created isolated model session 200 has id True
+fixture prompt admission 200
+model request evidence [{'tool_visible': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': []}, {'tool_visible': True, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': ['edit', 'glob', 'grep', 'hindsight_hindsight_recall', 'hindsight_hindsight_retain', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'sentinel': True, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'hindsight_hindsight_recall', 'hindsight_hindsight_retain', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': []}, {'tool_visible': True, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': ['edit', 'glob', 'grep', 'hindsight_hindsight_recall', 'hindsight_hindsight_retain', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'sentinel': False, 'denial': True, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'hindsight_hindsight_recall', 'hindsight_hindsight_retain', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}]
+Actual OpenCode model tool recall and no_memory denial PASS
+MCP fixture results recall sentinel PASS, synchronous retain acknowledgment PASS, no_memory rejection PASS, outside path rejection PASS, unauthorized legacy rejection PASS
+Recorded fake-only HTTP operations ['status', 'recall', 'status', 'recall', 'status', 'retain']
+fixture subprocess terminated 143
+fixture subprocess started
+OpenCode location initial registry approved_project 200 record count 0
+OpenCode location initial registry outside_project 200 record count 0
+MCP child CWD labels ['outside_project', 'approved_project'] actual tools/list [['hindsight_recall', 'hindsight_retain'], ['hindsight_recall', 'hindsight_retain']]
+OpenCode location settled registry approved_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+OpenCode location settled registry outside_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+created isolated model session 200 has id True
+fixture prompt admission 200
+model request evidence [{'tool_visible': False, 'catalog_visible': False, 'found_signature': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': []}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': True, 'sentinel': False, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': True, 'sentinel': True, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}]
+created isolated model session 200 has id True
+fixture prompt admission 200
+model request evidence [{'tool_visible': False, 'catalog_visible': False, 'found_signature': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': []}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': True, 'sentinel': False, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': True, 'sentinel': True, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': False, 'catalog_visible': False, 'found_signature': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': []}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': False, 'sentinel': False, 'denial': False, 'tool_result': False, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': True, 'sentinel': False, 'denial': False, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}, {'tool_visible': True, 'catalog_visible': True, 'found_signature': True, 'sentinel': False, 'denial': True, 'tool_result': True, 'tool_names': ['edit', 'glob', 'grep', 'question', 'read', 'shell', 'skill', 'subagent', 'webfetch', 'websearch', 'write', 'execute']}]
+Actual OpenCode model tool recall and no_memory denial PASS
+MCP fixture results recall sentinel PASS, synchronous retain acknowledgment PASS, no_memory rejection PASS, outside path rejection PASS, unauthorized legacy rejection PASS
+Recorded fake-only HTTP operations ['status', 'recall', 'status', 'recall', 'status', 'retain']
+fixture subprocess terminated 143
