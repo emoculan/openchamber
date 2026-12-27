@@ -192,6 +192,56 @@ describe('hooks plugin', () => {
     const input = scenario === 'secret' ? { token: 'fixture' } : { command: 'git push' };
     await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input })).rejects.toThrow();
   });
+  it.each([
+    { command: 'export AWS_SECRET_ACCESS_KEY=fixture-value' },
+    { command: 'curl -H "X-Custom-Auth: fixture-value" https://example.test' },
+    { credentials: { AWS_ACCESS_KEY_ID: 'fixture-value' } },
+    { secretKey: 'fixture-value' },
+  ])('keeps credential-bearing input out of forms and notices: %j', async (input) => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));
+    const mock = createMockContext();
+    const create = vi.fn();
+    mock.ctx.session.form = { create, get: vi.fn(), cancel: vi.fn() };
+    await (await loadPlugin()).setup(mock.ctx);
+    await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input })).rejects.toThrow();
+    expect(create).not.toHaveBeenCalled();
+    expect(JSON.stringify(mock.syntheticNotices)).not.toContain('fixture-value');
+  });
+
+  it.each(['owner', 'directory', 'input', 'unchanged'])('rechecks the approved call after notice delivery: %s', async (change) => {
+    configureCallback();
+    stubFetch(() => ({
+      blocked: { reason: 'needs consent', requiresApproval: true },
+      outcomes: [hookOutcome({ status: 'error', warning: true, reason: 'optional context unavailable' })],
+      updatedInput: { command: 'gh auth status' },
+    }));
+    const mock = createMockContext();
+    const event = { sessionID: 's', id: 't', tool: 'shell', input: { command: 'echo original' } };
+    const delivered = createDeferred();
+    const release = createDeferred();
+    mock.ctx.session.synthetic = async () => { delivered.resolve(); await release.promise; };
+    mock.ctx.session.form = {
+      create: async () => ({ sessionID: 's', id: 'f' }),
+      get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: 'onaylıyorum' } } }),
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    const run = mock.toolHooks.get('execute.before')[0](event);
+    await delivered.promise;
+    if (change === 'owner') delete process.env.OPENCHAMBER_AGENT_TOOL_TOKEN;
+    if (change === 'directory') mock.ctx.location.directory = '/other';
+    if (change === 'input') event.input = { command: 'echo changed' };
+    release.resolve();
+    if (change === 'unchanged') {
+      await expect(run).resolves.toBeUndefined();
+      expect(event.input.command).toBe('gh auth status');
+      return;
+    }
+    await expect(run).rejects.toThrow();
+    expect(event.input.command).toBe(change === 'input' ? 'echo changed' : 'echo original');
+  });
+
   it.each(['onaylıyorum', 'no', 'yes', 'onaylıyorum!', undefined])('accepts only an explicit form decision: %s', async (approval) => {
     configureCallback();
     stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));

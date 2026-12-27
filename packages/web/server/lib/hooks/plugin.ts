@@ -39,7 +39,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         return undefined
       }
     }
-    const sensitiveApproval = /(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret|authorization|api[_-]?key|private[_-]?key)["'\s:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i
+    const sensitiveApproval = /(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret(?:[_-]?key)?|authorization|--auth|access[_-]?key(?:[_-]?id)?|api[_-]?key|private[_-]?key|cookie)["'\s:=]|auth["']?\s*[:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i
     const requestHookApproval = async (event, input, epoch, reason, callback, originalInput) => {
       const { sessionID, id, tool } = event
       const forms = ctx.session?.form
@@ -93,7 +93,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         approved = await Promise.race([wait(), new Promise(resolve => {
           timer = setTimeout(() => resolve(false), 120000)
         })])
-        return approved
+        return approved ? current : false
       } catch { return false } finally {
         closed = true
         clearTimeout(timer)
@@ -254,18 +254,20 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         const identity = { sessionID: event.sessionID, id: event.id, tool: event.tool, directory: hooksDirectory() }
         const result = await askHooks("PreToolUse", identity.sessionID, data, identity.directory, callback, incomplete)
         const answer = result.answer
+        let approvalIsCurrent
         if (result.status === "ok" && answer?.blocked?.requiresApproval === true && !incomplete) {
           const nextInput = Object.prototype.hasOwnProperty.call(answer, "updatedInput") ? answer.updatedInput : event.input
           if (sensitiveApproval.test(answer.blocked.reason)) {
             answer.blocked = { reason: "The approval request contains sensitive data." }
           } else if (identity.sessionID === event.sessionID && identity.id === event.id &&
-            identity.tool === event.tool && identity.directory === hooksDirectory() &&
-            await requestHookApproval(event, nextInput, epoch, answer.blocked.reason, callback, originalInput)) {
-            delete answer.blocked
-            event.input = nextInput
+            identity.tool === event.tool && identity.directory === hooksDirectory()) {
+            approvalIsCurrent = await requestHookApproval(event, nextInput, epoch, answer.blocked.reason, callback, originalInput)
+            if (approvalIsCurrent) delete answer.blocked
           }
         }
-        await emitHookNotice(ctx, "PreToolUse", event.sessionID, result)
+        await emitHookNotice(ctx, "PreToolUse", identity.sessionID, result)
+        // Notice delivery can yield to a disconnect, interruption or a change of input.
+        if (approvalIsCurrent && !approvalIsCurrent()) throw new Error("Tool approval is no longer valid.")
         if (result.status === "failed") {
           throw new Error(hookFailureReason(result, "PreToolUse"))
         }
