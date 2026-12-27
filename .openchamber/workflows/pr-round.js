@@ -4,16 +4,14 @@ export const meta = {
   phases: ['Review', 'Fix', 'Second look', 'Apply', 'Commit'],
 };
 
-// args: { models: { reviewer, editor, second }, groups: number[][], decisions?: { [number]: string }, ready?: verdict[], editors?: number }
-// second must differ from editor: it checks the editor's work.
+// args: { models?: { reviewer?, editor?, second? }, groups: number[][], decisions?: { [number]: string }, ready?: verdict[], editors?: number }
+// second checks the editor's work in a fresh session.
 // ready holds verdicts from an earlier run whose question is settled in decisions: they go straight to Fix.
 // One with a repair ({ commit, base, subject, problem }) starts from its unpushed landing commit in its worktree.
 // editors caps the Fix and Apply agents at once (default 3).
 const REPO = 'openchamber/openchamber';
 const SKILL = '.agents/skills/triage-prs/SKILL.md';
 const { reviewer: REVIEWER, editor: EDITOR, second: SECOND } = args.models || {};
-if (!REVIEWER || !EDITOR || !SECOND) throw new Error('args.models needs reviewer, editor and second');
-if (SECOND === EDITOR) throw new Error('args.models.second must differ from editor');
 const STAGED = 'bash .agents/skills/triage-prs/scripts/staged-finish.sh';
 const decisions = args.decisions || {};
 const link = (n) => `https://github.com/${REPO}/pull/${n}`;
@@ -127,7 +125,7 @@ First confirm there that \`git rev-parse HEAD\` is ${fixed.base} and \`git diff 
 
 Report concrete defects this change causes or fails to fix: file, scenario, cause, and what the fix has to do. Apply "Standing decisions" in ${SKILL}. Return tree ${fixed.tree} and an empty list when clean. Read only: no edits, installs or test runs.`;
 
-const applyPrompt = (n, fixed, findings) => `A reviewer on another model read your staged change for #${n}. Weigh each finding as "Answering Review Findings" in the openchamber-change-discipline skill says: you own the change. Fix confirmed ones with the smallest fix, decline the rest with evidence.
+const applyPrompt = (n, fixed, findings) => `An independent reviewer read your staged change for #${n}. Weigh each finding as "Answering Review Findings" in the openchamber-change-discipline skill says: you own the change. Fix confirmed ones with the smallest fix, decline the rest with evidence.
 
 Before editing, \`git write-tree\` in ${wt(n)} must print ${fixed.tree}; otherwise return BLOCKED. Do not run prep.sh again.
 

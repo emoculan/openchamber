@@ -7,7 +7,7 @@ Turn the requested queue into a short list of maintainer decisions. GitHub write
 
 Companion: each substantive review inside phase 3 applies the `pr-review` skill; this skill owns only the batch mechanics around it.
 
-For a round, follow [Start, control and resume a round](references/round.md). Agree the models with the maintainer before the first run. Start repeat rounds of the same task with the same models at the same or smaller scale without asking. A new task, model or larger run needs fresh agreement.
+For a round, follow [Start, control and resume a round](references/round.md). Keep the workflow proposal and its approved scope current.
 
 The lead starts `scripts/round.py` once. It releases jobs into one approved `pr-triage` workflow as slots open, keeps the fixed roster and publishes only within explicit grants. Never run `pr-triage-review`, `pr-triage-finish` or a second publisher alongside it.
 
@@ -48,9 +48,9 @@ Respect rate limits. Check live state before retrying uncertain writes and disti
 
 A PR needs no linked issue: one with no feature request behind it, or linking a request that is not `accepted`, is an ordinary review pool entry, judged on its merits, and only a real product question goes to the maintainer. The one automatic close is an outside PR that links an `in-house` issue, one the team builds itself (label `links-in-house-issue`, `.github/scripts/pr-checks.cjs`); such a PR reopens only if the label comes off, so the triage leaves it closed. The retired `needs-accepted-issue` label marks PRs closed under the earlier rule that every PR needs a bug report or an accepted feature request. PRs labeled `evidence-in-branch` or `needs-visual-evidence` are *waiting on author*, one line each in the report; the label comes off on its own once fixed, and removing it by hand waives the check for that PR. The retired `needs-discussion` label from the earlier parking rule is size information only; such a PR is an ordinary review pool entry.
 
-The review bot (`.opencode/agent/pr-review-bot.md`) uses a small model to sort the queue. Review `review:ready` PRs first. For `review:blocked`, verify the findings in the bot comment. The verdict review also judges product fit and maintainability.
+The review bot (`.opencode/agent/pr-review-bot.md`) helps sort the queue. Review `review:ready` PRs first. For `review:blocked`, verify the findings in the bot comment. The verdict review also judges product fit and maintainability.
 
-Outside a coordinated round, `review-pr` (`.opencode/agent/review-pr.md`) takes one PR or several related ones. Keep its assigned model. Hosts without that agent can use a general reviewer with the full `pr-review` skill where local policy permits. If a designated review is unavailable, identify the gap and continue local investigation.
+Outside a coordinated round, `review-pr` (`.opencode/agent/review-pr.md`) takes one PR or several related ones. Hosts without that agent can use a general reviewer with the full `pr-review` skill where local policy permits. If a designated review is unavailable, identify the gap and continue local investigation.
 
 **Brief reviewers neutral or skeptical.** A brief that asks them to prefer landing PRs makes them read past what a merge would cost. Every review brief points the reviewer at *Standing decisions* below: a PR that contradicts one is decided by it, without asking the maintainer again.
 

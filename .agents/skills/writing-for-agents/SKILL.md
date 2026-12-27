@@ -68,7 +68,7 @@ For a behavior comparison, use fresh runs on the same realistic request before a
 
 1. Test each trigger with requests it should catch and near misses that share words. A missed load points to the description. A file opened every time may belong in the main instructions.
 2. Read the transcripts for skipped or repeated reads, unnecessary work and rules quoted but broken. Check conflicting examples and sibling instructions first. Tool descriptions are present from the start, so a missed tool rule can't be explained by a late read.
-3. Where model differences matter, compare the smallest executing model with a stronger one selected by the caller. A stronger model can infer a missing step. They may find different amounts of evidence but should agree on what to skip, ask, verify, return and publish.
+3. Check for steps that depend on unstated assumptions. When comparing runs, verify that the instructions lead to consistent decisions about what to skip, ask, verify, return and publish.
 
 ## Skill ownership in this repository
 

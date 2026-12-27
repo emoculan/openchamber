@@ -8,12 +8,11 @@ export const meta = {
 // A port is mechanical: the PR's own change, moved onto main as main is now
 // (files renamed to TypeScript, large files split into modules). Nothing the
 // PR did not do gets added. The review sorts findings into what the port
-// broke (fixed here, on the same cheap model) and what the PR itself gets
+// broke (fixed here) and what the PR itself gets
 // wrong or decides (returned to the coordinator, who decides who fixes it).
 // Nothing here pushes or writes to GitHub.
 const SKILL = '.agents/skills/triage-prs/SKILL.md';
-const SOL = 'openai/gpt-6.1-sol';
-const models = { port: SOL, review: SOL, apply: SOL, ...(args.models || {}) };
+const models = args.models ?? {};
 const requested = Array.isArray(args.prs) ? args.prs : [];
 if (requested.length === 0 || !requested.every((number) => Number.isInteger(number) && number > 0)) {
   throw new Error('args.prs is required: a list of positive integer PR numbers');

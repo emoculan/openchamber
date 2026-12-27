@@ -1,7 +1,6 @@
 ---
 mode: primary
 hidden: true
-model: zai-coding-plan/glm-5.3-flash
 color: "#5b7cfa"
 permissions:
   - { action: "*", resource: "*", effect: deny }
