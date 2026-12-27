@@ -1,0 +1,4318 @@
+bun test v1.5.0 (9749a871a)
+
+src/components/sections/hooks/HooksPage.test.tsx:
+(pass) groups hooks by package with a custom fallback group [90.59ms]
+(pass) lists hooks with their approval state and approves all through the dialog [76.08ms]
+(pass) creates a hook from the editor dialog with approval and toggles it off with approval [78.42ms]
+(pass) switching projects never exposes or saves the previous project hooks [51.71ms]
+(pass) keeps the project selector reachable after choosing the global target [21.77ms]
+(pass) preserves a non-whole timeout value when editing a hook [123.84ms]
+(pass) disables hook editing and adding while a save is in flight [14.70ms]
+(pass) resets project scope when the selected target has no project [31.23ms]
+
+ 8 pass
+ 0 fail
+ 47 expect() calls
+Ran 8 tests across 1 file. [1009.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/lib/i18n/messages/hook-consent.i18n.test.ts:
+(pass) hook consent translations > each supported language keeps the operation and the decision labels [0.20ms]
+(pass) hook consent translations > the Turkish form keeps the input, protocol values and original draft identity [0.27ms]
+(pass) hook consent translations > old pending forms avoid raw JSON and never offer a grant the old bridge cannot honor [0.13ms]
+(pass) hook consent translations > unrelated forms and unknown decisions keep their original wording [0.02ms]
+
+ 4 pass
+ 0 fail
+ 305 expect() calls
+Ran 4 tests across 1 file. [154.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/lib/opencode/session-notices.test.ts:
+(pass) readSessionNotice: shown > video reports retain their owner and state through a folded tool part without exposing the wrapper [2.77ms]
+(pass) readSessionNotice: shown > an answer from a lead's digest and a hand-over read from their metadata, with or without a description [0.78ms]
+(pass) readSessionNotice: shown > a move reads the new working folder from the text [0.19ms]
+(pass) readSessionNotice: shown > a plugin's notice reads its description as it is [2.50ms]
+(pass) readSessionNotice: shown > a hook notice > reads an event's status and outcomes from metadata without needing a description [0.68ms]
+(pass) readSessionNotice: shown > a hook notice > keeps a warning-only hook notice through Activity without requiring a new status enum [0.08ms]
+(pass) readSessionNotice: shown > a hook notice > drops unknown outcome fields and defaults missing outcomes to an empty list [0.07ms]
+(pass) readSessionNotice: shown > a hook notice > leaves SessionStart context and unknown hook payloads to the usual notice rules [0.18ms]
+(pass) readSessionNotice: shown > a restart [0.08ms]
+(pass) readSessionNotice: shown > a pull request wake > reads what changed from the metadata and the number from the envelope [0.08ms]
+(pass) readSessionNotice: shown > a pull request wake > a message written before the names were in the metadata reads without them [0.12ms]
+(pass) readSessionNotice: shown > a pull request wake > keeps a merge queue removal structured in Activity with or without a reason [0.44ms]
+(pass) readSessionNotice: shown > a pull request wake > a wait ended because the pull request could not be read is a pull request row [0.09ms]
+(pass) readSessionNotice: shown > a pull request wake > an event this build does not know stays a plain notice [0.10ms]
+(pass) readSessionNotice: shown > an extension wait's wake > reads the wait's name and the whole report, and survives as an Activity row [0.35ms]
+(pass) readSessionNotice: shown > an extension wait's wake > marks the built-in timer by its minutes, so the row names it in the user's language [0.16ms]
+(pass) readSessionNotice: shown > an extension wait's wake > marks the built-in script by its minutes, and keeps what the script returned [0.07ms]
+(pass) readSessionNotice: shown > an extension wait's wake > an outcome this build does not know stays a plain notice [0.05ms]
+(pass) readSessionNotice: shown > a !command that could not start [0.04ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > unwraps shell-like JSON output with real newlines and round-trips through Activity [1.33ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > preserves non-zero exitCode, signal, or killed when the script job itself completed [0.52ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > keeps signal, killed reason and full output path as data, without app labels, through Activity [0.22ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > pretty-prints non-shell JSON objects and arrays instead of treating them as shell results [0.70ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > keeps extra fields alongside multiline output and trailing logs [0.23ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > preserves newlines in plain text, error, and cancelled notices, and handles empty bodies and backticks [0.27ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > falls back to a plain plugin notice when codemode metadata is incomplete [0.13ms]
+(pass) readSessionNotice: hidden > a message without a description, or an empty one [0.03ms]
+(pass) readSessionNotice: hidden > the rest about the session's instructions [0.21ms]
+(pass) readSessionNotice: hidden > composer context [0.41ms]
+(pass) readSessionNotice: hidden > a subagent report and a dispatched session's result [0.16ms]
+(pass) readSessionNotice: hidden > a background command's completion [0.14ms]
+(pass) readSessionNotice: hidden > the notes that the user stopped a subagent or a command [0.40ms]
+(pass) readSessionNotice: hidden > ACP embedded context [0.10ms]
+(pass) sessionNoticePart > round-trips the notice through the Activity row [0.37ms]
+
+ 34 pass
+ 0 fail
+ 72 expect() calls
+Ran 34 tests across 1 file. [169.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/components/chat/message/SessionNoticeBlock.test.tsx:
+(pass) SessionNoticeBlock: a pull request wake > reads as one line of what changed, without the envelope or a way to expand it [29.50ms]
+(pass) SessionNoticeBlock: a pull request wake > a click in the mini chat opens the pull request in the browser [4.58ms]
+(pass) SessionNoticeBlock: a pull request wake > a modified click keeps the browser's own meaning [3.50ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > an answer reads as the page and the choice, folded, without the envelope [5.34ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > a declined page is one line with nothing to expand [2.26ms]
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) SessionNoticeBlock: background results > completed video results start folded, while errors and cancellations never mount a player [142.41ms]
+(pass) SessionNoticeBlock: background results > renders completed, non-zero exit, failed, stopped, and empty script notices with clear status [10.85ms]
+(pass) SessionNoticeBlock: background results > renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail [74.32ms]
+(pass) SessionNoticeBlock: background results > shows an optional hook warning as a warning-colored expandable row [8.96ms]
+(pass) SessionNoticeBlock: background results > labels the signal, killed reason and full output path in the selected language, keeping their values [51.50ms]
+
+ 10 pass
+ 0 fail
+ 67 expect() calls
+Ran 10 tests across 1 file. [719.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/components/chat/engine/native/rows/timelineNotice.parity.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) compaction as the first row [57.02ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) compaction in a turn [10.44ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) empty compaction as the first row [7.35ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) empty compaction in a turn [8.81ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) failed compaction as the first row [7.96ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) failed compaction in a turn [6.54ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) running compaction as the first row [28.72ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) running compaction in a turn [16.31ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) shell as the first row [12.86ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) shell in a turn [6.78ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) failed shell as the first row [19.78ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) failed shell in a turn [8.38ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) running shell as the first row [7.52ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) running shell in a turn [7.53ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) shell wake as the first row [10.87ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) shell wake in a turn [8.75ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) cancelled shell wake as the first row [6.89ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) cancelled shell wake in a turn [12.54ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) subagent run as the first row [27.53ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) subagent run in a turn [9.11ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) running subagent as the first row [7.31ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) running subagent in a turn [6.82ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) called subagent as the first row [5.20ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) called subagent in a turn [4.93ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) dispatched session as the first row [5.78ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) dispatched session in a turn [6.96ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) untitled dispatched session as the first row [6.93ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) untitled dispatched session in a turn [7.02ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow completed as the first row [7.57ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow completed in a turn [5.73ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow failed as the first row [4.74ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow failed in a turn [4.79ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow stopped as the first row [5.07ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow stopped in a turn [8.15ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow declined as the first row [8.88ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) workflow declined in a turn [5.08ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) share answer as the first row [4.02ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) share answer in a turn [3.92ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) plugin as the first row [8.65ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) plugin in a turn [4.88ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) restart as the first row [4.32ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) restart in a turn [4.11ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) command failed as the first row [3.92ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) command failed in a turn [4.09ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) moved as the first row [3.94ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) moved in a turn [3.47ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) pull request as the first row [4.45ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) pull request in a turn [4.51ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) extension wait as the first row [5.57ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) extension wait in a turn [15.28ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) timer as the first row [9.79ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) timer in a turn [6.89ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) page answer as the first row [8.26ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) page answer in a turn [8.36ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) lead answer as the first row [6.64ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) lead answer in a turn [8.47ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) lead handover as the first row [7.57ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) lead handover in a turn [14.88ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hook completed as the first row [8.46ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hook completed in a turn [6.25ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hook blocked as the first row [5.71ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hook blocked in a turn [6.34ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hook failed as the first row [6.15ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hook failed in a turn [6.10ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hidden record as the first row [5.28ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) hidden record in a turn [4.42ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a warning-only hook notice appears with warning styling in the native timeline [5.36ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a called notice and its folded line follow tool title changes on the same turn [11.62ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a failed called notice and its folded line keep a task whose text is part of the title [7.07ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) an extension title keeps the agent id while the default label follows a renamed agent [7.93ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a session prompt opens details by keyboard and has no Revert or Fork [42.79ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a subagent run reverts and forks from its row, with the actions each surface allows [60.40ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a subagent notice without a description names its agent, folded and expanded, and follows the catalog [34.70ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a subagent notice keeps its task description over the agent name [16.74ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) collapsed shell notice reports last failure line [10.82ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) collapsed shell notice reports no output [10.53ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) collapsed shell notice reports timeout [9.28ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) collapsed shell notice reports truncated output [7.60ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a dispatched result shows "on studio" beside its title only when the hub has machines [12.06ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a dispatched result shows no place beside its title only when the hub has machines [9.61ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a dispatched result shows "Least busy machine: studio" beside its title only when the hub has machines [23.49ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a dispatched result shows "Least busy machine: this computer" beside its title only when the hub has machines [7.86ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) an older completed compaction without a recorded model has no attribution [6.68ms]
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ParityCapture inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) session prompts follow the live title across directories and have no Revert or Fork on any surface [12.86ms]
+
+ 84 pass
+ 0 fail
+ 239 expect() calls
+Ran 84 tests across 1 file. [1.62s]
+bun test v1.5.0 (9749a871a)
+
+src/components/overview/OverviewAnswer.test.tsx:
+Failed to load location info: 736 |     }
+737 |
+738 |     try {
+739 |       const location = await this.getLocation()
+740 |       addCandidate(location.directory)
+741 |       addCandidate(location.project.directory)
+                                  ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at getSystemInfo ($PR/packages/ui/src/lib/opencode/client.ts:741:29)
+      at async <anonymous> ($PR/packages/ui/src/stores/useDirectoryStore.ts:188:39)
+
+Failed to inspect sessions for system info: 844 |       }
+845 |     } else {
+846 |       response = await list()
+847 |     }
+848 |     const marks = options.global ? sessionPageMarksSchema.safeParse(response).data : undefined
+849 |     const projected = response.data.map(projectSession)
+                                     ^
+TypeError: undefined is not an object (evaluating 'response.data.map')
+      at listSessionsPage ($PR/packages/ui/src/lib/opencode/client.ts:849:32)
+      at async listSessions ($PR/packages/ui/src/lib/opencode/client.ts:858:29)
+      at async getSystemInfo ($PR/packages/ui/src/lib/opencode/client.ts:748:37)
+      at async <anonymous> ($PR/packages/ui/src/stores/useDirectoryStore.ts:188:39)
+
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+In HTML, <button> cannot be a descendant of <button>.
+This will cause a hydration error.
+
+  ...
+    <OverviewSection ref={function} divider={false} label="Needs you" count="1" action={null}>
+      <section ref={function} className="flex min-w...">
+        <div>
+        <div className="flex flex-col">
+          <OverviewRow>
+          <OverviewAnswer layout="page" area={{...}} onClose={function onClose} onOpen={function onOpen}>
+            <div ref={function} id="overview-a..." role="region" aria-label="Questions" tabIndex={-1} ...>
+              <ScrollableOverlay outerClassName="max-h-[50vh]" className="overscroll..." disableHorizontal={true}>
+                <div className="overlay-sc..." style={undefined}>
+                  <div ref={function} className="overlay-sc..." style={undefined}>
+                    <FormFieldControl field={{key:"q1", ...}} values={{...}} missing={[...]} showErrors={false} ...>
+                      <div dir="ltr" className="px-1.5 py-1">
+                        <div>
+                        <FormMarkdown>
+                        <div className="space-y-0.5">
+>                         <button
+>                           type="button"
+>                           aria-pressed={false}
+>                           onClick={function toggle}
+>                           disabled={false}
+>                           className="w-full px-1.5 py-1 text-start rounded transition-colors hover:bg-interactive-ho..."
+>                         >
+                            <div className="flex items...">
+                              <span inert={true} className="contents">
+                                <Radio checked={false} onChange={function toggle} disabled={false} deselectable={true}>
+>                                 <button
+>                                   type="button"
+>                                   role={undefined}
+>                                   onClick={function}
+>                                   onKeyDown={function}
+>                                   disabled={false}
+>                                   aria-checked={undefined}
+>                                   aria-pressed={false}
+>                                   aria-label={undefined}
+>                                   aria-labelledby={undefined}
+>                                   aria-describedby={undefined}
+>                                   className="oc-choice-radio oc-control-choice oc-control-ink oc-control-focus oc-co..."
+>                                 >
+                              ...
+                            ...
+                          ...
+                          ...
+                  ...
+              ...
+
+<button> cannot contain a nested <button>.
+See this log for the ancestor stack trace.
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) one question: shown at rest, answered by choice, and nothing is sent before Submit [281.02ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) one question answered by free text [30.65ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) three questions: all shown, Submit waits for every one, and the answer carries each key [58.00ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a subagent's form is shown on its root row, says so, and is sent to the subagent [19.84ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+(pass) what the page cannot answer only offers Open [27.10ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) two clicks on Submit send once [19.23ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a form that settles elsewhere leaves its area standing, off, until it is closed [45.39ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) the session's next form needs its own Answer [23.20ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) while an area is open, new rows go last and a settled row above stays as drawn [33.36ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a tap that beats the event ends in the same message, once [24.65ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) an area closed while its reply was on the way still says that it was refused [20.06ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a lost connection and any other failure keep the area and what was typed [34.19ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a half-typed answer survives closing and is the chat's draft [32.97ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) Submit is off while the connection is lost or the machine is offline [23.02ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) Escape closes the area, returns focus to Answer and goes no further [38.03ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) Enter in a text box sends only a complete form, and not from the phone layout [27.66ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+(pass) the dock under the page takes what was typed on it, keeps its step, and keeps it after a later edit [83.90ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+(pass) the card in the chat takes what was typed on the page, and the page takes what is typed in the chat [40.30ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a card the timeline kept hidden shows the page's answer when it is revealed [18.53ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) the permission shortcuts do nothing while the page shows, also where the app does not mark Overview open [6.94ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) the open row keeps the line and label of the form being answered when another request arrives [11.59ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a page that is briefly not ready leaves no old row behind [17.83ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) while an area is open a row keeps its place and second line, and everything else is live [26.18ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) on the phone a title has its own line, what belongs to it goes below, and desktop keeps one line [8.03ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) on the phone a clean-up row keeps its project name out of the part that gives way [26.94ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) on the phone the area has no scroll box of its own, so the page scrolls and Submit follows the questions [15.62ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a half-typed answer survives the same question posted again, and not another under its id [36.78ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) the count agrees with the list while a row is there only for its open area [9.58ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) an area that went off works again when its form returns with the same id and fields [17.18ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a form replaced under its id while its area is open turns the area off, and the new one starts empty from its own Answer [107.80ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a reply that ends after another form took its id leaves the new form and what is typed for it [47.30ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a card in the chat whose reply ends after another form took its id shows the new form [7.31ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) the chat under the page drops the old answer with the old question, and keeps one already typed for the new [36.55ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a late event for a form the user just answered does not switch its area on again [14.25ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+An update to OverviewPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) a tap that follows an accepted reply opens nothing for half a second [15.61ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+(pass) after Close, Answer or Escape a tap opens at once [18.98ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+[session-admission] Could not register the session project: ZodError: [
+  {
+    "expected": "string",
+    "code": "invalid_type",
+    "path": [
+      "home"
+    ],
+    "message": "Invalid input: expected string, received undefined"
+  }
+]
+
+(pass) when the answered question was the only one, a tap on the row that moves up does nothing for half a second [15.60ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a guessed wait marked done under an open area keeps its place, and a second tap there reaches no neighbor [38.18ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a held row whose session is marked done from Looks done stays empty until the session needs the user again [16.83ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a session that seems to wait again while its own area is open is not marked done until the area closes [36.02ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a held row whose session starts running shows and counts once, and the header button adds no height [32.32ms]
+[session-warming] failed to read the state ZodError: [
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "revision"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "boolean",
+    "code": "invalid_type",
+    "path": [
+      "enabled"
+    ],
+    "message": "Invalid input: expected boolean, received undefined"
+  },
+  {
+    "expected": "number",
+    "code": "invalid_type",
+    "path": [
+      "minutes"
+    ],
+    "message": "Invalid input: expected number, received undefined"
+  },
+  {
+    "expected": "array",
+    "code": "invalid_type",
+    "path": [
+      "sessions"
+    ],
+    "message": "Invalid input: expected array, received undefined"
+  }
+]
+
+[bootstrap] global bootstrap failed 35 | export async function bootstrapGlobal(set: (patch: Partial<GlobalState>) => void) {
+36 |   const results = await Promise.allSettled([
+37 |     warmChatsRootDirectory(),
+38 |     retry(async () => {
+39 |       const [location, home] = await Promise.all([opencodeClient.getLocation(), opencodeClient.getFilesystemHome()])
+40 |       set({ path: { directory: location.directory, worktree: location.project.directory, home: home ?? "" } })
+                                                                           ^
+TypeError: undefined is not an object (evaluating 'location.project.directory')
+      at <anonymous> ($PR/packages/ui/src/sync/bootstrap.ts:40:71)
+      at async retry ($PR/packages/ui/src/sync/retry.ts:49:20)
+      at async bootstrapGlobal ($PR/packages/ui/src/sync/bootstrap.ts:36:33)
+
+(pass) a held row moved into a closed project group stays until that group opens [21.22ms]
+
+ 42 pass
+ 0 fail
+ 275 expect() calls
+Ran 42 tests across 1 file. [1.87s]
+bun test v1.5.0 (9749a871a)
+
+src/sync/form-recovery.test.ts:
+(pass) hasActiveFormToolInCurrentTurn > detects a pending or running form in the current turn [0.19ms]
+(pass) hasActiveFormToolInCurrentTurn > ignores completed forms and active forms from an older turn [0.02ms]
+(pass) recoverPendingFormWithRetry > retries the cold-start inconsistency with bounded delays and stops on recovery [0.17ms]
+(pass) recoverPendingFormWithRetry > does no more work after cancellation [0.06ms]
+(pass) resolveRecoveryDirectory > prefers the session's own directory and keeps the fallback when the read fails [0.09ms]
+
+ 5 pass
+ 0 fail
+ 12 expect() calls
+Ran 5 tests across 1 file. [85.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/sync/session-blocking-requests.test.tsx:
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > reads uncovered pending descendants in admitted directories and admitted lineages [23.62ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > uses cold ancestor metadata without loading its directory (#5490) [2.72ms]
+(pass) useSessionBlockingRequests > cold VS Code attach retries failed discovery on reconnect and clears recovered child requests [5.43ms]
+(pass) useSessionBlockingRequests > cold VS Code discovery surfaces a detached descendant through its admitted lineage [1.98ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > keeps local form order and location forms while preserving a child form with the same ID [2.64ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > rolls a hidden cross-directory subagent permission up to its collapsed parent (#2247) [2.47ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > keeps an expanded parent scoped to the parent row [2.33ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > tracks forms and permissions independently, and more of the same kind does not re-render [3.12ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > shows a form the host seed found waiting in a directory this client never opened (#5098) [2.66ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > shows a permission the host seed found waiting in a directory this client never opened [3.18ms]
+[session-warming] failed to read the state TypeError: fetch() URL is invalid
+ code: "ERR_INVALID_URL"
+
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:440:30)
+      at <anonymous> ($PR/packages/ui/src/lib/runtime-fetch.ts:453:20)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:36:26)
+      at async <anonymous> ($PR/packages/ui/src/stores/useSessionWarmingStore.ts:63:24)
+
+(pass) useSessionBlockingRequests > a store whose bootstrap completed outranks a form the index still holds [3.75ms]
+
+ 11 pass
+ 0 fail
+ 47 expect() calls
+Ran 11 tests across 1 file. [366.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/sync/surface-notifications.test.ts:
+(pass) handleUiNotificationEvent > hands the run of a question without a session to the notification, so its click opens that run [0.51ms]
+(pass) handleUiNotificationEvent > forwards guestId and guards leaving a dirty full-screen page when the focused plugin toast Open action is clicked [34.12ms]
+
+ 2 pass
+ 0 fail
+ 7 expect() calls
+Ran 2 tests across 1 file. [306.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/sync/global-blocking-requests.test.ts:
+(pass) global blocking requests index > keeps a waiting page beside the session's forms until the server says it stopped waiting [2.02ms]
+(pass) global blocking requests index > places a waiting page by its session when the server names no directory, and skips one it cannot place [0.05ms]
+(pass) global blocking requests index > seeds waiting pages from the host [0.51ms]
+(pass) global blocking requests index > reports a page the host snapshot settled after its end event was missed, and only that one [0.16ms]
+(pass) global blocking requests index > tracks asks per session and settles them by request id [0.14ms]
+(pass) global blocking requests index > a reply without a request id settles that kind for the session, and deletion clears it [0.08ms]
+(pass) global blocking requests index > carries the save patterns an ask arrives with, and omits them when it has none [0.04ms]
+(pass) global blocking requests index > repeated and unrelated events do not publish [0.18ms]
+(pass) global blocking requests index > seeding fills missing requests, keeps live entries, never resurrects a settled one and never clears [0.18ms]
+(pass) global blocking requests index > a machine session takes the requests the hub still holds for it, and keeps the pages its machine owns [0.13ms]
+(pass) global blocking requests index > a machine session takes the pages its machine lists when the tool view connects, and a host read in flight keeps them [0.45ms]
+(pass) global blocking requests index > a machine session moved to another folder on its machine still takes the machine's list [0.07ms]
+(pass) global blocking requests index > a machine's page list writes nothing for a session id the hub itself holds [0.02ms]
+(pass) global blocking requests index > a machine's page list leaves alone a local session that has the same id [0.12ms]
+(pass) global blocking requests index > an older machine's page list read late never undoes a wait that started or settled during the read [0.41ms]
+(pass) global blocking requests index > an older machine's page list that came back incomplete or failed is read again, a bounded number of times [0.92ms]
+(pass) global blocking requests index > a page list read that its stream dropped writes nothing and stops reading [0.15ms]
+(pass) global blocking requests index > a partial entry still takes the missing form and permission from the host, minus one settled during the read [0.16ms]
+(pass) global blocking requests index > a machine reconnect replaces its requests while keeping live asks and unrelated waits [0.52ms]
+(pass) global blocking requests index > new live requests promote the session and its parent in ordering, while duplicates and seeds do not [0.33ms]
+(pass) what the index keeps of a waiting request > hook approval summaries keep only the display fields across live and restored requests [2.18ms]
+(pass) what the index keeps of a waiting request > keeps the fields and kind of form one, alike from the snapshot and from a live event [0.31ms]
+(pass) what the index keeps of a waiting request > keeps the fields and kind of form three, alike from the snapshot and from a live event [0.50ms]
+(pass) what the index keeps of a waiting request > keeps the fields and kind of form consent, alike from the snapshot and from a live event [0.09ms]
+(pass) what the index keeps of a waiting request > keeps no fields at all for a form with a hidden field [0.54ms]
+(pass) what the index keeps of a waiting request > keeps no fields at all for a form with a conditional field [0.16ms]
+(pass) what the index keeps of a waiting request > keeps no fields at all for a form with a numeric field [0.16ms]
+(pass) what the index keeps of a waiting request > keeps no fields at all for a form with an integer field [0.07ms]
+(pass) what the index keeps of a waiting request > keeps no fields at all for a form with an external field [0.36ms]
+(pass) what the index keeps of a waiting request > keeps a permission's note and nothing extra for a page [0.56ms]
+(pass) what the index keeps of a waiting request > a malformed part drops that part only [0.32ms]
+(pass) a request asked again under an id that was settled > is waiting again, so a later snapshot keeps it [0.21ms]
+(pass) a request asked again under an id that was settled > stays answered when a late or replayed ask is followed by its settlement, as the stream orders them [0.13ms]
+(pass) a pending list OpenCode answers after a form was settled > brings back the none, one or many marked forms it lists, however each was marked [0.29ms]
+(pass) a pending list OpenCode answers after a form was settled > leaves answered a form settled while the list was read, also one that was marked before the read [0.08ms]
+(pass) a pending list OpenCode answers after a form was settled > takes the new content of a form replaced under its id in a stream gap, unless an event changed it during the read [0.22ms]
+
+ 36 pass
+ 0 fail
+ 110 expect() calls
+Ran 36 tests across 1 file. [105.00ms]

@@ -30,7 +30,7 @@ if (mode === "record") {
 } else if (mode === "lock") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { lockInput: true } }));
 } else if (mode === "ask-tool") {
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "needs consent" } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: payload.tool_input?.approvalReason || "needs consent" } }));
 } else if (mode === "deny-tool") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: arg || "tool denied" } }));
 } else if (mode === "update") {
@@ -41,7 +41,7 @@ if (mode === "record") {
 } else if (mode === "warning-deny") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed", decision: "deny", permissionDecisionReason: "guard denied" } }));
 } else if (mode === "warning-ask") {
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed", permissionDecision: "ask", permissionDecisionReason: "needs consent" } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed", permissionDecision: "ask", permissionDecisionReason: payload.tool_input?.approvalReason || "needs consent" } }));
 } else if (mode === "warning-fail") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed" } }));
   process.exit(3);
@@ -165,7 +165,18 @@ describe('hook runner', () => {
     const input = { event: 'PreToolUse', directory, workingDirectory: directory, sessionID: 's',
       data: { tool_name: 'shell', tool_use_id: 't', tool_input: { command: 'git push' } } };
     const ask = eventHook({ command: 'ask-tool' });
-    expect((await runner.run([ask], input)).blocked).toEqual({ reason: 'needs consent', requiresApproval: true });
+    const consent = (await runner.run([ask], input)).blocked;
+    expect(consent).toEqual({ reason: 'needs consent', requiresApproval: true, policy: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    const longReason = async (end) => (await runner.run([ask], {
+      ...input, data: { ...input.data, tool_input: { approvalReason: 'a'.repeat(2100) + end } },
+    })).blocked;
+    const first = await longReason('first');
+    const second = await longReason('second');
+    expect(first.reason).toBe(second.reason);
+    expect(first.policy).not.toBe(second.policy);
+    const revised = eventHook({ command: 'ask-tool', timeoutMs: 7000 });
+    expect((await runner.run([revised], input)).blocked.policy).not.toBe(consent.policy);
+    expect((await runner.run([ask], input)).blocked.policy).toBe(consent.policy);
     expect((await runner.run([ask, eventHook({ id: 'later', command: 'deny-tool' })], input)).blocked)
       .toEqual({ reason: 'tool denied' });
   });
