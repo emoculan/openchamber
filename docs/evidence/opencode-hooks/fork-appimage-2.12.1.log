@@ -1197,7 +1197,7 @@ dist/assets/SettingsView-VM-IIak1.js                                1,646.84 kB 
 dist/assets/vendor-beautiful-mermaid-D4rnBFWL.js                    1,834.91 kB │ gzip:   513.78 kB
 dist/assets/penDragRelay-B0m6GoXd.js                                4,027.23 kB │ gzip: 1,248.50 kB
 
-[plugin builtin:vite-reporter] 
+[plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
