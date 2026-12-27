@@ -206,9 +206,39 @@ describe('hooks plugin', () => {
     const run = mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input: { command: 'git push origin topic' } });
     if (approval === 'onaylıyorum') await expect(run).resolves.toBeUndefined();
     else await expect(run).rejects.toThrow();
+    expect(form.create).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: { kind: 'openchamber.hook-consent', tool: 'shell' },
+    }));
     expect(JSON.stringify(form.create.mock.calls[0])).toContain('git push origin topic');
     expect(form.get).toHaveBeenCalledWith({ sessionID: 's', formID: 'f' });
   });
+  it.each(['input', 'call', 'callback', 'reason'])('never approves stale or sensitive form data: %s', async (scenario) => {
+    configureCallback();
+    const reason = scenario === 'reason' ? 'authorization: fixture' : 'needs consent';
+    stubFetch(() => ({ updatedInput: { command: 'echo reviewed' }, blocked: { reason, requiresApproval: true } }));
+    const event = { sessionID: 's', id: 't', tool: 'shell', input: { command: 'echo original' } };
+    const mock = createMockContext();
+    const form = mock.ctx.session.form = {
+      create: vi.fn(async () => ({ sessionID: 's', id: 'f' })),
+      get: async () => {
+        if (scenario === 'input') event.input = { command: 'echo changed' };
+        if (scenario === 'call') event.id = 'other';
+        if (scenario === 'callback') process.env.OPENCHAMBER_AGENT_TOOL_TOKEN = 'changed';
+        return { sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: 'onaylıyorum' } } };
+      },
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    await expect(mock.toolHooks.get('execute.before')[0](event)).rejects.toThrow();
+    if (scenario === 'reason') {
+      expect(form.create).not.toHaveBeenCalled();
+      expect(JSON.stringify(mock.syntheticNotices)).not.toContain('authorization: fixture');
+    } else {
+      expect(JSON.stringify(form.create.mock.calls[0])).toContain('echo reviewed');
+      expect(form.cancel).toHaveBeenCalledWith({ sessionID: 's', formID: 'f' });
+    }
+  });
+
   it('calls the callback route for prompt, tool and permission hooks', async () => {
     configureCallback();
     const answers = [];
@@ -1550,6 +1580,29 @@ describe('hooks plugin', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     await flushMicrotasks(12);
     expect(mock.syntheticNotices).toEqual([]);
+  });
+
+  it('shows a warning without model context and keeps a later guard more severe', async () => {
+    configureCallback();
+    const warning = hookOutcome({ hookId: 'h-warning', hookName: 'Optional memory', status: 'error', warning: true, exitCode: 0, reason: 'optional dependency failed' });
+    let answer = { ran: 1, outcomes: [warning] };
+    stubFetch(() => answer);
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    const prompt = { sessionID: 'ses_optional', messageID: 'msg_warning', prompt: { text: 'unchanged' }, delivery: 'steer' };
+    await mock.sessionHooks.get('prompt')[0](prompt);
+    expect(prompt.prompt.text).toBe('unchanged');
+    const notice = mock.syntheticNotices[0];
+    expect(notice).toMatchObject({ description: 'Hook warning: UserPromptSubmit', resume: false, metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'error', warning: true, outcomes: [warning] } } });
+    const message = { role: 'user', content: [{ type: 'text', text: 'unchanged' }] };
+    const context = { sessionID: 'ses_optional', messages: [{ role: 'system', content: [{ type: 'text', text: notice.text }], metadata: notice.metadata }, message] };
+    await mock.sessionHooks.get('context')[0](context);
+    expect(context.messages).toEqual([message]);
+    answer = { ran: 2, blocked: { reason: 'guard denied' }, outcomes: [warning, hookOutcome({ hookId: 'h-guard', hookName: 'Guard', status: 'blocked', reason: 'guard denied' })] };
+    await expect(mock.sessionHooks.get('prompt')[0]({ ...prompt, messageID: 'msg_guard' })).rejects.toThrow('guard denied');
+    expect(mock.syntheticNotices[1].metadata.hookNotice).not.toHaveProperty('warning');
+    expect(mock.syntheticNotices[1].text.startsWith('Guard: blocked')).toBe(true);
   });
 
   it('writes red synthetic notices for blocked and error outcomes with sanitized details', async () => {

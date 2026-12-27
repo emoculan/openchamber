@@ -7,6 +7,7 @@ import { changeRequestTermOfUrl, type RepositoryUrlMatcher } from '@/lib/source-
 
 export const SESSION_NOTICE_ROW_TEXT_CLASS = 'typography-meta !text-[length:var(--text-meta)] !leading-5 sm:!leading-6 tracking-normal';
 export const SESSION_NOTICE_ERROR_ROW_CLASS = 'border border-[var(--status-error-border)] bg-[var(--status-error-background)]';
+export const SESSION_NOTICE_WARNING_ROW_CLASS = 'border border-[var(--status-warning-border)] bg-[var(--status-warning-background)]';
 const SESSION_NOTICE_ERROR_ICON_CLASS = 'text-[var(--status-error)]';
 const SESSION_NOTICE_WARNING_ICON_CLASS = 'text-[var(--status-warning)]';
 
@@ -26,7 +27,7 @@ type Line = { title: string; icon: IconName; iconClass?: string };
 export type SessionNoticeLine = Line & (
     { mode: 'plain' }
     | { mode: 'link'; url: string; description: string }
-    | { mode: 'folded'; group: 'basic' | 'wait' | 'page' | 'lead' | 'video' | 'hook'; text: string; video?: VideoNotice; tone?: 'error' }
+    | { mode: 'folded'; group: 'basic' | 'wait' | 'page' | 'lead' | 'video' | 'hook'; text: string; video?: VideoNotice; tone?: 'error' | 'warning' }
 );
 
 export function codemodeNoticeSummary(notice: CodemodeNotice, t: ReturnType<typeof useI18n>['t']) {
@@ -125,18 +126,21 @@ export function sessionNoticeLine(notice: SessionNotice, t: ReturnType<typeof us
             return { mode: 'folded', group: 'basic', icon, iconClass, title, text };
         }
         case 'hook': {
+            const warning = notice.status === 'error' && notice.warning === true;
             const failed = notice.status !== 'ok';
-            const title = notice.status === 'ok'
-                ? t('chat.sessionNotice.hook.completed', { event: notice.event })
-                : notice.status === 'blocked'
-                    ? t('chat.sessionNotice.hook.blocked', { event: notice.event })
-                    : t('chat.sessionNotice.hook.failed', { event: notice.event });
+            const title = warning
+                ? t('chat.sessionNotice.hook.warning', { event: notice.event })
+                : notice.status === 'ok'
+                    ? t('chat.sessionNotice.hook.completed', { event: notice.event })
+                    : notice.status === 'blocked'
+                        ? t('chat.sessionNotice.hook.blocked', { event: notice.event })
+                        : t('chat.sessionNotice.hook.failed', { event: notice.event });
             return {
                 mode: 'folded',
                 group: 'hook',
                 icon: failed ? 'error-warning' : 'command',
-                iconClass: failed ? SESSION_NOTICE_ERROR_ICON_CLASS : undefined,
-                tone: failed ? 'error' : undefined,
+                iconClass: warning ? SESSION_NOTICE_WARNING_ICON_CLASS : failed ? SESSION_NOTICE_ERROR_ICON_CLASS : undefined,
+                tone: warning ? 'warning' : failed ? 'error' : undefined,
                 title,
                 text: notice.text,
             };

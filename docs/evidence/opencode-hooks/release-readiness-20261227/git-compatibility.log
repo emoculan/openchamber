@@ -1,0 +1,10 @@
+git version 2.56.1
+v26.15.0
+
+ RUN  v5.1.2 $CHECK_ROOT/integration/packages/web
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 487 skipped (489)
+   Start at  20:38:29
+   Duration  975ms (tests 72%, import 21%, transform 6%, setup 1%)

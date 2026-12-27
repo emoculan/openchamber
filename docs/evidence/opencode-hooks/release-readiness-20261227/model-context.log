@@ -1,0 +1,56 @@
+plugin catalog counts {
+  modelContext: 1,
+  activeReader: 1,
+  vendorEntries: 1,
+  activeVendor: 1,
+  backupListed: false
+}
+fixture capture counts [
+  {
+    phase: 'root',
+    transient: 0,
+    graph: 1,
+    movedGraph: 0,
+    guard: 1,
+    memory: 1,
+    tool: 0,
+    fixtureTool: true
+  },
+  {
+    phase: 'root',
+    transient: 0,
+    graph: 1,
+    movedGraph: 0,
+    guard: 1,
+    memory: 1,
+    tool: 1,
+    fixtureTool: true
+  }
+]
+PASS: isolated OpenCode actual provider saw one lifecycle note per request, other hook context preserved.
+actual moved directory capture [
+  {
+    phase: 'moved',
+    transient: 0,
+    graph: 0,
+    movedGraph: 1,
+    guard: 1,
+    memory: 1,
+    tool: 1,
+    fixtureTool: true
+  },
+  {
+    phase: 'moved',
+    transient: 0,
+    graph: 0,
+    movedGraph: 1,
+    guard: 1,
+    memory: 1,
+    tool: 2,
+    fixtureTool: true
+  }
+]
+PASS: actual moved model requests exclude old graph lifecycle while retaining fresh context and tool results.
+persisted history old lifecycle copies 1
+actual adapter transient retry capture { first: 0, second: 1 }
+PASS: actual adapter fallback failure warning and next-prompt retry reached isolated provider as one graph context.

@@ -1,6 +1,5 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { ThemeContextValue } from '@/contexts/theme-system-context';
 
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {
@@ -142,30 +141,10 @@ const { act } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
 const { ThemeSystemContext } = await import('@/contexts/theme-system-context');
-const { getDefaultTheme } = await import('@/lib/theme/themes');
+const { testThemeContext } = await import('@/contexts/testing/appContexts');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { selectSettingsTarget } = await import('@/lib/settings/machine-target');
 const { HooksPage } = await import('./HooksPage');
-
-const theme = getDefaultTheme(true);
-const themeValue: ThemeContextValue = {
-  currentTheme: theme,
-  availableThemes: [theme],
-  customThemeIds: [],
-  setTheme: () => {},
-  customThemesLoading: false,
-  reloadCustomThemes: async () => {},
-  importTheme: async () => theme,
-  deleteImportedTheme: async () => {},
-  isSystemPreference: false,
-  setSystemPreference: () => {},
-  themeMode: 'dark',
-  setThemeMode: () => {},
-  lightThemeId: theme.metadata.id,
-  darkThemeId: theme.metadata.id,
-  setLightThemePreference: () => {},
-  setDarkThemePreference: () => {},
-};
 
 const container = document.createElement('div');
 document.body.appendChild(container);
@@ -190,7 +169,7 @@ const renderPage = async () => {
   await act(async () => {
     root.render(
       <I18nProvider>
-        <ThemeSystemContext.Provider value={themeValue}>
+        <ThemeSystemContext.Provider value={testThemeContext}>
           <HooksPage key={renderKey} />
         </ThemeSystemContext.Provider>
       </I18nProvider>,

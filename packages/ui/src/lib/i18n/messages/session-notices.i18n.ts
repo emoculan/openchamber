@@ -37,6 +37,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook completed: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook blocked: {event}',
     'chat.sessionNotice.hook.failed': 'Hook failed: {event}',
+    'chat.sessionNotice.hook.warning': 'Hook warning: {event}',
   },
   nl: {
     'chat.sessionNotice.restart': 'Gaat verder na herstart',
@@ -75,6 +76,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook voltooid: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook geblokkeerd: {event}',
     'chat.sessionNotice.hook.failed': 'Hook mislukt: {event}',
+    'chat.sessionNotice.hook.warning': 'Hookwaarschuwing: {event}',
   },
   de: {
     'chat.sessionNotice.restart': 'Fortsetzung nach Neustart',
@@ -113,6 +115,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook abgeschlossen: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook blockiert: {event}',
     'chat.sessionNotice.hook.failed': 'Hook fehlgeschlagen: {event}',
+    'chat.sessionNotice.hook.warning': 'Hook-Warnung: {event}',
   },
   es: {
     'chat.sessionNotice.restart': 'Continuando tras el reinicio',
@@ -151,6 +154,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook completado: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook bloqueado: {event}',
     'chat.sessionNotice.hook.failed': 'Hook falló: {event}',
+    'chat.sessionNotice.hook.warning': 'Advertencia del hook: {event}',
   },
   fr: {
     'chat.sessionNotice.restart': 'Reprise après redémarrage',
@@ -189,6 +193,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook terminé : {event}',
     'chat.sessionNotice.hook.blocked': 'Hook bloqué : {event}',
     'chat.sessionNotice.hook.failed': 'Hook échoué : {event}',
+    'chat.sessionNotice.hook.warning': 'Avertissement du hook : {event}',
   },
   pl: {
     'chat.sessionNotice.restart': 'Kontynuacja po restarcie',
@@ -227,6 +232,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook zakończony: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook zablokowany: {event}',
     'chat.sessionNotice.hook.failed': 'Hook nie powiódł się: {event}',
+    'chat.sessionNotice.hook.warning': 'Ostrzeżenie hooka: {event}',
   },
   'pt-BR': {
     'chat.sessionNotice.restart': 'Continuando após reiniciar',
@@ -265,6 +271,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook concluído: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook bloqueado: {event}',
     'chat.sessionNotice.hook.failed': 'Hook falhou: {event}',
+    'chat.sessionNotice.hook.warning': 'Aviso do hook: {event}',
   },
   tr: {
     'chat.sessionNotice.restart': 'Yeniden başlatmadan sonra devam ediliyor',
@@ -303,6 +310,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Kanca tamamlandı: {event}',
     'chat.sessionNotice.hook.blocked': 'Kanca engellendi: {event}',
     'chat.sessionNotice.hook.failed': 'Kanca başarısız oldu: {event}',
+    'chat.sessionNotice.hook.warning': 'Kanca uyarısı: {event}',
   },
   uk: {
     'chat.sessionNotice.restart': 'Продовження після перезапуску',
@@ -341,6 +349,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Хук завершено: {event}',
     'chat.sessionNotice.hook.blocked': 'Хук заблоковано: {event}',
     'chat.sessionNotice.hook.failed': 'Хук не вдався: {event}',
+    'chat.sessionNotice.hook.warning': 'Попередження хука: {event}',
   },
   ar: {
     'chat.sessionNotice.restart': 'المتابعة بعد إعادة التشغيل',
@@ -379,6 +388,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'اكتمل الخطاف: {event}',
     'chat.sessionNotice.hook.blocked': 'تم حظر الخطاف: {event}',
     'chat.sessionNotice.hook.failed': 'فشل الخطاف: {event}',
+    'chat.sessionNotice.hook.warning': 'تحذير الخطاف: {event}',
   },
   he: {
     'chat.sessionNotice.restart': 'ממשיך אחרי הפעלה מחדש',
@@ -417,6 +427,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'ההוק הושלם: {event}',
     'chat.sessionNotice.hook.blocked': 'ההוק נחסם: {event}',
     'chat.sessionNotice.hook.failed': 'ההוק נכשל: {event}',
+    'chat.sessionNotice.hook.warning': 'אזהרת הוק: {event}',
   },
   ja: {
     'chat.sessionNotice.restart': '再起動後に続行しています',
@@ -455,6 +466,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'フック完了: {event}',
     'chat.sessionNotice.hook.blocked': 'フックがブロックされました: {event}',
     'chat.sessionNotice.hook.failed': 'フックが失敗しました: {event}',
+    'chat.sessionNotice.hook.warning': 'フックの警告: {event}',
   },
   ko: {
     'chat.sessionNotice.restart': '재시작 후 계속 진행 중',
@@ -493,6 +505,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': '후크 완료: {event}',
     'chat.sessionNotice.hook.blocked': '후크 차단됨: {event}',
     'chat.sessionNotice.hook.failed': '후크 실패: {event}',
+    'chat.sessionNotice.hook.warning': '후크 경고: {event}',
   },
   'zh-CN': {
     'chat.sessionNotice.restart': '重启后继续',
@@ -531,6 +544,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': '钩子已完成：{event}',
     'chat.sessionNotice.hook.blocked': '钩子已阻止：{event}',
     'chat.sessionNotice.hook.failed': '钩子失败：{event}',
+    'chat.sessionNotice.hook.warning': '钩子警告：{event}',
   },
   'zh-TW': {
     'chat.sessionNotice.restart': '重新啟動後繼續',
@@ -569,6 +583,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': '掛鉤已完成：{event}',
     'chat.sessionNotice.hook.blocked': '掛鉤已封鎖：{event}',
     'chat.sessionNotice.hook.failed': '掛鉤失敗：{event}',
+    'chat.sessionNotice.hook.warning': '掛鉤警告：{event}',
   },
   it: {
     'chat.sessionNotice.restart': "Continuazione dopo il riavvio",
@@ -607,6 +622,7 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.completed': 'Hook completato: {event}',
     'chat.sessionNotice.hook.blocked': 'Hook bloccato: {event}',
     'chat.sessionNotice.hook.failed': 'Hook non riuscito: {event}',
+    'chat.sessionNotice.hook.warning': 'Avviso del hook: {event}',
   },
   gl: {
     "chat.sessionNotice.restart": "Continuando despois do reinicio",
@@ -645,5 +661,6 @@ export const sessionNoticesI18n = {
     "chat.sessionNotice.hook.completed": "Hook completado: {event}",
     "chat.sessionNotice.hook.blocked": "Hook bloqueado: {event}",
     "chat.sessionNotice.hook.failed": "Hook fallou: {event}",
+    "chat.sessionNotice.hook.warning": "Aviso do hook: {event}",
   },
 } as const;

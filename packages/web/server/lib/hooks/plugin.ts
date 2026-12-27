@@ -39,20 +39,25 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         return undefined
       }
     }
-    const requestHookApproval = async (event, input, epoch, reason) => {
+    const sensitiveApproval = /(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret|authorization|api[_-]?key|private[_-]?key)["'\s:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i
+    const requestHookApproval = async (event, input, epoch, reason, callback, originalInput) => {
       const { sessionID, id, tool } = event
       const forms = ctx.session?.form
       if (!forms?.create || !forms.get || !forms.cancel || !sessionID || !id) return false
       const directory = hooksDirectory()
-      const scope = JSON.stringify({ directory, tool, input })
-      if (!directory || input === undefined || scope.length > 8000) return false
-      // Form fields are visible to clients. Never include likely credentials or render input as Markdown.
-      if (/(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret|authorization|api[_-]?key|private[_-]?key)["'\s:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i.test(scope)) return false
-      const display = JSON.stringify({ directory, tool, input, reason }).replace(/[\u202a-\u202e\u2066-\u2069]/g,
+      const scope = JSON.stringify({ directory, tool, input, reason })
+      if (!directory || !tool || input === undefined || scope.length > 8000) return false
+      if (sensitiveApproval.test(scope)) return false
+      const display = scope.replace(/[\u202a-\u202e\u2066-\u2069]/g,
         char => "\\u" + char.charCodeAt(0).toString(16))
       const deadline = Date.now() + 120000
-      const current = () => Date.now() < deadline && sessionEpoch(sessionID) === epoch &&
-        event.sessionID === sessionID && event.id === id && event.tool === tool && hooksDirectory() === directory
+      const current = () => {
+        const active = activeHooksCallback()
+        return active && active.url === callback.url && active.token === callback.token &&
+          Date.now() < deadline && sessionEpoch(sessionID) === epoch &&
+          event.sessionID === sessionID && event.id === id && event.tool === tool && hooksDirectory() === directory &&
+          JSON.stringify(event.input) === originalInput && JSON.stringify({ directory, tool, input, reason }) === scope
+      }
       let request
       let timer
       let closed = false
@@ -63,6 +68,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         if (!current()) return false
         const form = await forms.create({
           sessionID, title: "Approval required: " + tool,
+          metadata: { kind: "openchamber.hook-consent", tool },
           fields: [{ key: "approval", type: "string", required: true, custom: true,
             title: "Approve this call once? (2 minutes)",
             description: "~~~json\n" + display + "\n~~~",
@@ -76,7 +82,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
           if (detail?.id !== form.id || detail.sessionID !== sessionID) return false
           if (detail.state?.status !== "pending") {
             return !closed && current() && detail.state?.status === "answered" &&
-              detail.state.answer?.approval === "onaylıyorum" && JSON.stringify({ directory, tool, input }) === scope
+              detail.state.answer?.approval === "onaylıyorum"
           }
           await new Promise(resolve => setTimeout(resolve, 500))
         }
@@ -244,11 +250,17 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
           tool_input: builder.field(event.input),
         }
         const incomplete = builder.isIncomplete()
-        const result = await askHooks("PreToolUse", event.sessionID, data, hooksDirectory(), callback, incomplete)
+        const originalInput = incomplete ? undefined : JSON.stringify(event.input)
+        const identity = { sessionID: event.sessionID, id: event.id, tool: event.tool, directory: hooksDirectory() }
+        const result = await askHooks("PreToolUse", identity.sessionID, data, identity.directory, callback, incomplete)
         const answer = result.answer
         if (result.status === "ok" && answer?.blocked?.requiresApproval === true && !incomplete) {
           const nextInput = Object.prototype.hasOwnProperty.call(answer, "updatedInput") ? answer.updatedInput : event.input
-          if (await requestHookApproval(event, nextInput, epoch, answer.blocked.reason)) {
+          if (sensitiveApproval.test(answer.blocked.reason)) {
+            answer.blocked = { reason: "The approval request contains sensitive data." }
+          } else if (identity.sessionID === event.sessionID && identity.id === event.id &&
+            identity.tool === event.tool && identity.directory === hooksDirectory() &&
+            await requestHookApproval(event, nextInput, epoch, answer.blocked.reason, callback, originalInput)) {
             delete answer.blocked
             event.input = nextInput
           }

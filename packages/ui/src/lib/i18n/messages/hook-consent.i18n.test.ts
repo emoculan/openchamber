@@ -1,92 +1,48 @@
 import { describe, expect, test } from 'bun:test';
 
-import { hookConsentLocales, hookConsentMessages } from './hook-consent.i18n';
+import { presentHookConsent } from '@/lib/opencode/hook-consent';
+import type { FormRequest } from '@/lib/opencode/model';
+import { LOCALES } from '../runtime';
+import { formatMessage } from '../store';
+import { hookConsentI18n } from './hook-consent.i18n';
+import { dict } from './tr';
 
-const fields = [
-  'title',
-  'request',
-  'action',
-  'reject',
-  'once',
-  'session',
-  'always',
-  'submit',
-  'denied',
-  'timeout',
-  'invalid',
-] as const;
-
-const placeholdersOf = (text: string) => (text.match(/\{[\w]+\}/g) ?? []).sort();
+const form: FormRequest = {
+  id: 'f', sessionID: 's', title: 'Approval required: glob',
+  metadata: { kind: 'openchamber.hook-consent', tool: 'glob' },
+  fields: [{
+    type: 'string', key: 'approval', required: true, custom: true, description: 'checked input',
+    options: [{ value: 'no', label: 'Reject' }, { value: 'onaylıyorum', label: 'Approve once' }],
+  }],
+};
 
 describe('hook consent translations', () => {
-  test('every locale has every field as a non-empty string', () => {
-    expect([...hookConsentLocales].sort()).toEqual([
-      'ar',
-      'de',
-      'en',
-      'es',
-      'fr',
-      'gl',
-      'he',
-      'it',
-      'ja',
-      'ko',
-      'nl',
-      'pl',
-      'pt-BR',
-      'tr',
-      'uk',
-      'zh-CN',
-      'zh-TW',
-    ]);
-    for (const locale of hookConsentLocales) {
-      const messages = hookConsentMessages(locale);
-      for (const field of fields) {
-        expect(typeof messages[field]).toBe('string');
-        expect(messages[field].trim()).toBeTruthy();
-      }
+  test('each supported language keeps the operation and the decision labels', () => {
+    expect(Object.keys(hookConsentI18n).sort()).toEqual([...LOCALES].sort());
+    for (const locale of LOCALES) {
+      const messages = hookConsentI18n[locale];
+      expect(messages['chat.hookConsent.request'].match(/\{\w+\}/g)).toEqual(['{operation}']);
+      expect(messages['chat.hookConsent.once']).not.toBe(messages['chat.hookConsent.reject']);
+      for (const text of Object.values(messages)) expect(text.trim()).toBeTruthy();
     }
   });
 
-  test('request keeps the operation placeholder in every locale', () => {
-    for (const locale of hookConsentLocales) {
-      expect(placeholdersOf(hookConsentMessages(locale).request)).toEqual(['{operation}']);
-    }
-  });
-
-  test('every non-English locale translates every field', () => {
-    const english = hookConsentMessages('en');
-    for (const locale of hookConsentLocales) {
-      if (locale === 'en') continue;
-      const messages = hookConsentMessages(locale);
-      for (const field of fields) {
-        expect(messages[field]).not.toBe(english[field]);
-      }
-    }
-  });
-
-  test('Turkish consent strings match the interface contract', () => {
-    expect(hookConsentMessages('tr')).toEqual({
-      title: 'Onay gerekli',
-      request: '{operation} için onay istiyorum.',
-      action: 'bu işlem',
-      reject: 'Reddet',
-      once: 'Bu seferlik izin ver',
-      session: 'Bu oturumda izin ver',
-      always: 'Her zaman izin ver',
-      submit: 'Gönder',
-      denied: 'Reddedildi',
-      timeout: 'Süre doldu',
-      invalid: 'Geçersiz seçim',
+  test('the Turkish form keeps the input, protocol values and original draft identity', () => {
+    const shown = presentHookConsent(form, (key, params) => formatMessage(dict, key, params));
+    expect(shown?.title).toBe('Onay gerekli');
+    expect(shown?.fields[0]).toMatchObject({
+      title: 'glob için onay istiyorum. (2 dakika)',
+      description: 'checked input',
+      options: [{ value: 'no', label: 'Reddet' }, { value: 'onaylıyorum', label: 'Bu seferlik izin ver' }],
     });
+    expect(form.title).toBe('Approval required: glob');
+    expect(form.fields[0].title).toBeUndefined();
   });
 
-  test('unknown or differently cased locales resolve safely', () => {
-    const english = hookConsentMessages('en');
-    expect(hookConsentMessages('xx')).toEqual(english);
-    expect(hookConsentMessages('')).toEqual(english);
-    expect(hookConsentMessages('tr-TR')).toEqual(hookConsentMessages('tr'));
-    expect(hookConsentMessages('pt_br')).toEqual(hookConsentMessages('pt-BR'));
-    expect(hookConsentMessages('ZH-tw')).toEqual(hookConsentMessages('zh-TW'));
+  test('unrelated forms and unknown decisions keep their original wording', () => {
+    const other = { ...form, metadata: undefined };
+    expect(presentHookConsent(other, () => 'wrong')).toBeNull();
+    const changed: FormRequest = { ...form, fields: [{ type: 'string', key: 'approval' }] };
+    expect(presentHookConsent(changed, () => 'wrong')).toBeNull();
   });
 });

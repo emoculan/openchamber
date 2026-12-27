@@ -1,0 +1,8 @@
+
+ RUN  v5.1.2 $CHECK_ROOT/integration/packages/web
+
+
+ Test Files  5 passed (5)
+      Tests  134 passed (134)
+   Start at  20:37:24
+   Duration  3.11s (tests 77%, transform 15%, import 7%)

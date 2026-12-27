@@ -1,4 +1,5 @@
 import React from 'react';
+import { presentHookConsent } from '@/lib/opencode/hook-consent';
 import { isAnswerableField, type AnswerableField } from '@/components/chat/formCardState';
 import { formSignatureOf } from '@/components/chat/formDrafts';
 import { safetyKindLabelKey, summarizePermission } from '@/components/chat/permissionSummary';
@@ -485,6 +486,8 @@ export function useAskedText(): (ask: OverviewAsk) => string | null {
   return (ask) => {
     if (ask.kind === 'page') return ask.request.title || null;
     if (ask.kind === 'form') {
+      const consent = presentHookConsent(ask.request, t);
+      if (consent) return consent.fields[0].title;
       const { fields, title } = ask.request;
       const asked = fields?.[0]?.description?.trim() || fields?.[0]?.title?.trim() || title;
       if (!fields || fields.length < 2) return asked || null;

@@ -1,0 +1,8 @@
+
+ RUN  v5.1.2 <feature-checkout>/packages/web
+
+
+ Test Files  3 passed (3)
+      Tests  74 passed (74)
+   Start at  17:45:50
+   Duration  2.20s (tests 81%, transform 14%, import 5%)

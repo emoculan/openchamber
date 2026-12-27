@@ -19,6 +19,7 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { serializeFormAnswerAsMarkdown, serializeFormAsJson, serializeFormAsMarkdown } from './formSerializers';
 import { dropFormDraft, formDraftScope, formSignatureOf, loadFormDraft, saveFormDraft, subscribeFormDraft } from './formDrafts';
 import { FormFieldControl } from './FormFieldControl';
+import { presentHookConsent } from '@/lib/opencode/hook-consent';
 import { WebSearchConsentCard } from './WebSearchConsent';
 import {
     type FormValues,
@@ -51,7 +52,7 @@ const GenericFormCard: React.FC<FormCardProps> = ({ form, recovered, inChat = fa
     const isMobile = useUIStore((state) => state.isMobile);
     const isFromSubagent = useIsRequestFromSubagent(form.sessionID);
 
-    const fields = form.fields;
+    const { title: formTitle, fields } = React.useMemo(() => presentHookConsent(form, t) ?? form, [form, t]);
     const fieldsSignature = formSignatureOf(form);
     const recoveryDirectory = recovered?.directory;
     const draftScope = React.useMemo(
@@ -232,7 +233,7 @@ const GenericFormCard: React.FC<FormCardProps> = ({ form, recovered, inChat = fa
                         <div className="flex items-center gap-2">
                             <Icon name="question" className="h-3.5 w-3.5 text-primary" />
                             <span dir="auto" className="typography-meta font-medium text-foreground">
-                                {form.title?.trim() || t('chat.formCard.inputNeeded')}
+                                {formTitle?.trim() || t('chat.formCard.inputNeeded')}
                             </span>
                             {isFromSubagent ? (
                                 <span className="typography-micro text-muted-foreground px-1.5 py-0.5 rounded bg-foreground/5">

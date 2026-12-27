@@ -1,0 +1,8 @@
+$ node ./scripts/verify-opencode-server.mjs --staged
+[electron] verified bundled OpenCode server 2.6.7 for linux-x64 (ran on node): $CHECK_ROOT/integration/packages/electron/resources/opencode-server
+$ node ./scripts/verify-opencode-server.mjs --packaged
+[electron] verified bundled OpenCode server 2.6.7 for linux-x64 (ran on node): $CHECK_ROOT/integration/packages/electron/dist/linux-unpacked/resources/opencode-server
+$ node ./scripts/verify-linux-appimage.mjs
+[electron] verified Linux x64 AppImage: $CHECK_ROOT/integration/packages/electron/dist/OpenChamber-2.12.1-linux-x86_64.AppImage
+[electron] verified OpenCode server 2.6.7 and 5 native modules
+[electron] verified latest-linux.yml for OpenChamber-2.12.1-linux-x86_64.AppImage (214559428 bytes)

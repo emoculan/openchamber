@@ -192,6 +192,17 @@ for (const [name, info] of cases) {
     }
 }
 
+test('a warning-only hook notice appears with warning styling in the native timeline', async () => {
+    const info = synthetic('hook-warning', { source: 'openchamber-hooks', hookNotice: { event: 'UserPromptSubmit', status: 'error', warning: true,
+        outcomes: [{ hookId: 'h1', hookName: 'Optional memory', scope: 'user', status: 'error', warning: true, exitCode: 0, reason: 'dependency failed' }] } },
+        'Optional memory: warning — dependency failed');
+    await draw(firstRow(info, true));
+    const row = harness.native.querySelector<HTMLElement>('[role="button"]');
+    expect(harness.native.textContent).toContain('Hook warning: UserPromptSubmit');
+    expect(row?.className).toContain('bg-[var(--status-warning-background)]');
+    expect(row?.className).not.toContain('status-error');
+});
+
 async function drawCalled(info: Message) {
     const row = turnHead({ info, parts: [] }, false);
     if (row.kind !== 'turn-head') throw new Error('Expected a turn head');

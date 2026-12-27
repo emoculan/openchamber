@@ -1,0 +1,10 @@
+Local AppImage installation and launcher verification
+Installed AppImage SHA256 2ddd30b24afe01438aee8d7fce7e96ff1e6a6c8e2a5f0c77da28eb82fe18554e; mode 0755
+Original AppImage rollback SHA256 0647e5e0d9e65bc57004e1b328b826b052585893979207eee490f180ba67159c
+Original launcher rollback SHA256 f6cf927fcbe5eb0565f7a3b7a2441bb2462db9ac5ea51eb256bcc70546ebbc38
+Final launcher SHA256 28c5a3004dacf4ed863a386638e361994c429d78100c7db829535edbd1dec262; mode 0644
+Exec=/usr/bin/env APPIMAGE_EXTRACT_AND_RUN=1 "<home>/Applications/OpenChamber.AppImage" %U
+TryExec=<home>/Applications/OpenChamber.AppImage
+X-OpenChamber-Managed=false
+Desktop-file-validate exit 0. Original direct FUSE mount failed with operation not permitted; self-extraction fallback persisted after real startup.
+Existing external OpenCode retained identical PID and process start identity. New OpenChamber bridge owner matches OS process identity. Health HTTP 200, OpenChamber 2.12.1, shared-service ready. No user session or prompt accessed.

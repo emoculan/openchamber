@@ -1,0 +1,80 @@
+Agent Memory source fixture
+Command python3 -I -S -B ~/Belgeler/Coding/hooks/hooks/agent-memory/tests/test_hook_warnings.py -v
+Exit 0
+test_disabled_and_opted_out_are_silent (__main__.HookWarningTests.test_disabled_and_opted_out_are_silent) ... ok
+test_expected_ignores_are_silent_even_when_enabled (__main__.HookWarningTests.test_expected_ignores_are_silent_even_when_enabled) ... ok
+test_unexpected_exception_reports_fixed_marker_only_when_enabled (__main__.HookWarningTests.test_unexpected_exception_reports_fixed_marker_only_when_enabled) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.002s
+
+OK
+
+Agent Memory installed fixture (temporary package link, mocked Store)
+Command python3 -I -S -B <temporary-fixture>/agent-postinstalled/tests/test_hook_warnings.py -v
+Exit 0
+test_disabled_and_opted_out_are_silent (__main__.HookWarningTests.test_disabled_and_opted_out_are_silent) ... ok
+test_expected_ignores_are_silent_even_when_enabled (__main__.HookWarningTests.test_expected_ignores_are_silent_even_when_enabled) ... ok
+test_unexpected_exception_reports_fixed_marker_only_when_enabled (__main__.HookWarningTests.test_unexpected_exception_reports_fixed_marker_only_when_enabled) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.002s
+
+OK
+
+Hindsight source CLI fixture
+Command python3 -I -S -B ~/Belgeler/Coding/hooks/plugins/hindsight-wrapper/tests/test_hook_warning.py -v
+Exit 0
+test_cli_warns_only_on_unexpected_failure_with_explicit_opt_in (__main__.HookWarningTests.test_cli_warns_only_on_unexpected_failure_with_explicit_opt_in) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.239s
+
+OK
+
+Hindsight installed nested CLI fixture
+Command python3 -I -S -B ~/Belgeler/Coding/hooks/plugins/hindsight-wrapper/tests/test_hook_warning.py -v
+Exit 0
+test_cli_warns_only_on_unexpected_failure_with_explicit_opt_in (__main__.HookWarningTests.test_cli_warns_only_on_unexpected_failure_with_explicit_opt_in) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.229s
+
+OK
+
+Hindsight installed trampoline CLI fixture
+Command python3 -I -S -B ~/Belgeler/Coding/hooks/plugins/hindsight-wrapper/tests/test_hook_warning.py -v
+Exit 0
+test_cli_warns_only_on_unexpected_failure_with_explicit_opt_in (__main__.HookWarningTests.test_cli_warns_only_on_unexpected_failure_with_explicit_opt_in) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.230s
+
+OK
+
+Hindsight existing Node regression suite
+Command node ~/Belgeler/Coding/hooks/plugins/hindsight-wrapper/tests/session-memory.test.mjs
+Exit 0
+✔ identity follows the canonical Git root across worktrees and separates same-name projects (6.182131ms)
+✔ Codex hooks provide safe context and never touch upstream, transcripts, or API (2.727486ms)
+✔ OpenCode registers only an inert context reminder (1.624793ms)
+✔ legacy healthy server is never sent a retain or recall body (17.882362ms)
+✔ unapproved projects and remote/redirect URLs fail before content is sent (1.921757ms)
+✔ verified explicit retain uses a deterministic document and synchronous request (6.514378ms)
+✔ acknowledgment must represent the verified, completed retain (3.240267ms)
+✔ explicit recall returns old observations and current records only for the requested bank (9.99663ms)
+✔ first recall of an absent new project bank is an empty result (2.877922ms)
+✔ other 404 responses still fail closed (13.315109ms)
+✔ MCP exposes only explicit recall and retain without boot-time API calls (0.323658ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71.126016
+
+Sibling source scoped whitespace gate
+Command git -C ~/Belgeler/Coding/hooks diff --check -- hooks/agent-memory/src/agent_memory/hooks.py plugins/hindsight-wrapper/codex-hook.mjs
+Exit 0

@@ -1,0 +1,65 @@
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/lib/opencode/session-notices.test.ts:
+(pass) readSessionNotice: shown > video reports retain their owner and state through a folded tool part without exposing the wrapper [2.80ms]
+(pass) readSessionNotice: shown > an answer from a lead's digest and a hand-over read from their metadata, with or without a description [0.80ms]
+(pass) readSessionNotice: shown > a move reads the new working folder from the text [0.19ms]
+(pass) readSessionNotice: shown > a plugin's notice reads its description as it is [2.57ms]
+(pass) readSessionNotice: shown > a hook notice > reads an event's status and outcomes from metadata without needing a description [0.70ms]
+(pass) readSessionNotice: shown > a hook notice > keeps a warning-only hook notice through Activity without requiring a new status enum [0.08ms]
+(pass) readSessionNotice: shown > a hook notice > drops unknown outcome fields and defaults missing outcomes to an empty list [0.07ms]
+(pass) readSessionNotice: shown > a hook notice > leaves SessionStart context and unknown hook payloads to the usual notice rules [0.21ms]
+(pass) readSessionNotice: shown > a restart [0.08ms]
+(pass) readSessionNotice: shown > a pull request wake > reads what changed from the metadata and the number from the envelope [0.08ms]
+(pass) readSessionNotice: shown > a pull request wake > a message written before the names were in the metadata reads without them [0.15ms]
+(pass) readSessionNotice: shown > a pull request wake > keeps a merge queue removal structured in Activity with or without a reason [0.50ms]
+(pass) readSessionNotice: shown > a pull request wake > a wait ended because the pull request could not be read is a pull request row [0.08ms]
+(pass) readSessionNotice: shown > a pull request wake > an event this build does not know stays a plain notice [0.09ms]
+(pass) readSessionNotice: shown > an extension wait's wake > reads the wait's name and the whole report, and survives as an Activity row [0.33ms]
+(pass) readSessionNotice: shown > an extension wait's wake > marks the built-in timer by its minutes, so the row names it in the user's language [0.22ms]
+(pass) readSessionNotice: shown > an extension wait's wake > marks the built-in script by its minutes, and keeps what the script returned [0.11ms]
+(pass) readSessionNotice: shown > an extension wait's wake > an outcome this build does not know stays a plain notice [0.06ms]
+(pass) readSessionNotice: shown > a !command that could not start [0.04ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > unwraps shell-like JSON output with real newlines and round-trips through Activity [1.33ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > preserves non-zero exitCode, signal, or killed when the script job itself completed [0.51ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > keeps signal, killed reason and full output path as data, without app labels, through Activity [0.24ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > pretty-prints non-shell JSON objects and arrays instead of treating them as shell results [0.68ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > keeps extra fields alongside multiline output and trailing logs [0.23ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > preserves newlines in plain text, error, and cancelled notices, and handles empty bodies and backticks [0.32ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > falls back to a plain plugin notice when codemode metadata is incomplete [0.12ms]
+(pass) readSessionNotice: hidden > a message without a description, or an empty one [0.03ms]
+(pass) readSessionNotice: hidden > the rest about the session's instructions [0.23ms]
+(pass) readSessionNotice: hidden > composer context [0.38ms]
+(pass) readSessionNotice: hidden > a subagent report and a dispatched session's result [0.15ms]
+(pass) readSessionNotice: hidden > a background command's completion [0.12ms]
+(pass) readSessionNotice: hidden > the notes that the user stopped a subagent or a command [0.40ms]
+(pass) readSessionNotice: hidden > ACP embedded context [0.11ms]
+(pass) sessionNoticePart > round-trips the notice through the Activity row [0.35ms]
+
+packages/ui/src/components/sections/hooks/HooksPage.test.tsx:
+(pass) groups hooks by package with a custom fallback group [63.73ms]
+(pass) lists hooks with their approval state and approves all through the dialog [51.96ms]
+(pass) creates a hook from the editor dialog with approval and toggles it off with approval [53.84ms]
+(pass) switching projects never exposes or saves the previous project hooks [56.94ms]
+(pass) keeps the project selector reachable after choosing the global target [15.55ms]
+(pass) preserves a non-whole timeout value when editing a hook [21.16ms]
+(pass) disables hook editing and adding while a save is in flight [9.00ms]
+(pass) resets project scope when the selected target has no project [22.09ms]
+
+packages/ui/src/components/chat/message/SessionNoticeBlock.test.tsx:
+(pass) SessionNoticeBlock: a pull request wake > reads as one line of what changed, without the envelope or a way to expand it [3.31ms]
+(pass) SessionNoticeBlock: a pull request wake > a click in the mini chat opens the pull request in the browser [2.88ms]
+(pass) SessionNoticeBlock: a pull request wake > a modified click keeps the browser's own meaning [1.29ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > an answer reads as the page and the choice, folded, without the envelope [2.28ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > a declined page is one line with nothing to expand [1.01ms]
+(pass) SessionNoticeBlock: background results > completed video results start folded, while errors and cancellations never mount a player [27.00ms]
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) SessionNoticeBlock: background results > renders completed, non-zero exit, failed, stopped, and empty script notices with clear status [38.43ms]
+(pass) SessionNoticeBlock: background results > renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail [76.90ms]
+(pass) SessionNoticeBlock: background results > shows an optional hook warning as a warning-colored expandable row [5.97ms]
+(pass) SessionNoticeBlock: background results > labels the signal, killed reason and full output path in the selected language, keeping their values [58.76ms]
+
+ 52 pass
+ 0 fail
+ 186 expect() calls
+Ran 52 tests across 3 files. [992.00ms]

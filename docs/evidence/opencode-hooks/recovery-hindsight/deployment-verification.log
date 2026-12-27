@@ -1,0 +1,11 @@
+Observed command results, 2026-12-27 UTC (source and deployed client only):
+
+Scoped git diff --check: exit 0.
+Source tests: exit 0, 11 pass, 0 fail (see wrapper-tests.log).
+Installed client exact missing-bank empty + generic/unverified 404 reject PASS (mock fetch only).
+Source/installed client SHA-256 match: cc5cf6035927f767e61c01859be7cef6d8ed222834a03d926810b3743c8a2a81.
+Source tests SHA-256: 62f7c1d08008d60bfcb36d2c0ee991539f69b0bb11e27e3f6ff293c1481d1eb7.
+Original source staged blobs unchanged (index and refs were not written):
+  80e5ebffcc3710198bd6401962b2f750d4f48b77  plugins/hindsight-wrapper/memory-client.mjs
+  5497222769663d251440d56be78255d69e73f99a  plugins/hindsight-wrapper/tests/session-memory.test.mjs
+The two source paths were AM after replacement. Other source/deployment files remained outside this change.

@@ -1,0 +1,3 @@
+actual CBM plugin after-tool callback + model-context draft passed (isolated subprocess stand-in)
+V2 callback retries failed lifecycle and uses current read/grep/glob directory
+model-context plugin tests passed

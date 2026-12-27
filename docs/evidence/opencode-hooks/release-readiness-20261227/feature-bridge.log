@@ -1,0 +1,8 @@
+
+ RUN  v5.1.2 $CHECK_ROOT/feature/packages/web
+
+
+ Test Files  5 passed (5)
+      Tests  134 passed (134)
+   Start at  20:37:21
+   Duration  2.86s (tests 83%, transform 9%, import 8%)

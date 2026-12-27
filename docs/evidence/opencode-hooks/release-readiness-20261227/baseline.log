@@ -1,0 +1,148 @@
+
+ RUN  v5.1.2 $CHECK_ROOT/baseline/packages/web
+
+ ❯ server/lib/npm-update-permissions.test.js (8 tests | 1 failed | 6 skipped) 2804ms
+   ❯ Linux npm update permissions (6)
+     × skips a read-only bin without a link when the target prefix turns bin linking off 241ms
+stderr | server/lib/git/service.test.js
+[git] simple-git was loaded before its git processes could move to the helper; git runs in the server process
+
+ ❯ server/lib/git/service.test.js (488 tests | 2 failed | 486 skipped) 401ms
+   ❯ worktree archives (30)
+     × restores the changes unstaged when the staged ones no longer apply over the branch 235ms
+     × keeps the archive when the staged changes no longer apply and the files would not bring them back 164ms
+ ❯ scripts/register-server-sources.test.mjs (4 tests | 1 failed | 3 skipped) 60141ms
+   × the source CLI serves diagnostic routes under Node without Bun 60140ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  scripts/register-server-sources.test.mjs > the source CLI serves diagnostic routes under Node without Bun
+AssertionError: Server stopped; isolated data removed.
+file://$CHECK_ROOT/baseline/packages/web/scripts/smoke-server-build.mjs:60
+  if (!ready) throw new Error(`Built Node entry did not answer:\n${fs.readFileSync(path.join(root, 'server.log'), 'utf8')}`);
+                    ^
+
+Error: Built Node entry did not answer:
+│
+▲  OPENCHAMBER_UI_PASSWORD is not set
+│  browser UI is unsecured. Use --ui-password or OPENCHAMBER_UI_PASSWORD.
+Starting OpenChamber on port 36761 (foreground)
+[session-assist] listening for session events
+Starting OpenChamber on port 36761
+[relay-identity] Generating NEW relay signing keypair (serverId changes; previously paired devices must re-pair)
+[relay-identity] Generating NEW relay encryption keypair (E2EE trust anchor changes; previously paired devices must re-pair)
+[persistSettings] Updating fields: nodeIcon
+Setting up OpenCode API gate (OpenCode not started yet)
+OpenChamber server listening on localhost:36761
+Health check: http://localhost:36761/health
+Web interface: http://localhost:36761
+Using external OpenCode server at http://localhost:9 (skip-start mode)
+Detected OpenCode port: 9
+OpenCode readiness check failed: fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[openchamber-sessions] session archive migration failed: fetch failed
+[openchamber-sessions] mapped drive session repair failed: fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+[PushWatcher] disconnected fetch failed
+
+    at file://$CHECK_ROOT/baseline/packages/web/scripts/smoke-server-build.mjs:60:21
+
+Node.js v26.15.0
+: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ scripts/smoke-server-build.mjs:60:21
+ ❯ scripts/register-server-sources.test.mjs:60:56
+     58|     fileURLToPath(new URL('./smoke-server-build.mjs', import.meta.url)…
+     59|   ], { encoding: 'utf8', timeout: 90_000, windowsHide: true });
+     60|   expect(result.status, result.stdout + result.stderr).toBe(0);
+       |                                                        ^
+     61|   expect(result.stdout).toContain('Node source CLI /health: 200');
+     62|   expect(result.stdout).toContain('Node source CLI /api/diagnostics/lo…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  server/lib/npm-update-permissions.test.js > Linux npm update permissions > skips a read-only bin without a link when the target prefix turns bin linking off
+AssertionError: expected '/tmp/web-fixture…' to be null // Object.is equality
+
+- Expected:
+null
+
++ Received:
+"/tmp/web-fixture/suite-1382483-b5bWhz/oc-npm-update-8KYM77/target/bin"
+
+ ❯ server/lib/npm-update-permissions.test.js:133:8
+    131|
+    132|     expect(getNpmUpdatePermissionError('npm', { packagePath })?.direct…
+    133|       .toBe(deniedDirectory && path.join(targetPrefix, deniedDirectory…
+       |        ^
+    134|   });
+    135| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  server/lib/git/service.test.js > worktree archives > restores the changes unstaged when the staged ones no longer apply over the branch
+AssertionError: expected [ ' D gone.txt', ' M README.md', …(2) ] to deeply equal [ ' D gone.txt', ' M README.md', …(2) ]
+
+- Expected
++ Received
+
+  [
+    " D gone.txt",
+    " M README.md",
+-   " M notes.txt",
+    "?? new.txt",
++   "M  notes.txt",
+  ]
+
+ ❯ server/lib/git/service.test.js:7159:90
+    7157|     await expect(restoreWorktreeArchive(linked, { id: 'a5' })).resolve…
+    7158|     expect(fs.readFileSync(path.join(linked, 'notes.txt'), 'utf8')).to…
+    7159|     expect(runGit(linked, ['status', '--porcelain']).split('\n').filte…
+       |                                                                                          ^
+    7160|   });
+    7161|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  server/lib/git/service.test.js > worktree archives > keeps the archive when the staged changes no longer apply and the files would not bring them back
+AssertionError: promise resolved "{ id: 'put-back', conflicts: false }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "conflicts": false,
++   "id": "put-back",
+  }
+
+ ❯ server/lib/git/service.test.js:7193:59
+    7191|       fs.writeFileSync(path.join(linked, 'notes.txt'), notes('one', 'b…
+    7192|       runGit(linked, ['commit', '-am', 'branch']);
+    7193|       await expect(restoreWorktreeArchive(linked, { id })).rejects.toM…
+       |                                                           ^
+    7194|       expect((await listWorktreeArchives(repo)).map((entry) => entry.i…
+    7195|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  3 failed | 3 passed (6)
+      Tests  4 failed | 18 passed | 609 skipped (631)
+   Start at  20:21:34
+   Duration  65.46s (tests 88%, transform 6%, import 5%, setup 1%)

@@ -1,0 +1,8 @@
+7a22dc8e865e7318baab60247210c3868b1c1cc07a82cfa02dfb0aea197f4867  CBM-V2-VENDOR-REPAIR.md
+7516c393ab5537059bb8a939b717ef85fd9c33cfcc8d4bb2088eb80e87a16f4d  cbm-v2-acceptance.mjs
+5e4bb823113431ee3da3f461c4bd06267ae2e75afca496d09e89b37d0ac055e7  cbm-v2-callback-tests.log
+b7ae69104a61725b81410a9cf11c55caa752b11cca746c1a67367f0d00fc48fb  cbm-v2-graph-smoke.log
+8e56eb64a0519fb0a393038b016376fce7fe604d2d55c89cbf5d8f7111e11eff  cbm-v2-live-acceptance.mjs
+b3278e8e30feeddefb1bee0854ceb280cb9f43f1387d94f5d3a2ec170408c157  cbm-v2-live-installed.log
+456a9858c114ccd39fe004f1ff98d7dc7fe67f365a96e4f902dcd77e1a176cea  cbm-v2-model-context-tests.log
+feabb4add9e2ca3374e538560634d1ec97dc4f4ce89aab12f3d726e36ea9b2f6  cbm-v2-patcher-tests.log

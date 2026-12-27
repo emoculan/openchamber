@@ -142,6 +142,7 @@ const callbackOutcome = (outcome: HookRunOutcome): HookRunOutcome => {
   };
   if (outcome.exitCode !== undefined) sanitized.exitCode = outcome.exitCode;
   if (outcome.timedOut !== undefined) sanitized.timedOut = outcome.timedOut;
+  if (outcome.status === 'error' && outcome.warning === true) sanitized.warning = true;
   if (outcome.reason !== undefined) sanitized.reason = outcome.reason;
   return sanitized;
 };

@@ -1,0 +1,11 @@
+PASS graph first prompt and memory context
+PASS child fallback with no_memory
+PASS memory failure preserves healthy graph and emits safe warning
+PASS explicit memory opt-out and Stop no-op
+PASS actual guard allow and reject without execution
+PASS contended audit lock never stalls allowed, denied or optional hooks
+PASS opted-in Agent Memory marker preserves graph
+PASS opted-in Hindsight marker is visible, no model context
+PASS actual copied Agent Memory internal catch through adapter
+PASS actual copied Hindsight internal catch through adapter
+PASS actual question Stop observation and prompt clear

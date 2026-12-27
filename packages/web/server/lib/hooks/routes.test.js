@@ -330,6 +330,17 @@ describe('hooks routes', () => {
     expect(failed.body).toEqual({ error: 'Hook evaluation failed' });
   });
 
+  it('keeps whitelisted nonblocking warning details without command or stdout', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+    const outcome = { hookId: 'h1', hookName: 'Optional memory', scope: 'global', status: 'error',
+      warning: true, exitCode: 0, reason: 'optional dependency failed' };
+    fixture.setRunnerResult(() => ({ outcomes: [{ ...outcome, command: 'private', stdout: 'private' }] }));
+    const response = await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret')
+      .send({ event: 'UserPromptSubmit', directory: fixture.repo, data: {} }).expect(200);
+    expect(response.body.outcomes).toEqual([outcome]);
+  });
+
   it('sanitizes hook outcomes and keeps optional failure fields', async () => {
     const fixture = await createFixture();
     await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);

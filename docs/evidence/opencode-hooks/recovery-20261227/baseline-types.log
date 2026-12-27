@@ -1,0 +1,6 @@
+packages/ui/src/lib/settings/metadata.ts(158,5): error TS2353: Object literal may only specify known properties, and 'description' does not exist in type 'SettingsPageMeta'.
+packages/ui/src/components/sections/hooks/HooksPage.test.tsx(160,3): error TS2353: Object literal may only specify known properties, and 'isSystemPreference' does not exist in type 'ThemeContextValue'.
+Found 2 errors in 2 files, checked 7,746 files across 8 projects [2.56s]
+
+  1  packages/ui/src/components/sections/hooks/HooksPage.test.tsx:160
+  1  packages/ui/src/lib/settings/metadata.ts:158

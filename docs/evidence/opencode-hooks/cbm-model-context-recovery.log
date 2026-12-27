@@ -1,0 +1,3 @@
+actual CBM plugin after-tool callback + model-context draft passed (isolated subprocess stand-in)
+vendor limitation reproduced: first transient lifecycle failure has no retry; moved session retains cached read/grep/glob directory
+model-context plugin tests passed

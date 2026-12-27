@@ -1,0 +1,9 @@
+Observed actual isolated desktop AppImage 2.12.1 and managed OpenCode ready.
+16 fixture hook definitions, 16 approved.
+Normal OpenChamber session create: HTTP 200, openchamber metadata present.
+User prompt to deterministic loopback provider: HTTP 200.
+Session message list: 5 messages, 1 assistant, UserPromptSubmit warning-only notice.
+Agent-memory UserPromptSubmit outcome: status error, warning true.
+Question-gate and Hindsight prompt outcomes: ok (Hindsight opt-in absent in fixture).
+SessionStart notice: 5 outcomes.
+Private fixture adapter audit: optional memory warning, Stop memory/hindsight intentional skip, question Stop observed.

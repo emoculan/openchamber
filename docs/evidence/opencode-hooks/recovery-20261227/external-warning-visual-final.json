@@ -1,0 +1,30 @@
+{
+  "initial": {
+    "expanded": "false",
+    "x": 299.30987548828125,
+    "y": 135.9765625,
+    "height": 33.658851623535156,
+    "title": "rgb(130, 100, 19)",
+    "background": "rgba(136, 105, 20, 0.125)",
+    "border": "rgba(136, 105, 20, 0.314)",
+    "weight": "600",
+    "warningStatus": true,
+    "safeReason": true,
+    "scrollTop": 0
+  },
+  "expanded": {
+    "expanded": "true",
+    "x": 299.30987548828125,
+    "y": 135.9765625,
+    "height": 33.658851623535156,
+    "title": "rgb(130, 100, 19)",
+    "background": "rgba(136, 105, 20, 0.125)",
+    "border": "rgba(136, 105, 20, 0.314)",
+    "weight": "600",
+    "warningStatus": true,
+    "safeReason": true,
+    "scrollTop": 0
+  },
+  "artifactSha256": "2ddd30b24afe01438aee8d7fce7e96ff1e6a6c8e2a5f0c77da28eb82fe18554e",
+  "mode": "external shared service after owner rebind"
+}

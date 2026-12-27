@@ -23,6 +23,7 @@ import { agentUnavailableFrom, connectionLostMessage, isFormRequestNotFoundError
 import { useMobileAutocompleteMaxHeight } from './useMobileAutocompleteMaxHeight';
 import { FormDockModeContext, formWaitingBlockId } from './formsInChat';
 import { FormFieldControl } from './FormFieldControl';
+import { presentHookConsent } from '@/lib/opencode/hook-consent';
 import { WebSearchConsentDock } from './WebSearchConsent';
 import { FormMarkdown } from './FormMarkdown';
 import { serializeFormAnswerAsMarkdown, serializeFormAsJson, serializeFormAsMarkdown } from './formSerializers';
@@ -110,7 +111,7 @@ const FormDockPointer: React.FC<{
         if (target) revealCard(target);
     }, [revealCard, waitingForms]);
     useRequestReveal(waitingForms.map((item) => item.id), revealRequested);
-    const title = form.title?.trim() || t('chat.formCard.inputNeeded');
+    const title = presentHookConsent(form, t)?.title || form.title?.trim() || t('chat.formCard.inputNeeded');
     const waiting = waitingForms.length - 1;
     return (
         <ComposerFloatingPanel
@@ -150,13 +151,17 @@ const FormDockPanel: React.FC<{
     runtimeKey: string;
     readingHistory: boolean;
     recovered?: RecoveredQuestion;
-}> = ({ form, forms, directory, runtimeKey, readingHistory, recovered }) => {
+}> = ({ form: sourceForm, forms, directory, runtimeKey, readingHistory, recovered }) => {
     const { t } = useI18n();
     const isMobile = useUIStore((state) => state.isMobile);
     const bodyRef = React.useRef<HTMLDivElement | null>(null);
 
+    const form = React.useMemo(() => {
+        const consent = presentHookConsent(sourceForm, t);
+        return consent ? { ...sourceForm, ...consent } : sourceForm;
+    }, [sourceForm, t]);
     const fields = form.fields;
-    const fieldsSignature = formSignatureOf(form);
+    const fieldsSignature = formSignatureOf(sourceForm);
     const draftScope = React.useMemo(
         () => formDraftScope({ id: form.id, sessionID: form.sessionID }, recovered?.directory ?? directory, runtimeKey),
         [directory, form.id, form.sessionID, recovered?.directory, runtimeKey],
