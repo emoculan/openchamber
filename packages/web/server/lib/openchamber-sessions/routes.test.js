@@ -966,10 +966,7 @@ describe('openchamber session routes', () => {
       .send({ directory: '/repo/app' })
       .expect(200);
 
-    expect(sessionCreateMock).toHaveBeenCalledWith({
-      location: { directory: '/repo/app' },
-      metadata: { openchamber: {} },
-    });
+    expect(sessionCreateMock).toHaveBeenCalledWith({ location: { directory: '/repo/app' } });
   });
 
   it('stores the requested model and variant on an empty session', async () => {
@@ -981,7 +978,6 @@ describe('openchamber session routes', () => {
 
     expect(sessionCreateMock).toHaveBeenCalledWith({
       location: { directory: '/repo/app' },
-      metadata: { openchamber: {} },
       model: { providerID: 'openai', id: 'gpt-5.5', variant: 'high' },
     });
   });
@@ -1115,7 +1111,6 @@ describe('openchamber session routes', () => {
       .send({ directory: '/repo/app', model: 'gateway/gpt-5.5' }).expect(200);
     expect(sessionCreateMock).toHaveBeenCalledWith({
       location: { directory: '/repo/app' },
-      metadata: { openchamber: {} },
       model: { providerID: 'gateway', id: 'my-gpt' },
     });
     expect(response.body.model).toEqual({ providerID: 'gateway', modelID: 'my-gpt' });
@@ -1137,7 +1132,6 @@ describe('openchamber session routes', () => {
     expect(sessionCreateMock).toHaveBeenCalledWith({
       location: { directory: '/repo/app' },
       title: 'Agent task',
-      metadata: { openchamber: {} },
     });
   });
 

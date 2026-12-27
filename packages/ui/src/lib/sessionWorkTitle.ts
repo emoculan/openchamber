@@ -11,14 +11,7 @@ export function carriedWorkTitleOwner(metadata: Metadata | undefined): 'user' | 
   return value.success ? 'user' : 'agent';
 }
 
-const openchamberNamespace = (metadata: Metadata | undefined) =>
-  openchamberSchema.safeParse(metadata).data?.openchamber ?? {};
-
-export function withOpenChamberNamespace(metadata: Metadata | undefined): Metadata {
-  return { ...(metadata ?? {}), openchamber: openchamberNamespace(metadata) };
-}
-
 export function withUserWorkTitle(metadata: Metadata, title: string): Metadata {
-  const namespace = openchamberNamespace(metadata);
+  const namespace = openchamberSchema.safeParse(metadata).data?.openchamber ?? {};
   return { ...metadata, openchamber: { ...namespace, workTitle: { title, by: 'user' } } };
 }
