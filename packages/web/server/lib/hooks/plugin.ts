@@ -66,6 +66,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         }
         const incomplete = builder.isIncomplete()
         const result = await askHooks("UserPromptSubmit", event.sessionID, data, hooksDirectory(), callback, incomplete)
+        await emitHookNotice(ctx, "UserPromptSubmit", event.sessionID, result)
         if (result.status === "failed") {
           throw new Error(hookFailureReason(result, "UserPromptSubmit"))
         }
@@ -80,6 +81,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
       })
       try {
         await ctx.session.hook("context", async (event) => {
+          filterHookNoticeMessages(event)
           const sessionID = event?.sessionID
           if (!hasPendingPromptContext(sessionID)) return
           if (!Array.isArray(event?.messages)) return
@@ -101,6 +103,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
       } catch {}
       try {
         await ctx.session.hook("compaction", (event) => {
+          filterHookNoticeMessages(event)
           const callback = activeHooksCallback()
           if (!callback) return
           const builder = createHookInputBuilder()
@@ -108,7 +111,14 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
             agent: builder.field(event.agent),
             model: builder.field(event.model),
             message_count: Array.isArray(event.messages) ? event.messages.length : undefined,
-          }, hooksDirectory(), callback, builder.isIncomplete())
+          }, hooksDirectory(), callback, builder.isIncomplete(), (result) => {
+            void emitHookNotice(ctx, "PreCompact", event.sessionID, result)
+          })
+        })
+      } catch {}
+      try {
+        await ctx.session.hook("generate", (event) => {
+          filterHookNoticeMessages(event)
         })
       } catch {}
       try {
@@ -120,7 +130,9 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
             agent: builder.field(event.agent),
             kind: builder.field(event.kind, HOOKS_METADATA_LIMIT_BYTES),
             model: builder.field(event.model),
-          }, hooksDirectory(), callback, builder.isIncomplete())
+          }, hooksDirectory(), callback, builder.isIncomplete(), (result) => {
+            void emitHookNotice(ctx, "ModelRequest", event.sessionID, result)
+          })
         })
       } catch {}
       try {
@@ -132,7 +144,9 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
             agent: builder.field(event.agent),
             kind: builder.field(event.kind, HOOKS_METADATA_LIMIT_BYTES),
             model: builder.field(event.model),
-          }, hooksDirectory(), callback, builder.isIncomplete())
+          }, hooksDirectory(), callback, builder.isIncomplete(), (result) => {
+            void emitHookNotice(ctx, "ModelResolve", event.sessionID, result)
+          })
         })
       } catch {}
       try {
@@ -143,7 +157,9 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
           const data = {
             background: builder.field(event.background, HOOKS_METADATA_LIMIT_BYTES),
           }
-          reportHookEvent("Stop", event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete())
+          reportHookEvent("Stop", event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete(), (result) => {
+            void emitHookNotice(ctx, "Stop", event.sessionID, result)
+          })
         })
       } catch {}
       try {
@@ -174,6 +190,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         }
         const incomplete = builder.isIncomplete()
         const result = await askHooks("PreToolUse", event.sessionID, data, hooksDirectory(), callback, incomplete)
+        await emitHookNotice(ctx, "PreToolUse", event.sessionID, result)
         if (result.status === "failed") {
           throw new Error(hookFailureReason(result, "PreToolUse"))
         }
@@ -204,7 +221,9 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         }
         if (event.status === "completed") data.tool_result = builder.field(event.result)
         if (event.status === "error") data.tool_error = builder.field(event.error, HOOKS_METADATA_LIMIT_BYTES)
-        reportHookEvent("PostToolUse", event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete())
+        reportHookEvent("PostToolUse", event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete(), (result) => {
+          void emitHookNotice(ctx, "PostToolUse", event.sessionID, result)
+        })
       })
     }
     if (ctx.permission?.hook) {
@@ -222,6 +241,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         }
         const incomplete = builder.isIncomplete()
         const result = await askHooks("PermissionRequest", event.sessionID, data, hooksDirectory(), callback, incomplete)
+        await emitHookNotice(ctx, "PermissionRequest", event.sessionID, result)
         if (result.status === "failed") {
           event.effect = "deny"
           event.message = hookFailureReason(result, "PermissionRequest")
@@ -274,14 +294,20 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
               parent_id: builder.field(data.parentID),
               project_id: builder.field(data.projectID),
             }
-            startSessionStartContext(sessionID, callback, startData, directory || hooksDirectory(), builder.isIncomplete())
+            startSessionStartContext(sessionID, callback, startData, directory || hooksDirectory(), builder.isIncomplete(), (result) => {
+              void emitHookNotice(ctx, "SessionStart", sessionID, result)
+            })
           } else if (event.type === "session.deleted") {
-            reportHookEvent("SessionEnd", sessionID, {}, directory || hooksDirectory(), callback)
+            reportHookEvent("SessionEnd", sessionID, {}, directory || hooksDirectory(), callback, false, (result) => {
+              void emitHookNotice(ctx, "SessionEnd", sessionID, result)
+            })
           } else if (event.type === "session.execution.interrupted") {
             const builder = createHookInputBuilder()
             reportHookEvent("Interrupt", sessionID, {
               reason: builder.field(data.reason, HOOKS_METADATA_LIMIT_BYTES),
-            }, directory || hooksDirectory(), callback, builder.isIncomplete())
+            }, directory || hooksDirectory(), callback, builder.isIncomplete(), (result) => {
+              void emitHookNotice(ctx, "Interrupt", sessionID, result)
+            })
           }
         }
       }

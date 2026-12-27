@@ -188,7 +188,7 @@ const askHooks = async (event, sessionID, data, directory, callback, inputIncomp
   return await callHooks(callback, body)
 }
 
-const reportHookEvent = (event, sessionID, data, directory, callback, inputIncomplete) => {
+const reportHookEvent = (event, sessionID, data, directory, callback, inputIncomplete, onResult) => {
   if (!callback) return
   const body = {
     event,
@@ -197,11 +197,22 @@ const reportHookEvent = (event, sessionID, data, directory, callback, inputIncom
     data: data || {},
   }
   if (inputIncomplete === true) body.inputIncomplete = true
-  void callHooks(callback, body)
+  void callHooks(callback, body).then((result) => {
+    if (typeof onResult !== "function") return
+    try {
+      onResult(result)
+    } catch {}
+  }).catch(() => undefined)
 }
 
-const startSessionStartContext = (sessionID, callback, startData, directory, inputIncomplete) => {
+const startSessionStartContext = (sessionID, callback, startData, directory, inputIncomplete, onResult) => {
   if (typeof sessionID !== "string" || !sessionID || !callback) return
+  const notify = (result) => {
+    if (typeof onResult !== "function") return
+    try {
+      onResult(result)
+    } catch {}
+  }
   pruneHookPendingContext()
   const previous = hookPendingContext.sessions.get(sessionID)
   if (previous) {
@@ -210,7 +221,7 @@ const startSessionStartContext = (sessionID, callback, startData, directory, inp
   }
   if (sessionHasStepped(sessionID)) {
     const request = askHooks("SessionStart", sessionID, startData, directory, callback, inputIncomplete)
-    void request.catch(() => undefined)
+    void request.then(notify).catch(() => undefined)
     return
   }
   const now = Date.now()
@@ -227,6 +238,7 @@ const startSessionStartContext = (sessionID, callback, startData, directory, inp
   }
   const request = askHooks("SessionStart", sessionID, startData, directory, callback, inputIncomplete)
   const promise = request.then((result) => {
+    notify(result)
     if (!result || result.status !== "ok" || !result.answer) return undefined
     const raw = result.answer.additionalContext
     if (typeof raw !== "string" || !raw) return undefined
@@ -279,6 +291,151 @@ const takeSessionStartContext = async (sessionID) => {
   const context = entry.context
   removeSessionEntry(sessionID, entry)
   return typeof context === "string" && context ? context : undefined
+}
+
+const HOOK_NOTICE_IMPORTANT_EVENTS = new Set([
+  "UserPromptSubmit",
+  "SessionStart",
+  "Stop",
+  "PreCompact",
+  "Interrupt",
+  "SessionEnd",
+  "PermissionRequest",
+])
+
+const hookNoticeOutcome = (outcome) => {
+  if (!outcome || typeof outcome !== "object") return null
+  const status = outcome.status === "blocked" || outcome.status === "error" ? outcome.status : "ok"
+  const clean = {
+    hookId: typeof outcome.hookId === "string" ? outcome.hookId : "",
+    hookName: typeof outcome.hookName === "string" ? outcome.hookName : "",
+    scope: typeof outcome.scope === "string" ? outcome.scope : "",
+    status,
+  }
+  if (typeof outcome.exitCode === "number" && Number.isFinite(outcome.exitCode)) clean.exitCode = outcome.exitCode
+  if (outcome.timedOut === true) clean.timedOut = true
+  if (typeof outcome.reason === "string" && outcome.reason) clean.reason = outcome.reason
+  return clean
+}
+
+const hookNoticeOutcomeLine = (outcome) => {
+  const name = outcome.hookName || "Hook"
+  const scope = outcome.scope ? " (" + outcome.scope + ")" : ""
+  const id = outcome.hookId ? " [" + outcome.hookId + "]" : ""
+  const notes = []
+  if (outcome.reason) notes.push(outcome.reason)
+  if (outcome.timedOut === true) notes.push("timed out")
+  if (typeof outcome.exitCode === "number") notes.push("exit code " + outcome.exitCode)
+  return "- " + name + scope + id + ": " + outcome.status + (notes.length > 0 ? " — " + notes.join("; ") : "")
+}
+
+const hookNoticeText = (event, status, outcomes, extra) => {
+  const detail = extra && typeof extra === "object" ? extra : {}
+  const problem = outcomes.find((outcome) => outcome.status !== "ok")
+  const lines = ["- Event: " + event, "- Status: " + status]
+  if (typeof detail.ran === "number" && outcomes.length === 0) lines.push("- Ran: " + detail.ran)
+  for (const outcome of outcomes) lines.push(hookNoticeOutcomeLine(outcome))
+  if (detail.reason && !(problem && problem.reason === detail.reason)) lines.push("- Reason: " + detail.reason)
+  let headline
+  if (status === "ok") {
+    const count = outcomes.length > 0 ? outcomes.length : (typeof detail.ran === "number" ? detail.ran : 0)
+    headline = "Ran " + count + " hook" + (count === 1 ? "" : "s") + " for " + event + "."
+  } else if (problem) {
+    const name = problem.hookName || "Hook"
+    headline = name + ": " + problem.status + (problem.reason ? " — " + problem.reason : "")
+  } else if (detail.denied === true) {
+    headline = "Permission denied" + (detail.reason ? ": " + detail.reason : "")
+  } else if (detail.reason) {
+    headline = detail.reason
+  } else {
+    headline = "Hook " + status + " on " + event
+  }
+  return headline + "\n\n" + lines.join("\n")
+}
+
+const summarizeHookResult = (event, result) => {
+  if (!result || typeof result !== "object" || result.status === "inactive") return null
+  if (result.status === "failed") {
+    const reason = hookFailureReason(result, event)
+    return {
+      status: "error",
+      outcomes: [],
+      description: "Hook failed: " + event,
+      text: hookNoticeText(event, "error", [], { reason }),
+    }
+  }
+  if (result.status !== "ok") return null
+  const answer = result.answer && typeof result.answer === "object" ? result.answer : null
+  if (!answer) return null
+  const rawOutcomes = Array.isArray(answer.outcomes) ? answer.outcomes : []
+  const outcomes = rawOutcomes.map(hookNoticeOutcome).filter(Boolean)
+  const ran = typeof answer.ran === "number" && Number.isFinite(answer.ran) && answer.ran > 0 ? answer.ran : outcomes.length
+  const blocking = event === "UserPromptSubmit" || event === "PreToolUse"
+  const blockedReason = blocking && answer.blocked && typeof answer.blocked === "object" && typeof answer.blocked.reason === "string" && answer.blocked.reason
+    ? answer.blocked.reason
+    : ""
+  const permissionDenied = event === "PermissionRequest" && answer.effect === "deny"
+  const permissionMessage = permissionDenied && typeof answer.message === "string" && answer.message ? answer.message : ""
+  const hasError = outcomes.some((outcome) => outcome.status === "error")
+  const hasBlocked = outcomes.some((outcome) => outcome.status === "blocked") || Boolean(blockedReason) || permissionDenied
+  if (hasError || hasBlocked) {
+    const status = hasError ? "error" : "blocked"
+    const reason = blockedReason || permissionMessage
+    return {
+      status,
+      outcomes,
+      description: "Hook " + (status === "blocked" ? "blocked" : "failed") + ": " + event,
+      text: hookNoticeText(event, status, outcomes, {
+        ...(reason ? { reason } : {}),
+        ...(permissionDenied ? { denied: true } : {}),
+      }),
+    }
+  }
+  if (!HOOK_NOTICE_IMPORTANT_EVENTS.has(event)) return null
+  if (outcomes.length === 0 && ran === 0) return null
+  return {
+    status: "ok",
+    outcomes,
+    description: "Hook completed: " + event,
+    text: hookNoticeText(event, "ok", outcomes, { ran }),
+  }
+}
+
+const emitHookNotice = async (ctx, event, sessionID, result) => {
+  try {
+    if (typeof sessionID !== "string" || !sessionID) return
+    if (!ctx || typeof ctx.session?.synthetic !== "function") return
+    const summary = summarizeHookResult(event, result)
+    if (!summary) return
+    await ctx.session.synthetic({
+      sessionID,
+      text: summary.text,
+      description: summary.description,
+      metadata: {
+        source: "openchamber-hooks",
+        hookNotice: {
+          event,
+          status: summary.status,
+          outcomes: summary.outcomes,
+        },
+      },
+      resume: false,
+    })
+  } catch {}
+}
+
+const isHookNoticeMessage = (message) => {
+  if (!message || typeof message !== "object") return false
+  const metadata = message.metadata
+  if (!metadata || typeof metadata !== "object") return false
+  if (metadata.source !== "openchamber-hooks") return false
+  return Boolean(metadata.hookNotice && typeof metadata.hookNotice === "object")
+}
+
+const filterHookNoticeMessages = (event) => {
+  if (!event || !Array.isArray(event.messages)) return
+  const messages = event.messages.filter((message) => !isHookNoticeMessage(message))
+  if (messages.length !== event.messages.length) event.messages = messages
 }
 
 `;

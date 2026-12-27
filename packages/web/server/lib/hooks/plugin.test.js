@@ -35,6 +35,7 @@ const createMockContext = () => {
   const sessionHooks = new Map();
   const toolHooks = new Map();
   const permissionHooks = [];
+  const syntheticNotices = [];
   const queuedEvents = [];
   let eventWaiter = null;
   let subscription = null;
@@ -71,6 +72,10 @@ const createMockContext = () => {
       },
       get: async ({ sessionID }) => (sessionRecord && sessionRecord.id === sessionID ? sessionRecord : null),
       context: async ({ sessionID }) => sessionContexts.get(sessionID) ?? [],
+      synthetic: async (notice) => {
+        syntheticNotices.push(notice);
+        return notice;
+      },
     },
     tool: {
       hook: async (name, fn) => {
@@ -99,6 +104,7 @@ const createMockContext = () => {
     sessionHooks,
     toolHooks,
     permissionHooks,
+    syntheticNotices,
     pushEvent,
     getSubscription: () => subscription,
     setSession: (record) => { sessionRecord = record; },
@@ -138,6 +144,15 @@ const createDeferred = () => {
 const flushMicrotasks = async (count = 8) => {
   for (let index = 0; index < count; index += 1) await Promise.resolve();
 };
+
+const hookOutcome = (overrides = {}) => ({
+  hookId: 'h1',
+  hookName: 'Guard',
+  scope: 'user',
+  status: 'ok',
+  exitCode: 0,
+  ...overrides,
+});
 
 describe('hooks plugin', () => {
   it('calls the callback route for prompt, tool and permission hooks', async () => {
@@ -1392,5 +1407,339 @@ describe('hooks plugin', () => {
     const deletedDraft = { sessionID: 'ses_late_deleted', messages: [{ role: 'user', content: [{ type: 'text', text: 'deleted late' }] }] };
     await contextHook(deletedDraft);
     expect(deletedDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'deleted late' }] }]);
+  });
+
+  it('writes gray synthetic notices for important hook event successes without waking the session', async () => {
+    configureCallback();
+    const answers = {
+      UserPromptSubmit: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-prompt', hookName: 'Prompt guard', scope: 'user' })] },
+      SessionStart: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-start', hookName: 'Session setup', scope: 'project' })] },
+      Stop: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-stop', hookName: 'Stop check', scope: 'user' })] },
+      PreCompact: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-compact', hookName: 'Compact guard', scope: 'project' })] },
+      Interrupt: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-int', hookName: 'Interrupt log', scope: 'user' })] },
+      SessionEnd: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-end', hookName: 'Cleanup', scope: 'project' })] },
+      PermissionRequest: { ran: 1, effect: 'allow', outcomes: [hookOutcome({ hookId: 'h-perm', hookName: 'Permission guard', scope: 'user' })] },
+    };
+    stubFetch((body) => answers[body.event] ?? {});
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+
+    await mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_notice_ok', messageID: 'msg_notice_ok', prompt: { text: 'hello' }, delivery: 'steer',
+    });
+    const permission = { sessionID: 'ses_notice_ok', agent: 'build', action: 'bash', resources: ['ls'], effect: 'ask' };
+    await mock.permissionHooks[0](permission);
+    expect(permission.effect).toBe('allow');
+    mock.sessionHooks.get('compaction')[0]({
+      sessionID: 'ses_notice_ok', agent: 'build', model: { providerID: 'anthropic', id: 'claude' }, messages: [],
+    });
+    mock.sessionHooks.get('experimental.idle')[0]({ sessionID: 'ses_notice_ok', background: [] });
+    mock.pushEvent({
+      id: 'evt_notice_start', type: 'session.created', created: 1790000000100,
+      data: { sessionID: 'ses_notice_start', agent: 'build' }, location: { directory: '/work/repo' },
+    });
+    mock.pushEvent({
+      id: 'evt_notice_interrupt', type: 'session.execution.interrupted',
+      data: { sessionID: 'ses_notice_ok', reason: 'user' }, location: { directory: '/work/repo' },
+    });
+    mock.pushEvent({
+      id: 'evt_notice_end', type: 'session.deleted',
+      data: { sessionID: 'ses_notice_end' }, location: { directory: '/work/repo' },
+    });
+
+    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(7));
+    const byEvent = new Map(mock.syntheticNotices.map((notice) => [notice.metadata.hookNotice.event, notice]));
+    expect([...byEvent.keys()].sort()).toEqual([
+      'Interrupt', 'PermissionRequest', 'PreCompact', 'SessionEnd', 'SessionStart', 'Stop', 'UserPromptSubmit',
+    ]);
+    for (const [event, answer] of Object.entries(answers)) {
+      const notice = byEvent.get(event);
+      expect(notice).toMatchObject({
+        resume: false,
+        description: `Hook completed: ${event}`,
+        metadata: {
+          source: 'openchamber-hooks',
+          hookNotice: { event, status: 'ok', outcomes: answer.outcomes },
+        },
+      });
+      expect(notice.text).toContain(`Ran 1 hook for ${event}.`);
+      expect(notice.text).toContain(`- Event: ${event}`);
+      expect(notice.text).toContain('- Status: ok');
+    }
+    expect(byEvent.get('SessionStart').sessionID).toBe('ses_notice_start');
+    expect(byEvent.get('SessionEnd').sessionID).toBe('ses_notice_end');
+  });
+
+  it('keeps PreToolUse, PostToolUse, ModelRequest and ModelResolve successes hidden', async () => {
+    configureCallback();
+    const fetchMock = stubFetch(() => ({ ran: 1, outcomes: [hookOutcome()] }));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+
+    const tool = {
+      tool: 'bash', sessionID: 'ses_hidden', agent: 'build', messageID: 'm1', id: 'call_hidden', codemode: false,
+      input: { command: 'ls' },
+    };
+    await mock.toolHooks.get('execute.before')[0](tool);
+    mock.toolHooks.get('execute.after')[0]({
+      ...tool, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] },
+    });
+    mock.sessionHooks.get('model.request')[0]({
+      sessionID: 'ses_hidden', agent: 'build', kind: 'primary', model: { providerID: 'anthropic', id: 'claude' },
+    });
+    mock.sessionHooks.get('experimental.model.resolve')[0]({
+      sessionID: 'ses_hidden', agent: 'build', kind: 'primary', model: { providerID: 'anthropic', id: 'claude' },
+    });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    await flushMicrotasks(12);
+    expect(mock.syntheticNotices).toEqual([]);
+  });
+
+  it('writes red synthetic notices for blocked and error outcomes with sanitized details', async () => {
+    configureCallback();
+    let answer = {
+      ran: 1,
+      blocked: { reason: 'blocked prompt' },
+      outcomes: [
+        hookOutcome({
+          hookId: 'h-block', hookName: 'Prompt guard', scope: 'user', status: 'blocked', exitCode: 2,
+          reason: 'blocked prompt', stdout: 'do not leak', command: 'secret-command',
+        }),
+        null,
+      ],
+    };
+    stubFetch(() => answer);
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+
+    await expect(mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_red', messageID: 'msg_blocked', prompt: { text: 'blocked' }, delivery: 'steer',
+    })).rejects.toThrow('blocked prompt');
+    expect(mock.syntheticNotices).toHaveLength(1);
+    const blockedNotice = mock.syntheticNotices[0];
+    expect(blockedNotice).toMatchObject({
+      sessionID: 'ses_red',
+      resume: false,
+      description: 'Hook blocked: UserPromptSubmit',
+      metadata: {
+        source: 'openchamber-hooks',
+        hookNotice: {
+          event: 'UserPromptSubmit',
+          status: 'blocked',
+          outcomes: [{
+            hookId: 'h-block', hookName: 'Prompt guard', scope: 'user', status: 'blocked',
+            exitCode: 2, reason: 'blocked prompt',
+          }],
+        },
+      },
+    });
+    expect(blockedNotice.metadata.hookNotice.outcomes[0]).not.toHaveProperty('stdout');
+    expect(blockedNotice.metadata.hookNotice.outcomes[0]).not.toHaveProperty('command');
+    expect(blockedNotice.text).toContain('Prompt guard: blocked — blocked prompt');
+    expect(blockedNotice.text).toContain('- Event: UserPromptSubmit');
+    expect(blockedNotice.text).toContain('- Status: blocked');
+    expect(blockedNotice.text).toContain('- Prompt guard (user) [h-block]: blocked — blocked prompt; exit code 2');
+    expect(blockedNotice.text).not.toContain('do not leak');
+
+    answer = {
+      ran: 1,
+      outcomes: [hookOutcome({
+        hookId: 'h-timeout', hookName: 'Slow hook', scope: 'project', status: 'error', exitCode: undefined,
+        timedOut: true, reason: 'Hook timed out after 500ms',
+      })],
+    };
+    const tool = {
+      tool: 'bash', sessionID: 'ses_red', agent: 'build', messageID: 'msg_tool', id: 'call_timeout', codemode: false,
+      input: { command: 'ls' },
+    };
+    await mock.toolHooks.get('execute.before')[0](tool);
+    expect(mock.syntheticNotices).toHaveLength(2);
+    const timeoutNotice = mock.syntheticNotices[1];
+    expect(timeoutNotice).toMatchObject({
+      description: 'Hook failed: PreToolUse',
+      metadata: {
+        hookNotice: {
+          event: 'PreToolUse',
+          status: 'error',
+          outcomes: [{
+            hookId: 'h-timeout', hookName: 'Slow hook', scope: 'project', status: 'error',
+            timedOut: true, reason: 'Hook timed out after 500ms',
+          }],
+        },
+      },
+    });
+    expect(timeoutNotice.metadata.hookNotice.outcomes[0]).not.toHaveProperty('exitCode');
+    expect(timeoutNotice.text).toContain('- Slow hook (project) [h-timeout]: error — Hook timed out after 500ms; timed out');
+
+    answer = {
+      ran: 1,
+      outcomes: [hookOutcome({
+        hookId: 'h-spawn', hookName: 'Spawn hook', scope: 'user', status: 'error', exitCode: undefined,
+        reason: 'Hook command could not be started',
+      })],
+    };
+    mock.toolHooks.get('execute.after')[0]({
+      ...tool, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] },
+    });
+    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(3));
+    const spawnNotice = mock.syntheticNotices[2];
+    expect(spawnNotice.description).toBe('Hook failed: PostToolUse');
+    expect(spawnNotice.text).toContain('- Spawn hook (user) [h-spawn]: error — Hook command could not be started');
+  });
+
+  it('writes red synthetic notices for permission denials and fail-closed callback failures', async () => {
+    configureCallback();
+    let mode = 'deny';
+    stubFetch((body) => {
+      if (mode === 'deny' && body.event === 'PermissionRequest') {
+        return {
+          ran: 1,
+          effect: 'deny',
+          message: 'denied by policy',
+          outcomes: [hookOutcome({ hookId: 'h-perm', hookName: 'Permission guard', scope: 'user' })],
+        };
+      }
+      return {};
+    });
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+
+    const permission = { sessionID: 'ses_perm', agent: 'build', action: 'bash', resources: ['ls'], effect: 'ask' };
+    await mock.permissionHooks[0](permission);
+    expect(permission).toMatchObject({ effect: 'deny', message: 'denied by policy' });
+    expect(mock.syntheticNotices).toHaveLength(1);
+    const deniedNotice = mock.syntheticNotices[0];
+    expect(deniedNotice).toMatchObject({
+      description: 'Hook blocked: PermissionRequest',
+      metadata: {
+        hookNotice: {
+          event: 'PermissionRequest',
+          status: 'blocked',
+          outcomes: [hookOutcome({ hookId: 'h-perm', hookName: 'Permission guard', scope: 'user' })],
+        },
+      },
+    });
+    expect(deniedNotice.text).toContain('Permission denied: denied by policy');
+    expect(deniedNotice.text).toContain('- Reason: denied by policy');
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 })));
+    mock.sessionHooks.get('experimental.idle')[0]({ sessionID: 'ses_perm', background: [] });
+    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(2));
+    const httpNotice = mock.syntheticNotices[1];
+    expect(httpNotice).toMatchObject({
+      description: 'Hook failed: Stop',
+      metadata: { hookNotice: { event: 'Stop', status: 'error', outcomes: [] } },
+    });
+    expect(httpNotice.text).toContain('OpenChamber hooks could not be evaluated for Stop (http 500)');
+    expect(httpNotice.text).toContain('- Reason: OpenChamber hooks could not be evaluated for Stop (http 500)');
+
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    }));
+    await expect(mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_perm', messageID: 'msg_fail', prompt: { text: 'fail' }, delivery: 'steer',
+    })).rejects.toThrow(/timed out/);
+    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(3));
+    const timeoutNotice = mock.syntheticNotices[2];
+    expect(timeoutNotice).toMatchObject({
+      description: 'Hook failed: UserPromptSubmit',
+      metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'error', outcomes: [] } },
+    });
+    expect(timeoutNotice.text).toContain('OpenChamber hooks timed out before returning a decision for UserPromptSubmit');
+    mode = 'allow';
+  });
+
+  it('treats missing or malformed callback outcomes as an empty list', async () => {
+    configureCallback();
+    stubFetch(() => ({ ran: 2, outcomes: 'invalid' }));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+
+    await mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_fallback', messageID: 'msg_fallback', prompt: { text: 'hello' }, delivery: 'steer',
+    });
+    expect(mock.syntheticNotices).toHaveLength(1);
+    expect(mock.syntheticNotices[0]).toMatchObject({
+      description: 'Hook completed: UserPromptSubmit',
+      metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'ok', outcomes: [] } },
+    });
+    expect(mock.syntheticNotices[0].text).toContain('Ran 2 hooks for UserPromptSubmit.');
+    expect(mock.syntheticNotices[0].text).toContain('- Ran: 2');
+  });
+
+  it('does not fail hook handling when synthetic notices are unavailable or rejected', async () => {
+    configureCallback();
+    stubFetch((body) => (body.event === 'UserPromptSubmit' ? { blocked: { reason: 'blocked prompt' } } : {}));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+
+    mock.ctx.session.synthetic = undefined;
+    await expect(mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_no_synthetic', messageID: 'msg_no_synthetic', prompt: { text: 'hello' }, delivery: 'steer',
+    })).rejects.toThrow('blocked prompt');
+
+    const attempted = [];
+    mock.ctx.session.synthetic = async (notice) => {
+      attempted.push(notice);
+      throw new Error('synthetic unavailable');
+    };
+    await expect(mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_no_synthetic', messageID: 'msg_reject_synthetic', prompt: { text: 'hello' }, delivery: 'steer',
+    })).rejects.toThrow('blocked prompt');
+    expect(attempted).toHaveLength(1);
+    expect(attempted[0].metadata.hookNotice.status).toBe('blocked');
+  });
+
+  it('keeps hook notices out of context, compaction and generate messages while preserving SessionStart context', async () => {
+    configureCallback();
+    stubFetch((body) => (body.event === 'UserPromptSubmit' ? { additionalContext: 'policy context' } : {}));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    expect(mock.sessionHooks.get('generate')).toHaveLength(1);
+
+    const hookNotice = {
+      role: 'user',
+      content: [{ type: 'text', text: 'Hook failed' }],
+      metadata: { source: 'openchamber-hooks', hookNotice: { event: 'Stop', status: 'error', outcomes: [] } },
+    };
+    const startContext = {
+      role: 'user',
+      content: [{ type: 'text', text: 'session policy' }],
+      metadata: { source: 'openchamber-hooks', hook_event: 'SessionStart' },
+    };
+    const other = { role: 'user', content: [{ type: 'text', text: 'hello' }] };
+
+    const generateEvent = { sessionID: 'ses_filter', messages: [hookNotice, startContext, other] };
+    mock.sessionHooks.get('generate')[0](generateEvent);
+    expect(generateEvent.messages).toEqual([startContext, other]);
+
+    const compactionEvent = {
+      sessionID: 'ses_filter', agent: 'build', model: { providerID: 'anthropic', id: 'claude' }, messages: [hookNotice, other],
+    };
+    mock.sessionHooks.get('compaction')[0](compactionEvent);
+    expect(compactionEvent.messages).toEqual([other]);
+
+    const contextWithoutPending = { sessionID: 'ses_filter_plain', messages: [hookNotice, startContext, other] };
+    await mock.sessionHooks.get('context')[0](contextWithoutPending);
+    expect(contextWithoutPending.messages).toEqual([startContext, other]);
+
+    await mock.sessionHooks.get('prompt')[0]({
+      sessionID: 'ses_filter', messageID: 'msg_filter', prompt: { text: 'hello' }, delivery: 'steer',
+    });
+    mock.setSessionContext('ses_filter', [{ id: 'msg_filter', type: 'user', text: 'hello' }]);
+    const draft = { sessionID: 'ses_filter', messages: [other, hookNotice] };
+    await mock.sessionHooks.get('context')[0](draft);
+    expect(draft.messages).toEqual([{
+      role: 'user',
+      content: [{ type: 'text', text: 'hello' }, { type: 'text', text: 'policy context' }],
+    }]);
   });
 });

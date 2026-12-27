@@ -5,7 +5,7 @@ import type { HookEventName } from './events.js';
 import { HOOKS_EVENT_ROUTE } from './plugin.js';
 import { HookStorageError } from './runtime.js';
 import type { HookProject, HooksRuntime, HookScope } from './runtime.js';
-import type { HookRunResult, HookRunner } from './runner.js';
+import type { HookRunOutcome, HookRunResult, HookRunner } from './runner.js';
 import type { JsonValue } from '../magic-prompts/runtime.js';
 import type { Application, ExpressFactory, QueryValue, Request, RequestHandler } from '../shared/http-contracts.js';
 
@@ -133,13 +133,32 @@ const hookCallbackRequestSchema = z.object({
   inputIncomplete: z.boolean().optional(),
 });
 
+const callbackOutcome = (outcome: HookRunOutcome): HookRunOutcome => {
+  const sanitized: HookRunOutcome = {
+    hookId: outcome.hookId,
+    hookName: outcome.hookName,
+    scope: outcome.scope,
+    status: outcome.status,
+  };
+  if (outcome.exitCode !== undefined) sanitized.exitCode = outcome.exitCode;
+  if (outcome.timedOut !== undefined) sanitized.timedOut = outcome.timedOut;
+  if (outcome.reason !== undefined) sanitized.reason = outcome.reason;
+  return sanitized;
+};
+
+const callbackOutcomes = (result: HookRunResult): HookRunOutcome[] => (
+  Array.isArray(result.outcomes) ? result.outcomes.map(callbackOutcome) : []
+);
+
 const callbackResponse = (event: HookEventName, result: HookRunResult) => {
+  const outcomes = callbackOutcomes(result);
   switch (event) {
     case 'UserPromptSubmit':
       return {
         ran: result.ran,
         blocked: result.blocked,
         additionalContext: result.additionalContext,
+        outcomes,
       };
     case 'PreToolUse':
       return {
@@ -147,20 +166,23 @@ const callbackResponse = (event: HookEventName, result: HookRunResult) => {
         blocked: result.blocked,
         updatedInput: result.hasUpdatedInput ? result.updatedInput : undefined,
         additionalContext: result.additionalContext,
+        outcomes,
       };
     case 'SessionStart':
       return {
         ran: result.ran,
         additionalContext: result.additionalContext,
+        outcomes,
       };
     case 'PermissionRequest':
       return {
         ran: result.ran,
         effect: result.permission?.effect,
         message: result.permission?.message,
+        outcomes,
       };
     default:
-      return { ran: result.ran };
+      return { ran: result.ran, outcomes };
   }
 };
 
