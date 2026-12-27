@@ -1,0 +1,32 @@
+$ node scripts/check-changed.mjs --base "39b3bfa64cb8a92a48186c26ebb1e2e6e6b72bd7"
+Base 39b3bfa64; 107 changed source file(s).
+
+▶ i18n key parity
+11636 keys in each of 17 locales.
+
+▶ type-check
+$ node scripts/check-workspace.mjs && bun run --cwd packages/web type-check:server && bun run --cwd packages/electron type-check
+✓ No type errors in 7,749 files across 8 projects [155.76ms]
+$ node scripts/check-server-types.mjs
+$ node --check ./entry.mjs && node --check ./early-startup.mjs && node --check ./linux-window-blur-start.mjs && node --check ./main.mjs && node --check ./preload.cjs && node --check ./browser-panel-preload.cjs
+
+▶ lint
+@openchamber/mobile lint: Exited with code 0
+@openchamber/account-core lint: Exited with code 0
+@openchamber/sdk lint: Exited with code 0
+openchamber lint: Exited with code 0
+@openchamber/web lint: $ node scripts/check-server-types.mjs --lint
+@openchamber/web lint: Exited with code 0
+@openchamber/electron lint: Exited with code 0
+116 warning(s) in UI files this change does not touch. `bun run lint:ui` lists them.
+
+▶ dead code
+$ node scripts/dead-code.mjs
+
+▶ ratchet
+  No new findings.
+
+▶ file size
+  No file over the limit grew.
+
+✓ All checks passed.

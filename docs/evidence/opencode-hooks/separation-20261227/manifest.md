@@ -40,6 +40,19 @@ The feature's [interactive test](feature-acceptance.log) rejected the [initial r
 
 These checks target affected code on Linux. See [earlier broader suite results](../release-readiness-20261227/manifest.md#broader-suite) for unrelated web baseline failures. No native phone or macOS build was exercised.
 
+## Hosted mobile and web
+
+The [final quality check](feature-hosted-quality.log) includes this test. The [browser test](hosted.mjs) used fresh Chrome profiles against each of the packaged servers. It opened the sessions drawer and settings through touch at 390 × 844 on `/mobile.html`, then used the mouse at 1440 × 1050 on `/`. In each light and dark view it found the neighboring Plugins and Skills entries. [Feature results](feature-hosted.log) show the hook entry and the existing approved hook. [Recovery results](release-hosted.log) show that the entry is absent. Neither configuration file changed and navigation never invoked the hook.
+
+| View | Feature | Hook details | Recovery |
+| --- | --- | --- | --- |
+| Mobile light | [Settings](feature-mobile-light.png) | [Approved hook](feature-mobile-light-hook.png) | [Settings](release-mobile-light.png) |
+| Mobile dark | [Settings](feature-mobile-dark.png) | [Approved hook](feature-mobile-dark-hook.png) | [Settings](release-mobile-dark.png) |
+| Web light | [Settings](feature-web-light.png) | [Approved hook](feature-web-light-hook.png) | [Settings](release-web-light.png) |
+| Web dark | [Settings](feature-web-dark.png) | [Approved hook](feature-web-dark-hook.png) | [Settings](release-web-dark.png) |
+
+To repeat, use a fresh instance of the paired launcher below and run the same command with `hosted.mjs` in place of `release.mjs`. This test expects Google Chrome for Linux under `/opt/google/chrome`.
+
 ## Reproduce the paired run
 
 From each checkout root, set `proof` to the absolute path of this directory in the feature checkout. Set `image` to the absolute path of that checkout's AppImage and `socket` to the absolute Wayland display socket. Use a private file for the [launcher](start-release.mjs) output.

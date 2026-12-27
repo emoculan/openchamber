@@ -1,0 +1,5 @@
+PASS mobile-light Plugins and Skills present, Hooks visible false body rgb(253, 252, 250)
+PASS mobile-dark Plugins and Skills present, Hooks visible false body rgb(18, 15, 14)
+PASS web-light Plugins and Skills present, Hooks visible false body rgb(253, 252, 250)
+PASS web-dark Plugins and Skills present, Hooks visible false body rgb(18, 15, 14)
+PASS navigation left the approval and configuration unchanged without running any hook

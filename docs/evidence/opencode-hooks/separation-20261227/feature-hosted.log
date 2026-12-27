@@ -1,0 +1,9 @@
+PASS mobile-light Plugins and Skills present, Hooks visible true body rgb(253, 252, 250)
+PASS mobile-light hook settings show the existing approved hook
+PASS mobile-dark Plugins and Skills present, Hooks visible true body rgb(18, 15, 14)
+PASS mobile-dark hook settings show the existing approved hook
+PASS web-light Plugins and Skills present, Hooks visible true body rgb(253, 252, 250)
+PASS web-light hook settings show the existing approved hook
+PASS web-dark Plugins and Skills present, Hooks visible true body rgb(18, 15, 14)
+PASS web-dark hook settings show the existing approved hook
+PASS navigation left the approval and configuration unchanged without running any hook
