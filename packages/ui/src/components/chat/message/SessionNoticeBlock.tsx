@@ -108,6 +108,7 @@ export const SessionNoticeBlock: React.FC<{ notice: SessionNotice; blockId: stri
                 iconClassName: line.iconClass,
                 title: line.title,
                 truncateTitle: line.group === 'page',
+                tone: line.tone,
                 expandLabel: t('chat.sessionNotice.showDetails'),
                 collapseLabel: t('chat.sessionNotice.hideDetails'),
                 markdownVariant: 'assistant',

@@ -88,6 +88,30 @@ const cases: [string, Message][] = [
     ['page answer', synthetic('page', { source: 'openchamber-page-answer', title: 'Review', outcome: 'answered' }, '{"summary":"Approved"}')],
     ['lead answer', synthetic('lead', { openchamberLeadAnswer: { question: 'Which license?', answer: 'MIT' } })],
     ['lead handover', synthetic('lead', { source: 'openchamber-lead-handover', title: 'Review' })],
+    ['hook completed', synthetic('hook-completed', {
+        source: 'openchamber-hooks',
+        hookNotice: {
+            event: 'UserPromptSubmit',
+            status: 'ok',
+            outcomes: [{ hookId: 'h1', hookName: 'Prompt guard', scope: 'user', status: 'ok', exitCode: 0 }],
+        },
+    }, 'Ran 1 hook for UserPromptSubmit.\n\n- Event: UserPromptSubmit\n- Status: ok\n- Prompt guard (user) [h1]: ok; exit code 0')],
+    ['hook blocked', synthetic('hook-blocked', {
+        source: 'openchamber-hooks',
+        hookNotice: {
+            event: 'PreToolUse',
+            status: 'blocked',
+            outcomes: [{ hookId: 'h2', hookName: 'Tool guard', scope: 'project', status: 'blocked', exitCode: 2, reason: 'denied by policy' }],
+        },
+    }, 'Tool guard: blocked — denied by policy\n\n- Event: PreToolUse\n- Status: blocked\n- Tool guard (project) [h2]: blocked — denied by policy; exit code 2')],
+    ['hook failed', synthetic('hook-failed', {
+        source: 'openchamber-hooks',
+        hookNotice: {
+            event: 'Stop',
+            status: 'error',
+            outcomes: [{ hookId: 'h3', hookName: 'Slow hook', scope: 'user', status: 'error', timedOut: true, reason: 'Hook timed out after 500ms' }],
+        },
+    }, 'Slow hook: error — Hook timed out after 500ms\n\n- Event: Stop\n- Status: error\n- Slow hook (user) [h3]: error — Hook timed out after 500ms; timed out')],
     ['hidden record', { ...synthetic('hidden'), description: 'ACP embedded context' }],
 ];
 

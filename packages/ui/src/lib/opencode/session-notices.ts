@@ -96,6 +96,26 @@ const videoNoticeSchema = videoWakeSchema.omit({ source: true }).extend({
 
 export type VideoNotice = z.infer<typeof videoNoticeSchema>
 
+const hookNoticeOutcomeSchema = z.object({
+  hookId: z.string(),
+  hookName: z.string(),
+  scope: z.string(),
+  status: z.enum(["ok", "blocked", "error"]),
+  exitCode: z.number().optional(),
+  timedOut: z.boolean().optional(),
+  reason: z.string().optional(),
+})
+
+const hookNoticeSchema = z.object({
+  kind: z.literal("hook"),
+  event: z.string().min(1),
+  status: z.enum(["ok", "blocked", "error"]),
+  outcomes: z.array(hookNoticeOutcomeSchema),
+  text: z.string(),
+})
+
+export type HookNotice = z.infer<typeof hookNoticeSchema>
+
 export function savedVideoPaths(notice: VideoNotice): string[] {
   const saved = /Saved (?:video|(\d+) videos): (.+)\.$/m.exec(notice.text)
   if (!saved) return notice.path ? [notice.path] : []
@@ -115,6 +135,7 @@ export type SessionNotice =
   | LeadNotice
   | CodemodeNotice
   | VideoNotice
+  | HookNotice
 
 const HIDDEN_DESCRIPTIONS = new Set(["ACP embedded context"])
 
@@ -166,6 +187,22 @@ const readExtensionWaitWake = (text: string, metadata: Metadata): ExtensionWaitN
     if (type === "script") return { kind: "extension-wait", subject, outcome, summary, scriptMinutes: minutes, text }
   }
   return { kind: "extension-wait", subject, outcome, summary, text }
+}
+
+const hookNoticeWakeSchema = z.object({
+  source: z.literal("openchamber-hooks"),
+  hookNotice: z.object({
+    event: z.string().min(1),
+    status: z.enum(["ok", "blocked", "error"]),
+    outcomes: z.array(hookNoticeOutcomeSchema).default([]),
+  }),
+})
+
+const readHookNotice = (text: string, metadata: Metadata): HookNotice | undefined => {
+  const parsed = hookNoticeWakeSchema.safeParse(metadata)
+  if (!parsed.success) return undefined
+  const { event, status, outcomes } = parsed.data.hookNotice
+  return { kind: "hook", event, status, outcomes, text }
 }
 
 const pageAnswerWakeSchema = z.object({
@@ -358,6 +395,8 @@ export function readSessionNotice(message: Message): SessionNotice | undefined {
   }
   const lead = readLeadNotice(message.text, message.metadata ?? {})
   if (lead) return lead
+  const hook = readHookNotice(message.text, message.metadata ?? {})
+  if (hook) return hook
   const description = message.description?.trim()
   if (!description) return undefined
   const metadata = message.metadata ?? {}
@@ -394,6 +433,7 @@ const noticeSchema = z.discriminatedUnion("kind", [
   leadHandoverNoticeSchema,
   codemodeNoticeSchema,
   videoNoticeSchema,
+  hookNoticeSchema,
 ])
 
 const noticePartMetadataSchema = z.object({ [NOTICE_METADATA_KEY]: noticeSchema })

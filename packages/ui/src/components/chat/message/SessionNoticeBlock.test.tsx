@@ -12,7 +12,7 @@ import { ChatSurfaceProvider } from '@/components/chat/ChatSurfaceContext';
 import { I18nProvider } from '@/lib/i18n';
 import { useI18nStore } from '@/lib/i18n/store';
 import * as runtimeAuth from '@/lib/runtime-auth';
-import type { CodemodeNotice, PageAnswerNotice, PullRequestNotice, VideoNotice } from '@/lib/opencode/session-notices';
+import type { CodemodeNotice, HookNotice, PageAnswerNotice, PullRequestNotice, VideoNotice } from '@/lib/opencode/session-notices';
 import { SessionNoticeBlock } from './SessionNoticeBlock';
 
 const url = 'https://github.com/acme/app/pull/7';
@@ -268,6 +268,78 @@ describe('SessionNoticeBlock: background results', () => {
 
     await render({ kind: 'codemode', jobID: 'cm_1', state: 'completed', exitCode: 0, output: '', shell: { output: '' }, text: rawEnvelope });
     expect(host.querySelector('[aria-expanded]')).toBeNull();
+  });
+
+  test('renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail', async () => {
+    const outcome = { hookId: 'h1', hookName: 'Guard', scope: 'user', status: 'ok' as const };
+    const okNotice: HookNotice = {
+      kind: 'hook',
+      event: 'UserPromptSubmit',
+      status: 'ok',
+      outcomes: [outcome],
+      text: 'Ran 1 hook for UserPromptSubmit.\n\n- Event: UserPromptSubmit\n- Status: ok\n- Guard (user) [h1]: ok; exit code 0',
+    };
+    await act(async () => root.render(
+      <I18nProvider>
+        <SessionNoticeBlock notice={okNotice} blockId="notice:hook_ok" />
+      </I18nProvider>,
+    ));
+    const okRow = host.querySelector<HTMLElement>('[role="button"]');
+    expect(host.textContent).toContain('Hook completed: UserPromptSubmit');
+    expect(host.querySelector('use[href="#oc-command"]')).not.toBeNull();
+    expect(okRow?.className).not.toContain('status-error');
+    expect(okRow?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => okRow?.click());
+    expect(okRow?.getAttribute('aria-expanded')).toBe('true');
+    expect(host.textContent).toContain('Guard (user) [h1]: ok');
+
+    const blockedNotice: HookNotice = {
+      kind: 'hook',
+      event: 'PreToolUse',
+      status: 'blocked',
+      outcomes: [{ hookId: 'h2', hookName: 'Tool guard', scope: 'project', status: 'blocked', exitCode: 2, reason: 'denied by policy' }],
+      text: 'Tool guard: blocked — denied by policy\n\n- Event: PreToolUse\n- Status: blocked\n- Tool guard (project) [h2]: blocked — denied by policy; exit code 2',
+    };
+    await act(async () => root.render(
+      <I18nProvider>
+        <SessionNoticeBlock notice={blockedNotice} blockId="notice:hook_blocked" />
+      </I18nProvider>,
+    ));
+    const blockedRow = host.querySelector<HTMLElement>('[role="button"]');
+    expect(host.textContent).toContain('Hook blocked: PreToolUse');
+    expect(host.textContent).toContain('Tool guard: blocked — denied by policy');
+    expect(blockedRow?.className).toContain('border-[var(--status-error-border)]');
+    expect(blockedRow?.className).toContain('bg-[var(--status-error-background)]');
+    const title = blockedRow?.querySelector<HTMLElement>('span');
+    expect(title?.className).toContain('font-semibold');
+    expect(title?.getAttribute('style')).toContain('var(--status-error-text)');
+    expect(host.querySelector('use[href="#oc-error-warning"]')).not.toBeNull();
+
+    const errorNotice: HookNotice = {
+      kind: 'hook',
+      event: 'Stop',
+      status: 'error',
+      outcomes: [{ hookId: 'h3', hookName: 'Slow hook', scope: 'user', status: 'error', timedOut: true, reason: 'Hook timed out after 500ms' }],
+      text: 'Slow hook: error — Hook timed out after 500ms\n\n- Event: Stop\n- Status: error',
+    };
+    await act(async () => root.render(
+      <I18nProvider>
+        <SessionNoticeBlock notice={errorNotice} blockId="notice:hook_error" />
+      </I18nProvider>,
+    ));
+    expect(host.textContent).toContain('Hook failed: Stop');
+    expect(host.querySelector<HTMLElement>('[role="button"]')?.className).toContain('bg-[var(--status-error-background)]');
+
+    const previousLocale = useI18nStore.getState().locale;
+    try {
+      await act(async () => {
+        useI18nStore.getState().setLocale('tr');
+        await import('@/lib/i18n/messages/tr');
+      });
+      expect(host.textContent).toContain('Kanca başarısız oldu: Stop');
+    } finally {
+      await act(async () => useI18nStore.getState().setLocale(previousLocale));
+    }
   });
 
   test('labels the signal, killed reason and full output path in the selected language, keeping their values', async () => {

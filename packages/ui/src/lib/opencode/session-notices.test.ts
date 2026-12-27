@@ -80,6 +80,53 @@ describe("readSessionNotice: shown", () => {
     })
   })
 
+  describe("a hook notice", () => {
+    const outcome = { hookId: "h1", hookName: "Guard", scope: "user", status: "ok" as const, exitCode: 0 };
+    const hookMessage = (hookNotice: Metadata, text = "Hook details", description?: string) =>
+      synthetic(description, { source: "openchamber-hooks", hookNotice }, text);
+
+    test("reads an event's status and outcomes from metadata without needing a description", () => {
+      const text = "Hook blocked: UserPromptSubmit\n\n- Event: UserPromptSubmit\n- Status: blocked"
+      const message = hookMessage({
+        event: "UserPromptSubmit",
+        status: "blocked",
+        outcomes: [
+          outcome,
+          { hookId: "h2", hookName: "Slow hook", scope: "project", status: "error", timedOut: true, reason: "Hook timed out after 500ms" },
+        ],
+      }, text)
+      const notice = readSessionNotice(message)!
+      expect(notice).toEqual({
+        kind: "hook",
+        event: "UserPromptSubmit",
+        status: "blocked",
+        outcomes: [
+          outcome,
+          { hookId: "h2", hookName: "Slow hook", scope: "project", status: "error", timedOut: true, reason: "Hook timed out after 500ms" },
+        ],
+        text,
+      })
+      expect(readSessionNoticePart(sessionNoticePart(message, notice, "owner", "after"))).toEqual(notice)
+    })
+
+    test("drops unknown outcome fields and defaults missing outcomes to an empty list", () => {
+      expect(readSessionNotice(hookMessage({
+        event: "Stop",
+        status: "error",
+        outcomes: [{ ...outcome, stdout: "secret", command: "rm -rf" }],
+      }))).toEqual({ kind: "hook", event: "Stop", status: "error", outcomes: [outcome], text: "Hook details" })
+      expect(readSessionNotice(hookMessage({ event: "Stop", status: "error" }))).toEqual({
+        kind: "hook", event: "Stop", status: "error", outcomes: [], text: "Hook details",
+      })
+    })
+
+    test("leaves SessionStart context and unknown hook payloads to the usual notice rules", () => {
+      expect(readSessionNotice(synthetic(undefined, { source: "openchamber-hooks", hook_event: "SessionStart" }, "policy"))).toBeUndefined()
+      expect(readSessionNotice(hookMessage({ event: "Stop", status: "blocked" }, "detail", "Hook blocked: Stop"))?.kind).toBe("hook")
+      expect(readSessionNotice(hookMessage({ event: "Stop", status: "paused" }, "detail", "Hook blocked: Stop"))?.kind).toBe("plugin")
+    })
+  })
+
   test("a restart", () => {
     expect(readSessionNotice(synthetic("Continuing after restart", { notice: "restart" }))?.kind).toBe("restart")
   })

@@ -27,6 +27,15 @@ const hook = (overrides = {}) => ({
   ...overrides,
 });
 
+const okOutcome = (overrides = {}) => ({
+  hookId: 'h1',
+  hookName: 'Guard',
+  scope: 'global',
+  status: 'ok',
+  exitCode: 0,
+  ...overrides,
+});
+
 const createFixture = async () => {
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-hooks-routes-'));
   temporaryDirectories.push(tempRoot);
@@ -192,7 +201,7 @@ describe('hooks routes', () => {
       .send({ event: 'PreToolUse', directory: 'relative/repo', data: { tool_name: 'bash' } }).expect(400);
     expect(fixture.runner.run).not.toHaveBeenCalled();
     const run = await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret').send(body).expect(200);
-    expect(run.body).toEqual({ ran: 1 });
+    expect(run.body).toEqual({ ran: 1, outcomes: [okOutcome()] });
     expect(fixture.runner.run).toHaveBeenCalledTimes(1);
     expect(fixture.runner.run.mock.calls[0][0]).toEqual([{ scope: 'global', hook: hook() }]);
     expect(fixture.runner.run.mock.calls[0][1]).toEqual({
@@ -227,7 +236,7 @@ describe('hooks routes', () => {
         inputIncomplete: true,
       })
       .expect(200);
-    expect(response.body).toEqual({ ran: 1, blocked: { reason: 'incomplete input' } });
+    expect(response.body).toEqual({ ran: 1, blocked: { reason: 'incomplete input' }, outcomes: [okOutcome()] });
     expect(fixture.runner.run.mock.calls[0][1].inputIncomplete).toBe(true);
   });
 
@@ -245,7 +254,7 @@ describe('hooks routes', () => {
         inputIncomplete: true,
       })
       .expect(200);
-    expect(response.body).toEqual({ ran: 1 });
+    expect(response.body).toEqual({ ran: 1, outcomes: [okOutcome()] });
     expect(fixture.runner.run.mock.calls[0][1].inputIncomplete).toBe(true);
   });
 
@@ -262,7 +271,13 @@ describe('hooks routes', () => {
       .set('Authorization', 'Bearer secret')
       .send({ event: 'PreToolUse', directory: fixture.repo, data: { tool_name: 'bash' } })
       .expect(200);
-    expect(tool.body).toEqual({ ran: 1, blocked: { reason: 'no' }, updatedInput: { safe: true }, additionalContext: 'tool context' });
+    expect(tool.body).toEqual({
+      ran: 1,
+      blocked: { reason: 'no' },
+      updatedInput: { safe: true },
+      additionalContext: 'tool context',
+      outcomes: [okOutcome({ hookId: 'p1', scope: 'project' })],
+    });
     expect(fixture.runner.run.mock.calls[0][0]).toEqual([{ scope: 'project', hook: hook({ id: 'p1' }) }]);
 
     fixture.setRunnerResult(() => ({ permission: { effect: 'deny', message: 'nope' } }));
@@ -271,7 +286,7 @@ describe('hooks routes', () => {
       .set('Authorization', 'Bearer secret')
       .send({ event: 'PermissionRequest', directory: fixture.repo, data: { action: 'bash', effect: 'ask' } })
       .expect(200);
-    expect(permission.body).toEqual({ ran: 1, effect: 'deny', message: 'nope' });
+    expect(permission.body).toEqual({ ran: 1, effect: 'deny', message: 'nope', outcomes: [okOutcome({ hookId: 'p1', scope: 'project' })] });
 
     fixture.setRunnerResult(() => ({ blocked: { reason: 'prompt no' }, additionalContext: 'extra' }));
     const prompt = await request(fixture.app)
@@ -279,7 +294,12 @@ describe('hooks routes', () => {
       .set('Authorization', 'Bearer secret')
       .send({ event: 'UserPromptSubmit', directory: fixture.repo, data: { prompt: 'hi' } })
       .expect(200);
-    expect(prompt.body).toEqual({ ran: 1, blocked: { reason: 'prompt no' }, additionalContext: 'extra' });
+    expect(prompt.body).toEqual({
+      ran: 1,
+      blocked: { reason: 'prompt no' },
+      additionalContext: 'extra',
+      outcomes: [okOutcome({ hookId: 'p1', scope: 'project' })],
+    });
 
     fixture.setRunnerResult(() => ({ additionalContext: 'session context' }));
     const sessionStart = await request(fixture.app)
@@ -287,7 +307,11 @@ describe('hooks routes', () => {
       .set('Authorization', 'Bearer secret')
       .send({ event: 'SessionStart', directory: fixture.repo, data: { agent: 'build' } })
       .expect(200);
-    expect(sessionStart.body).toEqual({ ran: 1, additionalContext: 'session context' });
+    expect(sessionStart.body).toEqual({
+      ran: 1,
+      additionalContext: 'session context',
+      outcomes: [okOutcome({ hookId: 'p1', scope: 'project' })],
+    });
 
     fixture.setRunnerResult(() => ({}));
     const stop = await request(fixture.app)
@@ -295,7 +319,7 @@ describe('hooks routes', () => {
       .set('Authorization', 'Bearer secret')
       .send({ event: 'PostToolUse', directory: fixture.repo, data: { tool_name: 'bash' } })
       .expect(200);
-    expect(stop.body).toEqual({ ran: 1 });
+    expect(stop.body).toEqual({ ran: 1, outcomes: [okOutcome({ hookId: 'p1', scope: 'project' })] });
 
     fixture.runner.run.mockRejectedValueOnce(new Error('unexpected'));
     const failed = await request(fixture.app)
@@ -304,5 +328,67 @@ describe('hooks routes', () => {
       .send({ event: 'PostToolUse', directory: fixture.repo, data: {} })
       .expect(500);
     expect(failed.body).toEqual({ error: 'Hook evaluation failed' });
+  });
+
+  it('sanitizes hook outcomes and keeps optional failure fields', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+
+    fixture.setRunnerResult(() => ({
+      outcomes: [
+        {
+          hookId: 'h1',
+          hookName: 'Guard',
+          scope: 'global',
+          status: 'error',
+          exitCode: 2,
+          timedOut: true,
+          reason: 'timed out',
+          command: 'should not leak',
+          stdout: 'secret output',
+        },
+        {
+          hookId: 'h2',
+          hookName: 'Blocked guard',
+          scope: 'project',
+          status: 'blocked',
+          reason: 'denied by policy',
+        },
+      ],
+    }));
+    const response = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'PostToolUse', directory: fixture.repo, data: { tool_name: 'bash' } })
+      .expect(200);
+    expect(response.body).toEqual({
+      ran: 1,
+      outcomes: [
+        {
+          hookId: 'h1',
+          hookName: 'Guard',
+          scope: 'global',
+          status: 'error',
+          exitCode: 2,
+          timedOut: true,
+          reason: 'timed out',
+        },
+        {
+          hookId: 'h2',
+          hookName: 'Blocked guard',
+          scope: 'project',
+          status: 'blocked',
+          reason: 'denied by policy',
+        },
+      ],
+    });
+
+    fixture.setRunnerResult(() => ({ outcomes: 'not-an-array' }));
+    const fallback = await request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'Stop', directory: fixture.repo, data: {} })
+      .expect(200);
+    expect(fallback.body).toEqual({ ran: 1, outcomes: [] });
   });
 });
