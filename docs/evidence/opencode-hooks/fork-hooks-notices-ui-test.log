@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+src/components/chat/message/SessionNoticeBlock.test.tsx:
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+
+ 61 pass
+ 0 fail
+ 6547 expect() calls
+Ran 61 tests across 3 files. [1321.00ms]
