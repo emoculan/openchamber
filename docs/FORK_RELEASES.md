@@ -43,7 +43,7 @@ A local Linux x64 AppImage can be built from a clean `fork/release` checkout wit
 
 ```bash
 cd packages/electron
-export VERSION=2.12.0 OPENCHAMBER_TARGET_ARCH=x64
+export VERSION=2.12.1 OPENCHAMBER_TARGET_ARCH=x64
 bun run build:web-assets
 bun run prepare:opencode-server
 bun run verify:opencode-server
