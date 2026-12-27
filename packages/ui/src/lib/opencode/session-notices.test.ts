@@ -109,6 +109,15 @@ describe("readSessionNotice: shown", () => {
       expect(readSessionNoticePart(sessionNoticePart(message, notice, "owner", "after"))).toEqual(notice)
     })
 
+    test("keeps a warning-only hook notice through Activity without requiring a new status enum", () => {
+      const message = hookMessage({ event: "UserPromptSubmit", status: "error", warning: true,
+        outcomes: [{ ...outcome, status: "error", warning: true, reason: "optional dependency failed" }] });
+      const notice = readSessionNotice(message)!;
+      expect(notice).toEqual({ kind: "hook", event: "UserPromptSubmit", status: "error", warning: true,
+        outcomes: [{ ...outcome, status: "error", warning: true, reason: "optional dependency failed" }], text: "Hook details" });
+      expect(readSessionNoticePart(sessionNoticePart(message, notice, "owner", "after"))).toEqual(notice);
+    });
+
     test("drops unknown outcome fields and defaults missing outcomes to an empty list", () => {
       expect(readSessionNotice(hookMessage({
         event: "Stop",

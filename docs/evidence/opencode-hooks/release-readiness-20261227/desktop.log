@@ -1,0 +1,12 @@
+PASS isolated project and two fingerprint approvals
+PASS localized notification for a new pending request
+PASS Turkish input, reason, directory and one-time choices
+PASS rejection: tool error, blocked notice, no PostToolUse
+PASS fresh form, one explicit grant, expected path, exactly one PostToolUse, no pending form or dock
+PASS localized notification for a new pending request
+PASS Turkish input, reason, directory and one-time choices
+PASS identical arguments in a new session still require approval
+PASS unanswered tool call expired, no matching pending form or execution, elapsed from prompt (seconds): 120
+PASS localized notification for a new pending request
+PASS Turkish input, reason, directory and one-time choices
+PASS dismissal left the new call blocked

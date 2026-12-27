@@ -1,0 +1,8 @@
+Observed local command results, 2026-12-27 UTC. Aggregates and status only; no memory content or IDs.
+
+GET /health: HTTP 200, healthy, database connected.
+GET /session-memory/v1/status: HTTP 200, x-hindsight-session-memory=no-llm-v1 verified, healthy, database connected.
+Authorized new-project recall diagnostic: wrapper exit 0, scope approved true, canonical root match true, local service verified true; verified-policy response HTTP 404.
+Authorized single explicit branch decision retain: wrapper exit 0, retained true, new project bank true, deterministic document ID present; synchronous acknowledgment checked by wrapper.
+Read-only exact-key verification: wrapper exit 0, one hit, exactly one fixed-text match, new project bank true.
+No legacy-bank writes, server restart, automatic session retention, or provider call in this verification.

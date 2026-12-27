@@ -27,6 +27,8 @@ if (mode === "record") {
   process.exit(2);
 } else if (mode === "block") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: arg || "json blocked" }));
+} else if (mode === "lock") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { lockInput: true } }));
 } else if (mode === "ask-tool") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "needs consent" } }));
 } else if (mode === "deny-tool") {
@@ -34,6 +36,17 @@ if (mode === "record") {
 } else if (mode === "update") {
   const input = payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : {};
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", updatedInput: { ...input, changed: true } } }));
+} else if (mode === "warning") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: arg || "optional dependency failed" } }));
+} else if (mode === "warning-deny") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed", decision: "deny", permissionDecisionReason: "guard denied" } }));
+} else if (mode === "warning-ask") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed", permissionDecision: "ask", permissionDecisionReason: "needs consent" } }));
+} else if (mode === "warning-fail") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed" } }));
+  process.exit(3);
+} else if (mode === "warning-truncated") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "x".repeat(70_000) } }));
 } else if (mode === "context") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: arg || "extra context" } }));
 } else if (mode === "tool-context") {
@@ -90,6 +103,72 @@ const createFixture = async () => {
 };
 
 describe('hook runner', () => {
+  it.each(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'PreCompact', 'SessionStart', 'Interrupt', 'SessionEnd', 'Stop', 'ModelRequest', 'ModelResolve'])('records a warning and continues for %s without model context', async (event) => {
+    const { directory, runner } = await createFixture();
+    const record = path.join(directory, 'later.json');
+    const result = await runner.run([
+      eventHook({ event, command: 'warning' }),
+      eventHook({ id: 'later', event, command: `record|${record}` }),
+    ], { event, directory, workingDirectory: directory, data: { tool_name: 'shell', effect: 'ask' } });
+    expect(result.outcomes).toMatchObject([{ status: 'error', warning: true, exitCode: 0, reason: 'optional dependency failed' }, { hookId: 'later', status: 'ok' }]);
+    expect(result.blocked).toBeUndefined();
+    expect(result.permission).toBeUndefined();
+    expect(result.additionalContext).toBeUndefined();
+    expect(JSON.parse(await fs.readFile(record, 'utf8')).payload.hook_id).toBe('later');
+  });
+
+  it('does not let a warning hide the same guard or a later guard', async () => {
+    const { directory, runner } = await createFixture();
+    const input = { event: 'PreToolUse', directory, workingDirectory: directory, data: { tool_name: 'shell' } };
+    for (const [command, reason] of [['warning-deny', 'guard denied'], ['warning-ask', 'needs consent']]) {
+      const result = await runner.run([eventHook({ command })], input);
+      expect(result.blocked).toEqual({ reason });
+      expect(result.outcomes[0]).toMatchObject({ status: 'blocked', reason });
+      expect(result.outcomes[0]).not.toHaveProperty('warning');
+    }
+    const later = await runner.run([eventHook({ command: 'warning' }), eventHook({ id: 'later', command: 'deny-tool|later denied' })], input);
+    expect(later.blocked).toEqual({ reason: 'later denied' });
+    expect(later.outcomes).toMatchObject([{ warning: true }, { status: 'blocked', reason: 'later denied' }]);
+    const permission = await runner.run([eventHook({ event: 'PermissionRequest', command: 'warning-deny' })], { ...input, event: 'PermissionRequest', data: { action: 'shell', effect: 'ask' } });
+    expect(permission.permission?.effect).toBe('deny');
+    expect(permission.outcomes[0]).toMatchObject({ status: 'blocked' });
+    expect(permission.outcomes[0]).not.toHaveProperty('warning');
+    const deferred = await runner.run([eventHook({ command: 'warning-ask' }), eventHook({ id: 'later', command: 'deny-tool|later denied' })], {
+      ...input, sessionID: 's', data: { tool_name: 'shell', tool_use_id: 't' },
+    });
+    expect(deferred.blocked).toEqual({ reason: 'later denied' });
+    expect(deferred.outcomes).toMatchObject([{ warning: true }, { status: 'blocked' }]);
+  });
+
+  it('does not mistake process failures, truncated output or blank warnings for a non-blocking warning', async () => {
+    const { directory, runner } = await createFixture();
+    const input = { event: 'UserPromptSubmit', directory, workingDirectory: directory, data: {} };
+    for (const command of ['warning-fail', 'warning-truncated', 'invalid']) {
+      const result = await runner.run([eventHook({ event: input.event, command })], input);
+      expect(result.blocked).toBeDefined();
+      expect(result.outcomes[0]).toMatchObject({ status: 'error' });
+      expect(result.outcomes[0]).not.toHaveProperty('warning');
+    }
+    const blank = await runner.run([eventHook({ event: input.event, command: 'warning|  ' })], input);
+    expect(blank.outcomes[0]).toMatchObject({ status: 'ok' });
+    expect(blank.outcomes[0]).not.toHaveProperty('warning');
+  });
+
+  it('blocks a later replacement of an input locked by a policy', async () => {
+    const { directory, runner } = await createFixture();
+    const result = await runner.run([eventHook({ command: 'lock' }), eventHook({ id: 'next', command: 'update' })],
+      { event: 'PreToolUse', directory, workingDirectory: directory, data: { tool_name: 'shell' } });
+    expect(result.blocked?.reason).toContain('protected tool input');
+  });
+  it('keeps consent blocked for older clients and lets later guards veto it', async () => {
+    const { directory, runner } = await createFixture();
+    const input = { event: 'PreToolUse', directory, workingDirectory: directory, sessionID: 's',
+      data: { tool_name: 'shell', tool_use_id: 't', tool_input: { command: 'git push' } } };
+    const ask = eventHook({ command: 'ask-tool' });
+    expect((await runner.run([ask], input)).blocked).toEqual({ reason: 'needs consent', requiresApproval: true });
+    expect((await runner.run([ask, eventHook({ id: 'later', command: 'deny-tool' })], input)).blocked)
+      .toEqual({ reason: 'tool denied' });
+  });
   it.each(['ask-tool', 'fail', 'sleep'])('does not proceed when a tool guard returns %s', async (command) => {
     const { directory, runner } = await createFixture();
     const result = await runner.run([

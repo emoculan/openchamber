@@ -155,7 +155,6 @@ export const SETTINGS_PAGE_METADATA: readonly SettingsPageMeta[] = [
     title: 'Hooks',
     group: 'opencode',
     kind: 'single',
-    description: 'Run commands on OpenCode events.',
     keywords: ['hook', 'hooks', 'command', 'script', 'automation', 'guardrail', 'prompt', 'tool', 'permission', 'session'],
     isAvailable: (ctx) => !ctx.isVSCode,
   },

@@ -1,0 +1,57 @@
+bun test v1.5.0 (9749a871a)
+
+src/components/chat/message/SessionNoticeBlock.test.tsx:
+(pass) SessionNoticeBlock: a pull request wake > reads as one line of what changed, without the envelope or a way to expand it [31.85ms]
+(pass) SessionNoticeBlock: a pull request wake > a click in the mini chat opens the pull request in the browser [4.45ms]
+(pass) SessionNoticeBlock: a pull request wake > a modified click keeps the browser's own meaning [2.94ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > an answer reads as the page and the choice, folded, without the envelope [4.94ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > a declined page is one line with nothing to expand [2.44ms]
+(pass) SessionNoticeBlock: background results > completed video results start folded, while errors and cancellations never mount a player [49.72ms]
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) SessionNoticeBlock: background results > renders completed, non-zero exit, failed, stopped, and empty script notices with clear status [51.03ms]
+(pass) SessionNoticeBlock: background results > renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail [78.67ms]
+(pass) SessionNoticeBlock: background results > shows an optional hook warning as a warning-colored expandable row [11.95ms]
+(pass) SessionNoticeBlock: background results > labels the signal, killed reason and full output path in the selected language, keeping their values [45.69ms]
+
+ 10 pass
+ 0 fail
+ 67 expect() calls
+Ran 10 tests across 1 file. [615.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/components/chat/message/SessionNoticeBlock.test.tsx:
+(pass) SessionNoticeBlock: a pull request wake > reads as one line of what changed, without the envelope or a way to expand it [29.18ms]
+(pass) SessionNoticeBlock: a pull request wake > a click in the mini chat opens the pull request in the browser [4.38ms]
+(pass) SessionNoticeBlock: a pull request wake > a modified click keeps the browser's own meaning [2.38ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > an answer reads as the page and the choice, folded, without the envelope [3.87ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > a declined page is one line with nothing to expand [1.73ms]
+(pass) SessionNoticeBlock: background results > completed video results start folded, while errors and cancellations never mount a player [47.52ms]
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) SessionNoticeBlock: background results > renders completed, non-zero exit, failed, stopped, and empty script notices with clear status [50.70ms]
+(pass) SessionNoticeBlock: background results > renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail [72.56ms]
+(pass) SessionNoticeBlock: background results > shows an optional hook warning as a warning-colored expandable row [7.58ms]
+(pass) SessionNoticeBlock: background results > labels the signal, killed reason and full output path in the selected language, keeping their values [54.90ms]
+
+ 10 pass
+ 0 fail
+ 67 expect() calls
+Ran 10 tests across 1 file. [601.00ms]
+bun test v1.5.0 (9749a871a)
+
+src/components/chat/message/SessionNoticeBlock.test.tsx:
+(pass) SessionNoticeBlock: a pull request wake > reads as one line of what changed, without the envelope or a way to expand it [33.44ms]
+(pass) SessionNoticeBlock: a pull request wake > a click in the mini chat opens the pull request in the browser [4.24ms]
+(pass) SessionNoticeBlock: a pull request wake > a modified click keeps the browser's own meaning [2.55ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > an answer reads as the page and the choice, folded, without the envelope [4.02ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > a declined page is one line with nothing to expand [1.68ms]
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) SessionNoticeBlock: background results > completed video results start folded, while errors and cancellations never mount a player [116.43ms]
+(pass) SessionNoticeBlock: background results > renders completed, non-zero exit, failed, stopped, and empty script notices with clear status [7.95ms]
+(pass) SessionNoticeBlock: background results > renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail [71.78ms]
+(pass) SessionNoticeBlock: background results > shows an optional hook warning as a warning-colored expandable row [8.56ms]
+(pass) SessionNoticeBlock: background results > labels the signal, killed reason and full output path in the selected language, keeping their values [43.29ms]
+
+ 10 pass
+ 0 fail
+ 67 expect() calls
+Ran 10 tests across 1 file. [621.00ms]

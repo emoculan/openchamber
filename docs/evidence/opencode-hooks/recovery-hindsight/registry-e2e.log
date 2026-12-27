@@ -1,0 +1,9 @@
+fixture subprocess PID 86208
+OpenCode location initial registry approved_project 200 record count 0
+OpenCode location initial registry outside_project 200 record count 0
+MCP child CWD labels ['outside_project', 'approved_project'] actual tools/list [['hindsight_recall', 'hindsight_retain'], ['hindsight_recall', 'hindsight_retain']]
+OpenCode location settled registry approved_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+OpenCode location settled registry outside_project 200 [{'name': 'hindsight', 'status': {'status': 'connected'}}]
+MCP fixture results recall sentinel PASS, synchronous retain acknowledgment PASS, no_memory rejection PASS, outside path rejection PASS, unauthorized legacy rejection PASS
+Recorded fake-only HTTP operations ['status', 'recall', 'status', 'retain']
+fixture subprocess terminated 86208 143

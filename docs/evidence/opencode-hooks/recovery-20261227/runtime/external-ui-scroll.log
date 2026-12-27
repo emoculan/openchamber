@@ -1,0 +1,8 @@
+Final AppImage SHA256 2ddd30b24afe01438aee8d7fce7e96ff1e6a6c8e2a5f0c77da28eb82fe18554e
+Isolated external OpenCode 2.6.7 service, fixture provider and AppImage session; no private user data.
+Read-only React fiber inspection: raw renderedMessages and native timeline rows both include the two ungrouped notices in chronological order before the user message (SessionStart and UserPromptSubmit). No projection omission.
+Actual wheel input against isolated CDP page (script scroll-fixture.mjs): 8 events, deltaY=-1100, pointer x550 y350, 200 ms apart; settled 1.3 s then another 1.3 s.
+Before: scrollTop 3683.333251953125, scrollHeight 4429, clientHeight 745, mounted Stop notice y558; warning/SessionStart absent from virtualized DOM.
+After wheel: scrollTop 0, scrollHeight 4263, clientHeight 745, mounted Hook completed: SessionStart y96; Hook warning: UserPromptSubmit y136; both visible.
+Settled: scrollTop 0, scrollHeight 4263, clientHeight 745, both notices at the same positions and labels.
+Result: PASS. Earlier script-based scroll assignment was followed by initial end pinning; normal user wheel input engages upward scroll and mounts the earlier virtualized rows. No source change required.

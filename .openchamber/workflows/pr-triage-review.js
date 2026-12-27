@@ -9,11 +9,9 @@ export const meta = {
 // prs narrows the run to those PRs; skip leaves out PR numbers or author logins;
 // include puts non-draft PRs the maintainer picked in the review pool;
 // sweep is a ready sweep answer, corrected by hand, that replaces the sweep agent.
-// Agree the models with the maintainer before the run.
 const REPO = 'openchamber/openchamber';
 const SKILL = '.agents/skills/triage-prs/SKILL.md';
-const SOL = 'openai/gpt-6.1-sol';
-const models = { sweep: SOL, review: SOL, report: SOL, ...(args.models || {}) };
+const models = args.models ?? {};
 const onlyPrs = Array.isArray(args.prs) ? args.prs.map(Number) : [];
 const skip = Array.isArray(args.skip) ? args.skip.map(String) : [];
 const include = Array.isArray(args.include) ? args.include.map(Number) : [];
@@ -234,7 +232,7 @@ const reportPath = `docs/personal/pr-triage/pr-triage-${date}-report.md`;
 const report = await agent(`Write the PR triage report for the maintainer to ${reportPath}, in Ukrainian, from the data below only: do not review the PRs again. Read the "Report format" and "Standing decisions" parts of ${SKILL} and the communication-style skill first. The file is personal and gitignored: do not commit it.
 
 Layout, in this order:
-1. A first line with the date (${date}), the open total, how many were reviewed, and the review model (${models.review}).
+1. A first line with the date (${date}), the open total, how many were reviewed, and the review model (${models.review ?? 'configured default'}).
 2. "Продуктові рішення": every verdict with a non-empty productQuestion, whatever its verdict.
 3. "Мерджимо як є": MERGE verdicts.
 4. "Доробляємо самі": MERGE-THEN-FIX, then PUSH-BACK (say for each PUSH-BACK that the list can also go back to the author).

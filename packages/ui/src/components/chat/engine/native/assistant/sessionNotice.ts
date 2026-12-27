@@ -10,7 +10,7 @@ import { el, iconElement, islandHost, syncAttribute, syncChildren, syncClass, sy
 import type { I18nValue, NativeContext } from '../types';
 import { mountSessionNoticeDetails } from './sessionNoticeDetails';
 import { getReasoningSummary, REASONING_TITLE_CLASS } from '../../../message/parts/reasoningPresentation';
-import { SESSION_NOTICE_ERROR_ROW_CLASS, SESSION_NOTICE_ROW_TEXT_CLASS, sessionNoticeLine, type SessionNoticeLine } from '../../../message/sessionNoticePresentation';
+import { SESSION_NOTICE_ERROR_ROW_CLASS, SESSION_NOTICE_WARNING_ROW_CLASS, SESSION_NOTICE_ROW_TEXT_CLASS, sessionNoticeLine, type SessionNoticeLine } from '../../../message/sessionNoticePresentation';
 
 const rowText = SESSION_NOTICE_ROW_TEXT_CLASS;
 const descriptionText = 'min-w-0 truncate';
@@ -100,7 +100,7 @@ function createDisclosure(blockId: string, truncateTitle: boolean) {
     element.append(button);
 
     let expanded = false;
-    let errorTone = false;
+    let tone: 'error' | 'warning' | undefined;
     let text: string | undefined;
     let video: Extract<SessionNoticeLine, { mode: 'folded' }>['video'];
     let summary = '';
@@ -108,9 +108,10 @@ function createDisclosure(blockId: string, truncateTitle: boolean) {
     let body: ReturnType<typeof buildBody> | undefined;
 
     function paintDisclosure() {
-        syncClass(button, cn('group/tool flex gap-1.5 pe-2 ps-px py-1.5 sm:py-1 rounded-xl cursor-pointer items-center', errorTone && SESSION_NOTICE_ERROR_ROW_CLASS));
-        syncClass(title, cn(REASONING_TITLE_CLASS, errorTone && 'font-semibold', truncateTitle && !expanded && descriptionText));
-        const textColor = errorTone ? 'var(--status-error-text)' : 'var(--tools-description)';
+        syncClass(button, cn('group/tool flex gap-1.5 pe-2 ps-px py-1.5 sm:py-1 rounded-xl cursor-pointer items-center',
+            tone === 'error' && SESSION_NOTICE_ERROR_ROW_CLASS, tone === 'warning' && SESSION_NOTICE_WARNING_ROW_CLASS));
+        syncClass(title, cn(REASONING_TITLE_CLASS, tone && 'font-semibold', truncateTitle && !expanded && descriptionText));
+        const textColor = tone === 'error' ? 'var(--status-error-text)' : tone === 'warning' ? 'var(--status-warning-text)' : 'var(--tools-description)';
         title.style.color = textColor;
         summaryBox.style.color = textColor;
         excerpt.style.color = textColor;
@@ -241,7 +242,7 @@ function createDisclosure(blockId: string, truncateTitle: boolean) {
             }
             syncText(title, line.title);
             if (truncateTitle) syncAttribute(title, 'title', line.title);
-            errorTone = line.tone === 'error';
+            tone = line.tone;
             syncIcon(icon, line.icon, cn(iconSize, line.iconClass));
             paintDisclosure();
         },

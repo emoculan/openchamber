@@ -1,0 +1,102 @@
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/lib/opencode/session-notices.test.ts:
+(pass) readSessionNotice: shown > video reports retain their owner and state through a folded tool part without exposing the wrapper [7.02ms]
+(pass) readSessionNotice: shown > an answer from a lead's digest and a hand-over read from their metadata, with or without a description [1.96ms]
+(pass) readSessionNotice: shown > a move reads the new working folder from the text [0.52ms]
+(pass) readSessionNotice: shown > a plugin's notice reads its description as it is [6.54ms]
+(pass) readSessionNotice: shown > a hook notice > reads an event's status and outcomes from metadata without needing a description [1.60ms]
+(pass) readSessionNotice: shown > a hook notice > keeps a warning-only hook notice through Activity without requiring a new status enum [0.30ms]
+(pass) readSessionNotice: shown > a hook notice > drops unknown outcome fields and defaults missing outcomes to an empty list [0.24ms]
+(pass) readSessionNotice: shown > a hook notice > leaves SessionStart context and unknown hook payloads to the usual notice rules [0.73ms]
+(pass) readSessionNotice: shown > a restart [0.25ms]
+(pass) readSessionNotice: shown > a pull request wake > reads what changed from the metadata and the number from the envelope [0.27ms]
+(pass) readSessionNotice: shown > a pull request wake > a message written before the names were in the metadata reads without them [0.31ms]
+(pass) readSessionNotice: shown > a pull request wake > keeps a merge queue removal structured in Activity with or without a reason [1.73ms]
+(pass) readSessionNotice: shown > a pull request wake > a wait ended because the pull request could not be read is a pull request row [0.29ms]
+(pass) readSessionNotice: shown > a pull request wake > an event this build does not know stays a plain notice [0.40ms]
+(pass) readSessionNotice: shown > an extension wait's wake > reads the wait's name and the whole report, and survives as an Activity row [1.14ms]
+(pass) readSessionNotice: shown > an extension wait's wake > marks the built-in timer by its minutes, so the row names it in the user's language [0.38ms]
+(pass) readSessionNotice: shown > an extension wait's wake > marks the built-in script by its minutes, and keeps what the script returned [0.20ms]
+(pass) readSessionNotice: shown > an extension wait's wake > an outcome this build does not know stays a plain notice [0.17ms]
+(pass) readSessionNotice: shown > a !command that could not start [0.12ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > unwraps shell-like JSON output with real newlines and round-trips through Activity [3.45ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > preserves non-zero exitCode, signal, or killed when the script job itself completed [1.50ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > keeps signal, killed reason and full output path as data, without app labels, through Activity [0.59ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > pretty-prints non-shell JSON objects and arrays instead of treating them as shell results [2.38ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > keeps extra fields alongside multiline output and trailing logs [0.73ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > preserves newlines in plain text, error, and cancelled notices, and handles empty bodies and backticks [0.75ms]
+(pass) readSessionNotice: shown > a background Code Mode script result > falls back to a plain plugin notice when codemode metadata is incomplete [1.15ms]
+(pass) readSessionNotice: hidden > a message without a description, or an empty one [0.11ms]
+(pass) readSessionNotice: hidden > the rest about the session's instructions [0.53ms]
+(pass) readSessionNotice: hidden > composer context [1.25ms]
+(pass) readSessionNotice: hidden > a subagent report and a dispatched session's result [0.74ms]
+(pass) readSessionNotice: hidden > a background command's completion [0.48ms]
+(pass) readSessionNotice: hidden > the notes that the user stopped a subagent or a command [1.38ms]
+(pass) readSessionNotice: hidden > ACP embedded context [0.18ms]
+(pass) sessionNoticePart > round-trips the notice through the Activity row [1.03ms]
+
+packages/ui/src/components/chat/message/SessionNoticeBlock.test.tsx:
+(pass) SessionNoticeBlock: a pull request wake > reads as one line of what changed, without the envelope or a way to expand it [75.54ms]
+(pass) SessionNoticeBlock: a pull request wake > a click in the mini chat opens the pull request in the browser [12.99ms]
+(pass) SessionNoticeBlock: a pull request wake > a modified click keeps the browser's own meaning [9.22ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > an answer reads as the page and the choice, folded, without the envelope [14.39ms]
+(pass) SessionNoticeBlock: the answer to a page shown with answerLater > a declined page is one line with nothing to expand [6.00ms]
+Warning: KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.
+(pass) SessionNoticeBlock: background results > completed video results start folded, while errors and cancellations never mount a player [243.15ms]
+(pass) SessionNoticeBlock: background results > renders completed, non-zero exit, failed, stopped, and empty script notices with clear status [13.34ms]
+(pass) SessionNoticeBlock: background results > renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail [77.79ms]
+(pass) SessionNoticeBlock: background results > shows an optional hook warning as a warning-colored expandable row [18.62ms]
+(pass) SessionNoticeBlock: background results > labels the signal, killed reason and full output path in the selected language, keeping their values [35.46ms]
+
+packages/ui/src/components/sections/hooks/HooksPage.test.tsx:
+(pass) groups hooks by package with a custom fallback group [61.62ms]
+(pass) lists hooks with their approval state and approves all through the dialog [151.87ms]
+291 |     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+292 |   });
+293 |   await flush();
+294 |
+295 |   const createPut = requests.filter((entry) => entry.method === 'PUT').at(-1);
+296 |   expect(createPut?.body?.hooks).toHaveLength(2);
+                                       ^
+error: Received value does not have a length property: undefined
+      at <anonymous> (<feature-checkout>/packages/ui/src/components/sections/hooks/HooksPage.test.tsx:296:34)
+(fail) creates a hook from the editor dialog with approval and toggles it off with approval [116.54ms]
+(pass) switching projects never exposes or saves the previous project hooks [114.21ms]
+(pass) keeps the project selector reachable after choosing the global target [30.04ms]
+450 |     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+451 |   });
+452 |   await flush();
+453 |
+454 |   const put = requests.filter((entry) => entry.method === 'PUT').at(-1);
+455 |   expect(put?.body?.hooks?.[0]).toMatchObject({ name: 'Guard renamed', timeoutMs: 1500 });
+                                      ^
+error: expect(received).toMatchObject(expected)
+
+  {
+-   "name": "Guard renamed",
++   "command": "exit 0",
++   "enabled": true,
++   "event": "PreToolUse",
++   "id": "h1",
++   "matcher": "^bash$",
++   "name": "Guard",
+    "timeoutMs": 1500,
+  }
+
+- Expected  - 1
++ Received  + 6
+
+      at <anonymous> (<feature-checkout>/packages/ui/src/components/sections/hooks/HooksPage.test.tsx:455:33)
+(fail) preserves a non-whole timeout value when editing a hook [44.84ms]
+(pass) disables hook editing and adding while a save is in flight [24.04ms]
+(pass) resets project scope when the selected target has no project [47.24ms]
+
+2 tests failed:
+(fail) creates a hook from the editor dialog with approval and toggles it off with approval [116.54ms]
+(fail) preserves a non-whole timeout value when editing a hook [44.84ms]
+
+ 50 pass
+ 2 fail
+ 180 expect() calls
+Ran 52 tests across 3 files. [1.95s]

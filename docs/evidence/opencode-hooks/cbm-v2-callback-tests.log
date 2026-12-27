@@ -1,0 +1,1 @@
+PASS: V1 unchanged; V2 read/grep/glob authoritative canonical cwd, no stale fallback, move during lookup, retries, failed or signalled subprocess JSON, cancellation, unsupported and malformed result, concurrent once and canonical alias.

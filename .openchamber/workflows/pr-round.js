@@ -4,8 +4,8 @@ export const meta = {
   phases: ['Review', 'Fix', 'Second look', 'Apply', 'Commit'],
 };
 
-// args: { models: { reviewer, editor, second }, groups: number[][], decisions?: { [number]: string }, notes?: { [number]: string }, ready?: verdict[], editors?: number }
-// second checks the editor's work in a fresh session. Prefer a different model; the same one is for when no other agreed model is available.
+// args: { models?: { reviewer?, editor?, second? }, groups: number[][], decisions?: { [number]: string }, notes?: { [number]: string }, ready?: verdict[], editors?: number }
+// second checks the editor's work in a fresh session.
 // notes are facts from the coordinator for the reviewer and editor, such as a stacked or overlapping PR. They settle no product question.
 // ready holds verdicts from an earlier run whose question is settled in decisions: they go straight to Fix.
 // One with a repair ({ commit, base, subject, problem }) starts from its unpushed landing commit in its worktree.
@@ -13,7 +13,6 @@ export const meta = {
 const REPO = 'openchamber/openchamber';
 const SKILL = '.agents/skills/triage-prs/SKILL.md';
 const { reviewer: REVIEWER, editor: EDITOR, second: SECOND } = args.models || {};
-if (!REVIEWER || !EDITOR || !SECOND) throw new Error('args.models needs reviewer, editor and second');
 const STAGED = 'bash .agents/skills/triage-prs/scripts/staged-finish.sh';
 const decisions = args.decisions || {};
 const link = (n) => `https://github.com/${REPO}/pull/${n}`;

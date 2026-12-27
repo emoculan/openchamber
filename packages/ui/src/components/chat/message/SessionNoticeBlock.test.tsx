@@ -13,6 +13,7 @@ import { I18nProvider } from '@/lib/i18n';
 import { useI18nStore } from '@/lib/i18n/store';
 import * as runtimeAuth from '@/lib/runtime-auth';
 import type { CodemodeNotice, HookNotice, PageAnswerNotice, PullRequestNotice, VideoNotice } from '@/lib/opencode/session-notices';
+import { loadMarkdownRendererModule } from '../markdownRendererLoader';
 import { SessionNoticeBlock } from './SessionNoticeBlock';
 
 const url = 'https://github.com/acme/app/pull/7';
@@ -289,7 +290,10 @@ describe('SessionNoticeBlock: background results', () => {
     expect(host.querySelector('use[href="#oc-command"]')).not.toBeNull();
     expect(okRow?.className).not.toContain('status-error');
     expect(okRow?.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => okRow?.click());
+    await act(async () => {
+      okRow?.click();
+      await loadMarkdownRendererModule();
+    });
     expect(okRow?.getAttribute('aria-expanded')).toBe('true');
     expect(host.textContent).toContain('Guard (user) [h1]: ok');
 
@@ -340,6 +344,23 @@ describe('SessionNoticeBlock: background results', () => {
     } finally {
       await act(async () => useI18nStore.getState().setLocale(previousLocale));
     }
+  });
+
+  test('shows an optional hook warning as a warning-colored expandable row', async () => {
+    const warning: HookNotice = { kind: 'hook', event: 'UserPromptSubmit', status: 'error', warning: true,
+      outcomes: [{ hookId: 'h1', hookName: 'Optional memory', scope: 'user', status: 'error', warning: true, exitCode: 0, reason: 'dependency failed' }],
+      text: 'Optional memory: warning — dependency failed' };
+    await act(async () => root.render(<I18nProvider><SessionNoticeBlock notice={warning} blockId="notice:hook_warning" /></I18nProvider>));
+    const row = host.querySelector<HTMLElement>('[role="button"]');
+    expect(host.textContent).toContain('Hook warning: UserPromptSubmit');
+    expect(row?.className).toContain('bg-[var(--status-warning-background)]');
+    expect(row?.className).not.toContain('status-error');
+    expect(row?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      row?.click();
+      await loadMarkdownRendererModule();
+    });
+    expect(host.textContent).toContain('dependency failed');
   });
 
   test('labels the signal, killed reason and full output path in the selected language, keeping their values', async () => {

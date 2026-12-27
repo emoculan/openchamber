@@ -1,0 +1,20 @@
+{
+  "expanded": "true",
+  "hasWarningStatus": true,
+  "hasSafeReason": true,
+  "hasAgentMemory": true,
+  "titleColor": "rgb(130, 100, 19)",
+  "background": "rgba(136, 105, 20, 0.125)",
+  "border": "rgba(136, 105, 20, 0.314)",
+  "titleWeight": "600",
+  "rect": [
+    299.30987548828125,
+    135.9765625,
+    605.390625,
+    255.9895782470703
+  ],
+  "viewport": [
+    1280,
+    749
+  ]
+}

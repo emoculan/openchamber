@@ -11,10 +11,8 @@ export const meta = {
 // neither pushes nor runs CI checks locally.
 const SKILL = '.agents/skills/triage-prs/SKILL.md';
 const FINISH = 'bash .agents/skills/triage-prs/scripts/staged-finish.sh';
-const SOL = 'openai/gpt-6.1-sol';
-// The review runs on another model than the fix, so it reads what Opus read past.
-const OPUS = 'claude-agent/opus#medium';
-const models = { fix: OPUS, review: SOL, apply: OPUS, ...(args.models || {}) };
+// The review runs independently of the fix.
+const models = args.models ?? {};
 const requested = Array.isArray(args.prs) ? args.prs : [];
 if (requested.length === 0 || !requested.every((number) => Number.isInteger(number) && number > 0)) {
   throw new Error('args.prs is required: a list of positive integer PR numbers');

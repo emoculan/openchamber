@@ -1,0 +1,124 @@
+$ node ./scripts/verify-opencode-server.mjs --staged
+[electron] verified bundled OpenCode server 2.6.7 for linux-x64 (ran on node): <release-checkout>/packages/electron/resources/opencode-server
+$ node ./scripts/prepare-ripgrep.mjs
+[electron] using cached ripgrep archive: @vscode/ripgrep-linux-x64@1.18.0
+[electron] prepared ripgrep 15.0.0 (@vscode/ripgrep-linux-x64@1.18.0): <release-checkout>/packages/electron/resources/ripgrep/rg
+$ node ./scripts/build-notifier.mjs
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling pin-project-lite v0.2.18
+   Compiling parking v2.2.1
+   Compiling winnow v1.0.5
+   Compiling hashbrown v0.17.2
+   Compiling futures-core v0.3.34
+   Compiling equivalent v1.0.3
+   Compiling crossbeam-utils v0.8.23
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling futures-io v0.3.34
+   Compiling fastrand v2.5.0
+   Compiling libc v0.2.191
+   Compiling rustix v1.1.6
+   Compiling event-listener v5.4.2
+   Compiling autocfg v1.5.1
+   Compiling bitflags v2.13.2
+   Compiling linux-raw-sys v0.12.1
+   Compiling slab v0.4.12
+   Compiling futures-lite v2.6.1
+   Compiling cfg-if v1.0.5
+   Compiling event-listener-strategy v0.5.4
+   Compiling async-task v4.7.1
+   Compiling endi v1.1.1
+   Compiling zmij v1.0.23
+   Compiling once_cell v1.21.4
+   Compiling async-io v2.6.0
+   Compiling concurrent-queue v2.5.0
+   Compiling atomic-waker v1.1.2
+   Compiling async-lock v3.5.0
+   Compiling serde_json v1.0.157
+   Compiling piper v0.2.5
+   Compiling indexmap v2.14.2
+   Compiling tracing-core v0.1.36
+   Compiling async-channel v2.5.0
+   Compiling async-broadcast v0.7.2
+   Compiling ordered-stream v0.2.0
+   Compiling itoa v1.0.19
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling async-executor v1.14.1
+   Compiling blocking v1.7.0
+   Compiling memchr v2.8.3
+   Compiling hex v0.4.3
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling errno v0.3.15
+   Compiling signal-hook-registry v1.4.8
+   Compiling toml_edit v0.25.21+spec-1.1.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling uuid v1.29.3
+   Compiling serde_derive v1.0.230
+   Compiling async-recursion v1.2.0
+   Compiling serde_repr v0.1.21
+   Compiling async-trait v0.1.92
+   Compiling enumflags2_derive v0.7.12
+   Compiling tracing-attributes v0.1.31
+   Compiling polling v3.11.0
+   Compiling tracing v0.1.44
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling zvariant_utils v4.2.0
+   Compiling enumflags2 v0.7.12
+   Compiling zcheapstr v1.4.0
+   Compiling zvariant_derive v5.15.1
+   Compiling zvariant v5.15.1
+   Compiling zbus_names v4.3.5
+   Compiling zbus_macros v5.19.0
+   Compiling zbus v5.19.0
+   Compiling openchamber-notifier v0.1.0 (<release-checkout>/packages/electron/native/notifier)
+    Finished `release` profile [optimized] target(s) in 23.06s
+[notifier] staged resources/notifier/openchamber-notifier for x86_64-unknown-linux-gnu
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.5
+   Compiling siphasher v1.0.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling regex-syntax v0.8.12
+   Compiling parking_lot_core v0.9.12
+   Compiling version_check v0.9.5
+   Compiling fastrand v2.5.0
+   Compiling scopeguard v1.2.0
+   Compiling smallvec v1.16.7
+   Compiling lazy_static v1.5.1
+   Compiling thiserror v2.0.21
+   Compiling lock_api v0.4.14
+   Compiling log v0.4.35
+   Compiling isnt v0.2.0
+   Compiling cc v1.15.0
+   Compiling run-on-drop v1.0.0
+   Compiling phf_shared v0.14.0
+   Compiling debug-fn v1.0.0
+   Compiling error_reporter v1.0.0
+   Compiling linearize v0.1.8
+   Compiling phf_generator v0.14.0
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling regex-automata v0.4.19
+   Compiling uapi v0.2.14
+   Compiling parking_lot v0.12.5
+   Compiling regex v1.13.2
+   Compiling phf_macros v0.14.0
+   Compiling uapi-proc v0.0.6
+   Compiling thiserror-impl v2.0.21
+   Compiling linearize-derive v0.2.2
+   Compiling phf v0.14.0
+   Compiling wl-proxy v0.1.5
+   Compiling openchamber-window-blur v0.1.0 (<release-checkout>/packages/electron/native/window-blur)
+    Finished `release` profile [optimized] target(s) in 32.87s
+[notifier] staged resources/window-blur/openchamber-window-blur for x86_64-unknown-linux-gnu
+$ node ./scripts/rebuild-native.mjs
+[electron] rebuilding native modules against Electron 45.8.1...
+[electron] native modules rebuilt successfully

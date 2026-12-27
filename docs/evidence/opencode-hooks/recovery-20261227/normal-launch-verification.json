@@ -1,0 +1,15 @@
+{
+  "artifact_sha256": "2ddd30b24afe01438aee8d7fce7e96ff1e6a6c8e2a5f0c77da28eb82fe18554e",
+  "launcher_sha256": "28c5a3004dacf4ed863a386638e361994c429d78100c7db829535edbd1dec262",
+  "health_http_status": 200,
+  "openchamber_version": "2.12.1",
+  "openCodeRunning": true,
+  "isOpenCodeReady": true,
+  "openCodeAuthSource": "shared-service",
+  "opencodeBinarySource": "shared-service",
+  "settings_useGlobalOpenCodeService": true,
+  "existing_external_service_retained": true,
+  "new_owner_instance_matches": true,
+  "launcher_self_extract_preserved": true,
+  "launch_method": "Exact desktop Exec in temporary collected user systemd unit; normal gtk-launch under tool context did not retain its asynchronous child. No browser sandbox security flags."
+}

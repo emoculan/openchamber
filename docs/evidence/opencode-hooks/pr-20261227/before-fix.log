@@ -1,0 +1,254 @@
+RUN  v5.1.2 $FEATURE/packages/web
+
+ ❯ server/lib/hooks/plugin.test.js (56 tests | 7 failed | 49 skipped) 142ms
+   ❯ hooks plugin (56)
+     × keeps credential-bearing input out of forms and notices: {"command":"export AWS_SECRET_ACCESS_KEY=fixture-value"} 42ms
+     × keeps credential-bearing input out of forms and notices: {"command":"curl -H \"X-Custom-Auth: fixture-value\" https://example.test"} 17ms
+     × keeps credential-bearing input out of forms and notices: {"credentials":{"AWS_ACCESS_KEY_ID":"fixture-value"}} 18ms
+     × keeps credential-bearing input out of forms and notices: {"secretKey":"fixture-value"} 15ms
+     × checks the approved call after notice delivery changes its owner 17ms
+     × checks the approved call after notice delivery changes its directory 17ms
+     × checks the approved call after notice delivery changes its input 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > keeps credential-bearing input out of forms and notices: {"command":"export AWS_SECRET_ACCESS_KEY=fixture-value"}
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "fields": Array [
+          Object {
+            "custom": true,
+            "description": "~~~json
+    {"directory":"/work/repo","tool":"shell","input":{"command":"export AWS_SECRET_ACCESS_KEY=fixture-value"},"reason":"needs consent"}
+    ~~~",
+            "key": "approval",
+            "options": Array [
+              Object {
+                "label": "Reject",
+                "value": "no",
+              },
+              Object {
+                "label": "Approve once",
+                "value": "onaylıyorum",
+              },
+            ],
+            "required": true,
+            "title": "Approve this call once? (2 minutes)",
+            "type": "string",
+          },
+        ],
+        "metadata": Object {
+          "kind": "openchamber.hook-consent",
+          "tool": "shell",
+        },
+        "sessionID": "s",
+        "title": "Approval required: shell",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ server/lib/hooks/plugin.test.js:208:24
+    206|     await (await loadPlugin()).setup(mock.ctx);
+    207|     await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: …
+    208|     expect(create).not.toHaveBeenCalled();
+       |                        ^
+    209|     expect(JSON.stringify(mock.syntheticNotices)).not.toContain('fixtu…
+    210|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > keeps credential-bearing input out of forms and notices: {"command":"curl -H \"X-Custom-Auth: fixture-value\" https://example.test"}
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "fields": Array [
+          Object {
+            "custom": true,
+            "description": "~~~json
+    {"directory":"/work/repo","tool":"shell","input":{"command":"curl -H \"X-Custom-Auth: fixture-value\" https://example.test"},"reason":"needs consent"}
+    ~~~",
+            "key": "approval",
+            "options": Array [
+              Object {
+                "label": "Reject",
+                "value": "no",
+              },
+              Object {
+                "label": "Approve once",
+                "value": "onaylıyorum",
+              },
+            ],
+            "required": true,
+            "title": "Approve this call once? (2 minutes)",
+            "type": "string",
+          },
+        ],
+        "metadata": Object {
+          "kind": "openchamber.hook-consent",
+          "tool": "shell",
+        },
+        "sessionID": "s",
+        "title": "Approval required: shell",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ server/lib/hooks/plugin.test.js:208:24
+    206|     await (await loadPlugin()).setup(mock.ctx);
+    207|     await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: …
+    208|     expect(create).not.toHaveBeenCalled();
+       |                        ^
+    209|     expect(JSON.stringify(mock.syntheticNotices)).not.toContain('fixtu…
+    210|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > keeps credential-bearing input out of forms and notices: {"credentials":{"AWS_ACCESS_KEY_ID":"fixture-value"}}
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "fields": Array [
+          Object {
+            "custom": true,
+            "description": "~~~json
+    {"directory":"/work/repo","tool":"shell","input":{"credentials":{"AWS_ACCESS_KEY_ID":"fixture-value"}},"reason":"needs consent"}
+    ~~~",
+            "key": "approval",
+            "options": Array [
+              Object {
+                "label": "Reject",
+                "value": "no",
+              },
+              Object {
+                "label": "Approve once",
+                "value": "onaylıyorum",
+              },
+            ],
+            "required": true,
+            "title": "Approve this call once? (2 minutes)",
+            "type": "string",
+          },
+        ],
+        "metadata": Object {
+          "kind": "openchamber.hook-consent",
+          "tool": "shell",
+        },
+        "sessionID": "s",
+        "title": "Approval required: shell",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ server/lib/hooks/plugin.test.js:208:24
+    206|     await (await loadPlugin()).setup(mock.ctx);
+    207|     await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: …
+    208|     expect(create).not.toHaveBeenCalled();
+       |                        ^
+    209|     expect(JSON.stringify(mock.syntheticNotices)).not.toContain('fixtu…
+    210|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > keeps credential-bearing input out of forms and notices: {"secretKey":"fixture-value"}
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+
+Received:
+
+  1st vi.fn() call:
+
+    Array [
+      Object {
+        "fields": Array [
+          Object {
+            "custom": true,
+            "description": "~~~json
+    {"directory":"/work/repo","tool":"shell","input":{"secretKey":"fixture-value"},"reason":"needs consent"}
+    ~~~",
+            "key": "approval",
+            "options": Array [
+              Object {
+                "label": "Reject",
+                "value": "no",
+              },
+              Object {
+                "label": "Approve once",
+                "value": "onaylıyorum",
+              },
+            ],
+            "required": true,
+            "title": "Approve this call once? (2 minutes)",
+            "type": "string",
+          },
+        ],
+        "metadata": Object {
+          "kind": "openchamber.hook-consent",
+          "tool": "shell",
+        },
+        "sessionID": "s",
+        "title": "Approval required: shell",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ server/lib/hooks/plugin.test.js:208:24
+    206|     await (await loadPlugin()).setup(mock.ctx);
+    207|     await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: …
+    208|     expect(create).not.toHaveBeenCalled();
+       |                        ^
+    209|     expect(JSON.stringify(mock.syntheticNotices)).not.toContain('fixtu…
+    210|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > checks the approved call after notice delivery changes its owner
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > checks the approved call after notice delivery changes its directory
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > checks the approved call after notice delivery changes its input
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected:
+Error {
+  "message": "rejected promise",
+}
+
++ Received:
+undefined
+
+ ❯ server/lib/hooks/plugin.test.js:236:22
+    234|     if (change === 'input') event.input = { command: 'echo changed' };
+    235|     release.resolve();
+    236|     await expect(run).rejects.toThrow();
+       |                      ^
+    237|     expect(event.input.command).toBe(change === 'input' ? 'echo change…
+    238|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 49 skipped (56)
+   Start at  21:39:22
+   Duration  287ms (tests 65%, transform 17%, import 15%, setup 2%, worker 1%)

@@ -314,6 +314,7 @@ const hookNoticeOutcome = (outcome) => {
   }
   if (typeof outcome.exitCode === "number" && Number.isFinite(outcome.exitCode)) clean.exitCode = outcome.exitCode
   if (outcome.timedOut === true) clean.timedOut = true
+  if (status === "error" && outcome.warning === true) clean.warning = true
   if (typeof outcome.reason === "string" && outcome.reason) clean.reason = outcome.reason
   return clean
 }
@@ -326,12 +327,16 @@ const hookNoticeOutcomeLine = (outcome) => {
   if (outcome.reason) notes.push(outcome.reason)
   if (outcome.timedOut === true) notes.push("timed out")
   if (typeof outcome.exitCode === "number") notes.push("exit code " + outcome.exitCode)
-  return "- " + name + scope + id + ": " + outcome.status + (notes.length > 0 ? " — " + notes.join("; ") : "")
+  const status = outcome.warning === true ? "warning" : outcome.status
+  return "- " + name + scope + id + ": " + status + (notes.length > 0 ? " — " + notes.join("; ") : "")
 }
 
 const hookNoticeText = (event, status, outcomes, extra) => {
   const detail = extra && typeof extra === "object" ? extra : {}
-  const problem = outcomes.find((outcome) => outcome.status !== "ok")
+  const problem = status === "warning"
+    ? outcomes.find((outcome) => outcome.warning === true)
+    : outcomes.find((outcome) => outcome.status === status && outcome.warning !== true)
+      ?? outcomes.find((outcome) => outcome.status !== "ok" && outcome.warning !== true)
   const lines = ["- Event: " + event, "- Status: " + status]
   if (typeof detail.ran === "number" && outcomes.length === 0) lines.push("- Ran: " + detail.ran)
   for (const outcome of outcomes) lines.push(hookNoticeOutcomeLine(outcome))
@@ -342,7 +347,7 @@ const hookNoticeText = (event, status, outcomes, extra) => {
     headline = "Ran " + count + " hook" + (count === 1 ? "" : "s") + " for " + event + "."
   } else if (problem) {
     const name = problem.hookName || "Hook"
-    headline = name + ": " + problem.status + (problem.reason ? " — " + problem.reason : "")
+    headline = name + ": " + (problem.warning === true ? "warning" : problem.status) + (problem.reason ? " — " + problem.reason : "")
   } else if (detail.denied === true) {
     headline = "Permission denied" + (detail.reason ? ": " + detail.reason : "")
   } else if (detail.reason) {
@@ -376,7 +381,7 @@ const summarizeHookResult = (event, result) => {
     : ""
   const permissionDenied = event === "PermissionRequest" && answer.effect === "deny"
   const permissionMessage = permissionDenied && typeof answer.message === "string" && answer.message ? answer.message : ""
-  const hasError = outcomes.some((outcome) => outcome.status === "error")
+  const hasError = outcomes.some((outcome) => outcome.status === "error" && outcome.warning !== true)
   const hasBlocked = outcomes.some((outcome) => outcome.status === "blocked") || Boolean(blockedReason) || permissionDenied
   if (hasError || hasBlocked) {
     const status = hasError ? "error" : "blocked"
@@ -389,6 +394,16 @@ const summarizeHookResult = (event, result) => {
         ...(reason ? { reason } : {}),
         ...(permissionDenied ? { denied: true } : {}),
       }),
+    }
+  }
+  if (outcomes.some((outcome) => outcome.warning === true)) {
+    return {
+      // Old clients understand error notices and still show an expandable diagnostic.
+      status: "error",
+      warning: true,
+      outcomes,
+      description: "Hook warning: " + event,
+      text: hookNoticeText(event, "warning", outcomes, { ran }),
     }
   }
   if (!HOOK_NOTICE_IMPORTANT_EVENTS.has(event)) return null
@@ -416,6 +431,7 @@ const emitHookNotice = async (ctx, event, sessionID, result) => {
         hookNotice: {
           event,
           status: summary.status,
+          ...(summary.warning === true ? { warning: true } : {}),
           outcomes: summary.outcomes,
         },
       },

@@ -33,6 +33,7 @@ import { secretRequestI18n } from './secret-request.i18n';
 import { folderGoneI18n } from './folder-gone.i18n';
 import { windowTransparencyFailureI18n } from './window-transparency-failure.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
+import { hookConsentI18n } from './hook-consent.i18n';
 import { sessionNoticesI18n } from './session-notices.i18n';
 import { settingsHintsI18n } from './settings-hints.i18n';
 import { usageStatsI18n } from './usage-stats.i18n';
@@ -292,6 +293,7 @@ export const dict: Record<I18nKey, string> = {
   ...folderGoneI18n['pt-BR'],
   ...windowTransparencyFailureI18n['pt-BR'],
   ...questionsInChatI18n['pt-BR'],
+  ...hookConsentI18n['pt-BR'],
   ...sessionNoticesI18n['pt-BR'],
   ...settingsHintsI18n['pt-BR'],
   ...usageStatsI18n['pt-BR'],

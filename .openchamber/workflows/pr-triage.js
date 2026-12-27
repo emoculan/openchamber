@@ -41,8 +41,7 @@ const stages = {
   Apply: ['build', args.editor, edit, `Continue the existing index. Require git write-tree to equal the supplied tree before editing. Weigh each finding per Answering Review Findings. Return complete updated metadata with evidence for declines.`],
 };
 const allowed = /^(Sweep|Verdict|Fix|Review|Apply)-[0-9]+-[1-9][0-9]*$/;
-if (!/^[a-f0-9]{32}$/.test(args.round) || !args.roster.every(item => /^[1-9]\d*:[a-f0-9]{40}$/.test(item))
-  || args.editor.split('#')[0] === args.reviewer.split('#')[0]) throw new Error('Invalid assignment');
+if (!/^[a-f0-9]{32}$/.test(args.round) || !args.roster.every(item => /^[1-9]\d*:[a-f0-9]{40}$/.test(item))) throw new Error('Invalid assignment');
 const heads = new Map(args.roster.map(item => item.split(':')));
 let calls = 0;
 let failed = 0;

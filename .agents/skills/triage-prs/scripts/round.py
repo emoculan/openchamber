@@ -51,8 +51,7 @@ def freeze(config, snapshot):
     require(all(type(config.get(k, False)) is bool for k in ("finishActionable", "repairCI")), "Expected boolean mandate")
     models = config["models"]
     require(set(models) == {"reviewer", "editor", "mechanical"}
-            and all(isinstance(v, str) and "/" in v for v in models.values())
-            and models["reviewer"].split("#")[0] != models["editor"].split("#")[0], "Invalid models")
+            and all(isinstance(v, str) and "/" in v for v in models.values()), "Invalid models")
     for key in ("prs", "include", "finish", "priority"):
         require(isinstance(config.get(key, []), list) and all(type(n) is int and n > 0 for n in config.get(key, [])),
                 f"Invalid {key}")

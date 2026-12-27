@@ -1,0 +1,25 @@
+$ bun ./scripts/bundle-main.mjs --bundle-web-server
+[electron] main process bundled -> dist-bundle/{entry,main,early-startup,linux-window-blur-start,service}.mjs (updater E2E=false)
+`transformWithEsbuild` is deprecated and will be removed in the future. Please migrate to `transformWithOxc`.
+[server] bundled the runtime (69 chunks)
+[electron] server build b65bd9cb4038d27d -> dist-bundle/server-build.json
+  • electron-builder  version=26.8.1 os=7.4.0-6-cachyos
+  • loaded configuration  file=package.json ("build" field)
+  • @electron/rebuild already used by electron-builder, please consider to remove excess dependency from devDependencies
+
+To ensure your native dependencies are always matched electron version, simply add script `"postinstall": "electron-builder install-app-deps" to your `package.json`
+  • skipped dependencies rebuild  reason=npmRebuild is set to false
+  • packaging       platform=linux arch=x64 electron=45.8.1 appOutDir=dist/linux-unpacked
+  • packageManager not detected by file, falling back to environment detection  resolvedPackageManager=bun detected=<release-checkout>/packages/electron
+  • detected workspace root for project using packageManager field  pm=bun config=bun@1.5.0 resolved=<release-checkout> projectDir=<release-checkout>/packages/electron
+  • searching for node modules  pm=bun searchDir=<release-checkout>/packages/electron
+  • note: bun does not support any CLI for dependency tree extraction, utilizing file traversal collector instead
+  • using manual traversal of node_modules to build dependency tree
+  • missing optional dependencies  dependencies=["@yuuang/ffi-rs-android-arm64@1.3.7","@yuuang/ffi-rs-darwin-arm64@1.3.7","@yuuang/ffi-rs-darwin-x64@1.3.7","@yuuang/ffi-rs-linux-arm-gnueabihf@1.3.7","@yuuang/ffi-rs-linux-arm64-gnu@1.3.7","@yuuang/ffi-rs-linux-arm64-musl@1.3.7","@yuuang/ffi-rs-linux-x64-musl@1.3.7","@yuuang/ffi-rs-win32-arm64-msvc@1.3.7","@yuuang/ffi-rs-win32-ia32-msvc@1.3.7","@yuuang/ffi-rs-win32-x64-msvc@1.3.7","@ff-labs/fff-bin-android-arm64@0.10.5","@ff-labs/fff-bin-darwin-arm64@0.10.5","@ff-labs/fff-bin-darwin-x64@0.10.5","@ff-labs/fff-bin-linux-arm64-gnu@0.10.5","@ff-labs/fff-bin-linux-arm64-musl@0.10.5","@ff-labs/fff-bin-linux-x64-musl@0.10.5","@ff-labs/fff-bin-win32-arm64@0.10.5","@ff-labs/fff-bin-win32-x64@0.10.5","@lydell/node-pty-darwin-arm64@1.2.0-beta.12","@lydell/node-pty-darwin-x64@1.2.0-beta.12","@lydell/node-pty-linux-arm64@1.2.0-beta.12","@lydell/node-pty-win32-arm64@1.2.0-beta.12","@lydell/node-pty-win32-x64@1.2.0-beta.12","@opencode/pty-darwin-arm64@0.6.1","@opencode/pty-darwin-x64@0.6.1","@opencode/pty-linux-arm64-gnu@0.6.1","@opencode/pty-linux-arm64-musl@0.6.1","@opencode/pty-linux-x64-musl@0.6.1","@opencode/pty-win32-arm64@0.6.1","@opencode/pty-win32-x64@0.6.1","@parcel/watcher-darwin-x64@2.6.0","@parcel/watcher-darwin-arm64@2.6.0","@parcel/watcher-win32-x64@2.6.0","@parcel/watcher-win32-arm64@2.6.0","@parcel/watcher-linux-x64-musl@2.6.0","@parcel/watcher-linux-arm64-glibc@2.6.0","@parcel/watcher-linux-arm64-musl@2.6.0","@parcel/watcher-linux-arm-glibc@2.6.0","@parcel/watcher-linux-arm-musl@2.6.0","@parcel/watcher-android-arm64@2.6.0","@parcel/watcher-freebsd-x64@2.6.0","@vscode/ripgrep-darwin-x64@1.18.0","@vscode/ripgrep-darwin-arm64@1.18.0","@vscode/ripgrep-win32-x64@1.18.0","@vscode/ripgrep-win32-arm64@1.18.0","@vscode/ripgrep-win32-ia32@1.18.0","@vscode/ripgrep-linux-arm64@1.18.0","@vscode/ripgrep-linux-arm@1.18.0","@vscode/ripgrep-linux-ppc64@1.18.0","@vscode/ripgrep-linux-riscv64@1.18.0","@vscode/ripgrep-linux-s390x@1.18.0","@vscode/ripgrep-linux-ia32@1.18.0","piper-phonemize-darwin-arm64@1.6.1","piper-phonemize-darwin-x64@1.6.1","piper-phonemize-linux-arm64@1.6.1","piper-phonemize-win-x64@1.6.1","piper-phonemize-win-arm64@1.6.1","piper-phonemize-win-ia32@1.6.1","sherpa-onnx-darwin-arm64@2.0.4","sherpa-onnx-darwin-x64@2.0.4","sherpa-onnx-linux-arm64@2.0.4","sherpa-onnx-win-x64@2.0.4","sherpa-onnx-win-arm64@2.0.4","sherpa-onnx-win-ia32@2.0.4"]
+  • building        target=AppImage arch=x64 file=dist/OpenChamber-2.12.1-linux-x86_64.AppImage
+$ node ./scripts/verify-opencode-server.mjs --packaged
+[electron] verified bundled OpenCode server 2.6.7 for linux-x64 (ran on node): <release-checkout>/packages/electron/dist/linux-unpacked/resources/opencode-server
+$ node ./scripts/verify-linux-appimage.mjs
+[electron] verified Linux x64 AppImage: <release-checkout>/packages/electron/dist/OpenChamber-2.12.1-linux-x86_64.AppImage
+[electron] verified OpenCode server 2.6.7 and 5 native modules
+[electron] verified latest-linux.yml for OpenChamber-2.12.1-linux-x86_64.AppImage (212907580 bytes)

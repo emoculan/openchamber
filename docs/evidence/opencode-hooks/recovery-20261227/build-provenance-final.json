@@ -1,0 +1,46 @@
+{
+  "base_commit": "27a7dfec47c336dbf2b3bf79969bc910c08db478",
+  "source_only_patch_sha256": "a8d18073eff99ab1e824f936ce36db01aed288ef755f3551330fe2a163eebf05",
+  "full_task_patch_sha256": "229dd46e00f05c80875dc7c53a2eef9c1846eeb60da63e860ab3d111212d1e77",
+  "artifact_sha256": "2ddd30b24afe01438aee8d7fce7e96ff1e6a6c8e2a5f0c77da28eb82fe18554e",
+  "artifact_size": 213366660,
+  "update_manifest_sha256": "f825b3dc824d799138f2110038df57d45952946cb18815736dfa0e4a4ad99fcb",
+  "bundled_opencode_version": "2.6.7",
+  "bundled_opencode_source_fingerprint": "a9dde99ba50ea7d228e5014c3b95b9d603a87f7f440118e582b1af3e385de5ff",
+  "electron_version": "45.8.1",
+  "bun_version": "1.5.0",
+  "package_exit_code": 0,
+  "recovered_consent_excluded": true,
+  "downloads": {
+    "ripgrep-linux-x64-1.18.0.tgz": "8cc06e25e29f9c258ee9a09eecd7707c1ea2e99d9e76151e53dbe39f8d6b4a09",
+    "claude-agent-sdk-0.3.301.tgz": "1cf0f6a61294cb7edd3ef2682828139ba999f7dd263e46d75d4135ddd3a55b05",
+    "ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz": "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0"
+  },
+  "build_logs": {
+    "check-changed-initial.log": "a3b48a621482a76e373671df8af8216679c103ebddadde271fac5f1496e93ead",
+    "baseline-types.log": "9cb626097d9456a5f26c686b29ad309daddef76e4b7f4d740c6494fbe9d762da",
+    "check-changed-final-before-last-test.log": "a40512656de4225864a23e4171a0a1c939af8a841aa39f0fca3e54b1e32be3bb",
+    "check-changed-final.log": "35d5cab4983eda653119a9bda330e9ebf976c093160fb8a3883dd0819ab4f829",
+    "package-appimage-final.log": "cb44df189d6f47cde0235275ad6f5e7239891855a0ddb9960b22df3ebb8baa34"
+  },
+  "packaged_app_version": "2.12.1",
+  "packaged_asar_sha256": "f78a7e11e5e27157cbea082a9d0c544099a4898de70bbd158829761003241d34",
+  "unpacked_asar_sha256": "f78a7e11e5e27157cbea082a9d0c544099a4898de70bbd158829761003241d34",
+  "server_build_metadata_sha256": "318ae791aa3370405c2b7d21d0323b8a6a0e6c7f736edb87c70c0dc113219b44",
+  "recovered_feature_staged_patch_sha256": "5054d6bcb35ab395f11057e02704231adb3eb24ae0171fab9fe5716b317a74a3",
+  "recovered_feature_stage_entries_sha256": "43cff787f2a8ec9620a9182a6604faf65cb2008d840c8d57025ff80f506412ac",
+  "main_and_release_refs_and_index_unchanged": true,
+  "check_changed_exit_code": 0,
+  "managed_gui_before_quality_fix_artifact_sha256": "00c55f653209136a36a6670ce1c34374a295cf13dc26bad882c90c0b51cee8b1",
+  "managed_gui_evidence": {
+    "managed-warning-collapsed-before-quality-fix.png": "a914dabcd76dec9117a3e6cb49b78752809865ffbb2bb28fd2ec5373c1f315aa",
+    "managed-warning-expanded-before-quality-fix.png": "bd1c412e0c36c85aeb3fdf5f42958c456de5a41abd971c1ec94565c8d9cd3bd9",
+    "managed-warning-visual-before-quality-fix.json": "b6ba9418e047d780376feccf3f9a87f7d2555050355ef212f5404a66238ef15c"
+  },
+  "external_final_gui_evidence": {
+    "external-warning-collapsed-final.png": "2daaf9b9277ecc8577ce76fc091f51ff7716256f127bfb3039f90e159bf285df",
+    "external-warning-expanded-final.png": "b19362424482f8ff8f0469ae253331fe5ba7f96cd751bf98b38286016d047837",
+    "external-warning-visual-final.json": "d4e6587c79dc1a3d61c361818ccf182b4398e86d026100e82610d389ecac4930"
+  },
+  "external_final_gui_note": "The actual CDP mouse wheel settled the native virtualizer at scrollTop 0, mounting warning and SessionStart rows. Both collapsed and expanded warning rendered in the final exact external shared service artifact."
+}

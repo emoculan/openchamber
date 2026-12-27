@@ -19,6 +19,7 @@ export interface HookRunOutcome {
   status: HookRunOutcomeStatus;
   exitCode?: number;
   timedOut?: boolean;
+  warning?: true;
   reason?: string;
 }
 
@@ -29,7 +30,7 @@ export interface HookRunResult {
   outcomes: HookRunOutcome[];
   hasUpdatedInput: boolean;
   updatedInput?: JsonValue | undefined;
-  blocked?: { reason: string };
+  blocked?: { reason: string; requiresApproval?: true };
   additionalContext?: string;
   permission?: HookPermissionResult;
   budgetExceeded?: boolean;
@@ -215,6 +216,8 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     }
 
     let blocked: { reason: string } | undefined;
+    let consentReason: string | undefined;
+    let inputLocked = false;
     let hasUpdatedInput = false;
     let updatedInput: JsonValue | undefined;
     const additionalContexts: string[] = [];
@@ -357,10 +360,19 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         if (failClosed(reason)) break;
         continue;
       }
-      outcomes.push({ ...outcomeBase, status: 'ok', exitCode: 0 });
+      const hookSpecific = isJsonObject(parsed?.hookSpecificOutput) ? parsed.hookSpecificOutput : undefined;
+      const warning = hookSpecific && hasOwn(hookSpecific, 'warning') ? stringField(hookSpecific.warning) : undefined;
+      const outcome: HookRunOutcome = warning
+        ? { ...outcomeBase, status: 'error', exitCode: 0, warning: true, reason: clipReason(warning) }
+        : { ...outcomeBase, status: 'ok', exitCode: 0 };
+      outcomes.push(outcome);
       if (!parsed) continue;
 
-      const hookSpecific = isJsonObject(parsed.hookSpecificOutput) ? parsed.hookSpecificOutput : undefined;
+      const recordBlock = (reason: string) => {
+        outcome.status = 'blocked';
+        outcome.reason = reason;
+        delete outcome.warning;
+      };
 
       if (input.event === 'UserPromptSubmit') {
         const decision = stringField(parsed.decision) ?? stringField(hookSpecific?.decision);
@@ -372,6 +384,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
               ?? defaultBlockReason(hook),
             ),
           };
+          recordBlock(blocked.reason);
           break;
         }
         const context = stringField(hookSpecific?.additionalContext) ?? stringField(parsed.additionalContext);
@@ -390,16 +403,22 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
               ?? defaultBlockReason(hook),
             ),
           };
+          recordBlock(blocked.reason);
           break;
         }
         if (decision === 'ask' || permissionDecision === 'ask') {
-          blocked = {
-            reason: clipReason(
-              stringField(parsed.reason)
-              ?? stringField(hookSpecific?.permissionDecisionReason)
-              ?? defaultBlockReason(hook),
-            ),
-          };
+          consentReason ??= clipReason(stringField(parsed.reason)
+            ?? stringField(hookSpecific?.permissionDecisionReason) ?? defaultBlockReason(hook));
+          if (!input.sessionID || !stringField(input.data.tool_use_id)) {
+            blocked = { reason: consentReason };
+            recordBlock(blocked.reason);
+            break;
+          }
+        }
+        if (hookSpecific?.lockInput === true) inputLocked = true;
+        if (inputLocked && ((hookSpecific && hasOwn(hookSpecific, 'updatedInput')) || hasOwn(parsed, 'updatedInput'))) {
+          blocked = { reason: 'A hook tried to replace protected tool input.' };
+          recordBlock(blocked.reason);
           break;
         }
         if (hookSpecific && hasOwn(hookSpecific, 'updatedInput')) {
@@ -436,7 +455,10 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
           effect = nextEffect;
           permissionTouched = true;
           if (message) permissionMessage = clipReason(message);
-          if (nextEffect === 'deny') break;
+          if (nextEffect === 'deny') {
+            recordBlock(permissionMessage ?? defaultBlockReason(hook));
+            break;
+          }
         } else if (message) {
           permissionTouched = true;
           permissionMessage = clipReason(message);
@@ -463,6 +485,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       hasUpdatedInput,
     };
     if (blocked) result.blocked = blocked;
+    else if (consentReason) result.blocked = { reason: consentReason, requiresApproval: true };
     if (hasUpdatedInput) result.updatedInput = updatedInput;
     if (additionalContexts.length > 0) result.additionalContext = additionalContexts.join('\n\n');
     if (input.event === 'PermissionRequest' && permissionTouched && (effect || permissionMessage)) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { findThreatPattern, looksLikeInjection } from './threat-patterns.js';
+import { findThreatPattern } from './threat-patterns.js';
 
 describe('text that talks to the model', () => {
   test('catches instruction displacement', () => {

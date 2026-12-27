@@ -1,0 +1,16 @@
+bun test v1.5.0 (9749a871a)
+
+packages/ui/src/components/sections/hooks/HooksPage.test.tsx:
+(pass) groups hooks by package with a custom fallback group [78.43ms]
+(pass) lists hooks with their approval state and approves all through the dialog [57.36ms]
+(pass) creates a hook from the editor dialog with approval and toggles it off with approval [55.47ms]
+(pass) switching projects never exposes or saves the previous project hooks [58.40ms]
+(pass) keeps the project selector reachable after choosing the global target [16.74ms]
+(pass) preserves a non-whole timeout value when editing a hook [25.01ms]
+(pass) disables hook editing and adding while a save is in flight [9.50ms]
+(pass) resets project scope when the selected target has no project [25.29ms]
+
+ 8 pass
+ 0 fail
+ 47 expect() calls
+Ran 8 tests across 1 file. [748.00ms]

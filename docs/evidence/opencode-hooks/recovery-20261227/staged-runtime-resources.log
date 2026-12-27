@@ -1,0 +1,5 @@
+$ bun ./scripts/prepare-opencode-server.mjs
+[electron] prepared OpenCode server 2.6.7 for linux-x64: resources/opencode-server
+$ node ./scripts/verify-opencode-server.mjs --staged
+Bundled OpenCode server reports (nothing), expected 2.6.7
+error: script "verify:opencode-server" exited with code 1

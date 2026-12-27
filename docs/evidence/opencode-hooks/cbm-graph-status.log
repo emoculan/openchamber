@@ -1,0 +1,2 @@
+Read-only Codebase Memory MCP index_status of the OpenChamber main checkout: ready, current, HEAD/indexed checkout SHA 39b3bfa64cb8a92a48186c26ebb1e2e6e6b72bd7, 188202 nodes, 908006 edges, Git watch interval 33000ms.
+search_graph(name_pattern='^createMemoryProjectResolver$'): 1 function at packages/web/server/lib/agent-memory/project-resolution.ts lines 18-55. check_index_coverage: unresolved_calls, content verified; direct source inspected. No index mutation.

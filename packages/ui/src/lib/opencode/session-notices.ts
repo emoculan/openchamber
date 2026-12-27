@@ -101,6 +101,7 @@ const hookNoticeOutcomeSchema = z.object({
   hookName: z.string(),
   scope: z.string(),
   status: z.enum(["ok", "blocked", "error"]),
+  warning: z.literal(true).optional(),
   exitCode: z.number().optional(),
   timedOut: z.boolean().optional(),
   reason: z.string().optional(),
@@ -110,6 +111,7 @@ const hookNoticeSchema = z.object({
   kind: z.literal("hook"),
   event: z.string().min(1),
   status: z.enum(["ok", "blocked", "error"]),
+  warning: z.literal(true).optional(),
   outcomes: z.array(hookNoticeOutcomeSchema),
   text: z.string(),
 })
@@ -194,6 +196,7 @@ const hookNoticeWakeSchema = z.object({
   hookNotice: z.object({
     event: z.string().min(1),
     status: z.enum(["ok", "blocked", "error"]),
+    warning: z.literal(true).optional(),
     outcomes: z.array(hookNoticeOutcomeSchema).default([]),
   }),
 })
@@ -201,8 +204,10 @@ const hookNoticeWakeSchema = z.object({
 const readHookNotice = (text: string, metadata: Metadata): HookNotice | undefined => {
   const parsed = hookNoticeWakeSchema.safeParse(metadata)
   if (!parsed.success) return undefined
-  const { event, status, outcomes } = parsed.data.hookNotice
-  return { kind: "hook", event, status, outcomes, text }
+  const { event, status, warning, outcomes } = parsed.data.hookNotice
+  const notice: HookNotice = { kind: "hook", event, status, outcomes, text }
+  if (warning === true) notice.warning = true
+  return notice
 }
 
 const pageAnswerWakeSchema = z.object({

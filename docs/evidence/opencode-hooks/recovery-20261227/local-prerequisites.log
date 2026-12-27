@@ -1,0 +1,4 @@
+$ tsc -p tsconfig.build.json
+$ tsc -p tsconfig.build.json
+$ bun scripts/build-builtin-extensions.mjs
+Built 0 built-in extension(s).

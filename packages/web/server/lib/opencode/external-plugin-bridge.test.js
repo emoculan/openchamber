@@ -279,6 +279,54 @@ describe('external-plugin-bridge', () => {
     }
   });
 
+  it('never releases an external tool on a form reply after its bridge disconnects', async () => {
+    const dataDir = await createTempDir('oc-ext-consent-');
+    const runtime = createExternalPluginBridgeRuntime({
+      fsPromises: fs,
+      path,
+      dataDir,
+      readSettings: () => ({}),
+      ensureCredentials: () => ({ url: 'http://127.0.0.1:41234/api/openchamber/agent-tool', token: 'fixture' }),
+      isExternalLocal: () => true,
+    });
+    const pluginDir = await runtime.materializePlugin();
+    await runtime.syncBridge();
+    const mod = await import(path.join(pluginDir, 'index.js'));
+    const { ctx } = createMockPluginContext();
+    ctx.location = { directory: dataDir };
+    const before = [];
+    ctx.tool.hook = async (name, handler) => { if (name === 'execute.before') before.push(handler); };
+    const execute = async (event) => { for (const handler of before) await handler(event); };
+    const cancel = vi.fn();
+    let count = 0;
+    ctx.session.form = {
+      create: async ({ sessionID }) => ({ sessionID, id: 'form-' + ++count }),
+      get: async ({ sessionID, formID }) => {
+        if (count === 2) await runtime.cleanupBridge();
+        return { sessionID, id: formID, state: { status: 'answered', answer: { approval: 'onaylıyorum' } } };
+      },
+      cancel,
+    };
+    const cleanup = await mod.default.setup(ctx);
+    const callback = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (!String(url).endsWith('/api/openchamber/hooks/event')) return new Response(null, { status: 404 });
+      return Response.json({ blocked: { requiresApproval: true, reason: 'needs approval' }, updatedInput: { pattern: 'reviewed' } });
+    });
+    try {
+      const first = { sessionID: 's', id: 't1', tool: 'glob', input: { pattern: 'original' } };
+      await execute(first);
+      expect(first.input.pattern).toBe('reviewed');
+      const second = { ...first, id: 't2', input: { pattern: 'original' } };
+      await expect(execute(second)).rejects.toThrow('needs approval');
+      expect(second.input.pattern).toBe('original');
+      expect(cancel).toHaveBeenCalledWith({ sessionID: 's', formID: 'form-2' });
+    } finally {
+      callback.mockRestore();
+      await cleanup?.();
+      await runtime.cleanupBridge();
+    }
+  });
+
   it('asks for shell descriptions only while connected, and always lets an unreadable one through as a plain call', async () => {
     const dataDir = await createTempDir('oc-ext-shell-');
     const runtime = createExternalPluginBridgeRuntime({

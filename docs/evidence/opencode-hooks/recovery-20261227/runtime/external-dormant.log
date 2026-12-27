@@ -1,0 +1,1 @@
+PASS external service remains healthy after OpenChamber closes; bridge gone, owned service alive, direct fixture turn completes with no hook callback audit change

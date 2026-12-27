@@ -1,0 +1,14 @@
+2026-12-27 UTC | OpenChamber hook recovery | Codebase Memory | coordinator
+Subjects: installed OpenCode 2 augmentation module, unmodified hook-augment CLI, local hooks and feature worktree graphs.
+Scope: isolated session ID, simulated completed tools and location lookup, real graph subprocess and repository sources.
+Command (from feature checkout): node docs/evidence/opencode-hooks/recovery-20261227/verify-feature-cbm.mjs <other-repository> <feature-graph-name> <other-graph-name>
+Before: exit 1. The first directory received the expected lifecycle. The moved directory did not receive a new lifecycle.
+After: exit 0. Installed plugin SHA-256 9683708eb13e473bffcc20eed48bc8bbe69233c6d0668cb99276119b739afea5
+PASS first directory received its own graph.
+PASS same session moved. The new lifecycle and createHookRunner match the feature graph.
+PASS repeat search returned the feature symbol with no duplicate lifecycle.
+PASS read emitted the coverage advisory for the active runner source.
+
+Graph verification: list_projects, index_repository (new worktree only), index_status, search_graph, trace_path, get_code_snippet, check_index_coverage.
+Feature root: sibling worktree, branch feat/hook-management. Separate git watch enabled. The hook runner warning path was present. Unresolved edges were checked against source. The main graph was left in place.
+Index preservation: git ls-files --stage -z compared all 13875 records against the private recovery backup, identical.

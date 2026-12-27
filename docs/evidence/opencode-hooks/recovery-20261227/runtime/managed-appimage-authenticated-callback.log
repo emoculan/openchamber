@@ -1,0 +1,5 @@
+PASS unauthenticated callback 401
+PASS authenticated actual repo-guard allow; outcomes= 2
+PASS authenticated actual repo-guard blocks protected path without reading it
+PASS actual question-gate Stop callback observes pending question; no fabricated block
+PASS actual question-gate UserPromptSubmit clears marker; optional helper healthy

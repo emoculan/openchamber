@@ -1,0 +1,5 @@
+{"event":"PreToolUse","tool":"glob","pattern":"packages/*/package.json"}
+{"event":"PreToolUse","tool":"glob","pattern":"packages/*/package.json"}
+{"event":"PostToolUse","tool":"glob","pattern":"packages/*/package.json"}
+{"event":"PreToolUse","tool":"glob","pattern":"packages/*/package.json"}
+{"event":"PreToolUse","tool":"glob","pattern":"packages/*/package.json"}
