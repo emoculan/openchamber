@@ -1,0 +1,63 @@
+RUN  v5.1.2 $FEATURE/packages/web
+
+ ❯ server/lib/hooks/plugin.test.js (60 tests | 3 failed | 57 skipped) 91ms
+   ❯ hooks plugin (60)
+     × keeps a pending approval alive beyond two minutes and accepts the late answer 48ms
+     × uses only three fixed decisions and describes the operation without serializing input 20ms
+     × reuses session consent only for the same guarded action and reruns every guard 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > keeps a pending approval alive beyond two minutes and accepts the late answer
+AssertionError: expected 'denied' to be 'pending' // Object.is equality
+
+Expected: "pending"
+Received: "denied"
+
+ ❯ server/lib/hooks/plugin.test.js:182:22
+    180|       await opened.promise;
+    181|       await vi.advanceTimersByTimeAsync(185000);
+    182|       expect(status).toBe('pending');
+       |                      ^
+    183|       expect(cancel).not.toHaveBeenCalled();
+    184|       answered = true;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > uses only three fixed decisions and describes the operation without serializing input
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ server/lib/hooks/plugin.test.js:230:26
+    228|     const form = create.mock.calls[0][0];
+    229|     const field = form.fields[0];
+    230|     expect(field.custom).toBe(false);
+       |                          ^
+    231|     expect(field.options.map(({ value }) => value)).toEqual(['no', 'on…
+    232|     expect(field.description).toContain('packages/*/package.json');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  server/lib/hooks/plugin.test.js > hooks plugin > reuses session consent only for the same guarded action and reruns every guard
+Error: review this push
+ ❯ $FIXTURE/hooks/openchamber-hooks/index.js?t=1798398499120-0.9301382616135113:1356:17
+ ❯ server/lib/hooks/plugin.test.js:257:5
+    255|     const call = (sessionID = 's', command = 'git push origin topic') …
+    256|       execute({ sessionID, id: String(++nextId), tool: 'shell', input:…
+    257|     await call();
+       |     ^
+    258|     decision = 'no';
+    259|     await call();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 57 skipped (60)
+   Start at  22:08:18
+   Duration  285ms (tests 53%, transform 24%, import 19%, setup 3%, worker 1%)

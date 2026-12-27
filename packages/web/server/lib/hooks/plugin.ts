@@ -1,3 +1,4 @@
+import { HOOK_CONSENT_SETUP } from './plugin-consent.js';
 import { HOOKS_PLUGIN_ID } from './plugin-contract.js';
 import { HOOKS_PLUGIN_HELPERS } from './plugin-helpers.js';
 
@@ -23,10 +24,10 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
     }
     const resolveHooksCallback = () => (${callbackExpr})
     const activeHooksCallback = () => {
-      if (!hooksActive()) return null
-      const callback = resolveHooksCallback()
-      if (!callback || typeof callback.url !== "string" || typeof callback.token !== "string") return null
-      return callback
+      const callback = hooksActive() ? resolveHooksCallback() : null
+      const active = callback && typeof callback.url === "string" && typeof callback.token === "string" ? callback : null
+      syncApprovalOwner(active)
+      return active
     }
     const resolveHookAgent = async (event) => {
       if (typeof event?.agent === "string" && event.agent) return event.agent
@@ -39,67 +40,7 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         return undefined
       }
     }
-    const sensitiveApproval = /(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret(?:[_-]?key)?|authorization|--auth|access[_-]?key(?:[_-]?id)?|api[_-]?key|private[_-]?key|cookie)["'\s:=]|auth["']?\s*[:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i
-    const requestHookApproval = async (event, input, epoch, reason, callback, originalInput) => {
-      const { sessionID, id, tool } = event
-      const forms = ctx.session?.form
-      if (!forms?.create || !forms.get || !forms.cancel || !sessionID || !id) return false
-      const directory = hooksDirectory()
-      const scope = JSON.stringify({ directory, tool, input, reason })
-      if (!directory || !tool || input === undefined || scope.length > 8000) return false
-      if (sensitiveApproval.test(scope)) return false
-      const display = scope.replace(/[\u202a-\u202e\u2066-\u2069]/g,
-        char => "\\u" + char.charCodeAt(0).toString(16))
-      const deadline = Date.now() + 120000
-      const current = () => {
-        const active = activeHooksCallback()
-        return active && active.url === callback.url && active.token === callback.token &&
-          Date.now() < deadline && sessionEpoch(sessionID) === epoch &&
-          event.sessionID === sessionID && event.id === id && event.tool === tool && hooksDirectory() === directory &&
-          JSON.stringify(event.input) === originalInput && JSON.stringify({ directory, tool, input, reason }) === scope
-      }
-      let request
-      let timer
-      let closed = false
-      const cancel = async () => {
-        try { if (request) await forms.cancel(request) } catch {}
-      }
-      const wait = async () => {
-        if (!current()) return false
-        const form = await forms.create({
-          sessionID, title: "Approval required: " + tool,
-          metadata: { kind: "openchamber.hook-consent", tool },
-          fields: [{ key: "approval", type: "string", required: true, custom: true,
-            title: "Approve this call once? (2 minutes)",
-            description: "~~~json\n" + display + "\n~~~",
-            options: [{ value: "no", label: "Reject" }, { value: "onaylıyorum", label: "Approve once" }] }],
-        })
-        if (!form?.id || form.sessionID !== sessionID) return false
-        request = { sessionID, formID: form.id }
-        if (closed) { void cancel(); return false }
-        while (!closed && current()) {
-          const detail = await forms.get(request)
-          if (detail?.id !== form.id || detail.sessionID !== sessionID) return false
-          if (detail.state?.status !== "pending") {
-            return !closed && current() && detail.state?.status === "answered" &&
-              detail.state.answer?.approval === "onaylıyorum"
-          }
-          await new Promise(resolve => setTimeout(resolve, 500))
-        }
-        return false
-      }
-      let approved = false
-      try {
-        approved = await Promise.race([wait(), new Promise(resolve => {
-          timer = setTimeout(() => resolve(false), 120000)
-        })])
-        return approved ? current : false
-      } catch { return false } finally {
-        closed = true
-        clearTimeout(timer)
-        if (!approved) void cancel()
-      }
-    }
+${HOOK_CONSENT_SETUP}
     const appendToolContext = (event, text) => {
       if (!event.result || typeof event.result !== "object") return
       const extra = { type: "text", text }
@@ -251,34 +192,36 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         }
         const incomplete = builder.isIncomplete()
         const originalInput = incomplete ? undefined : JSON.stringify(event.input)
-        const identity = { sessionID: event.sessionID, id: event.id, tool: event.tool, directory: hooksDirectory() }
-        const result = await askHooks("PreToolUse", identity.sessionID, data, identity.directory, callback, incomplete)
-        const answer = result.answer
-        let approvalIsCurrent
-        if (result.status === "ok" && answer?.blocked?.requiresApproval === true && !incomplete) {
-          const nextInput = Object.prototype.hasOwnProperty.call(answer, "updatedInput") ? answer.updatedInput : event.input
-          if (sensitiveApproval.test(answer.blocked.reason)) {
-            answer.blocked = { reason: "The approval request contains sensitive data." }
-          } else if (identity.sessionID === event.sessionID && identity.id === event.id &&
-            identity.tool === event.tool && identity.directory === hooksDirectory()) {
-            approvalIsCurrent = await requestHookApproval(event, nextInput, epoch, answer.blocked.reason, callback, originalInput)
-            if (approvalIsCurrent) delete answer.blocked
+        const call = { sessionID: event.sessionID, id: event.id, tool: event.tool, directory: hooksDirectory(),
+          agent: event.agent, codemode: event.codemode, invalid: false }
+        pendingApprovals.add(call)
+        try {
+          const result = await askHooks("PreToolUse", call.sessionID, data, call.directory, callback, incomplete)
+          const answer = result.answer
+          let approval
+          if (result.status === "ok" && answer?.blocked?.requiresApproval === true && !incomplete) {
+            const nextInput = Object.prototype.hasOwnProperty.call(answer, "updatedInput") ? answer.updatedInput : event.input
+            if (sensitiveApproval.test(answer.blocked.reason)) {
+              answer.blocked = { reason: "The approval request contains sensitive data." }
+            } else {
+              approval = await requestHookApproval(event, nextInput, call, answer.blocked, callback, originalInput)
+              if (approval) delete answer.blocked
+            }
           }
-        }
-        await emitHookNotice(ctx, "PreToolUse", identity.sessionID, result)
-        // Notice delivery can yield to a disconnect, interruption or a change of input.
-        if (approvalIsCurrent && !approvalIsCurrent()) throw new Error("Tool approval is no longer valid.")
-        if (result.status === "failed") {
-          throw new Error(hookFailureReason(result, "PreToolUse"))
-        }
-        if (!answer) return
-        if (answer.blocked) {
-          throw new Error(answer.blocked.reason || "Tool approval was not granted.")
-        }
-        if (incomplete) return
-        if (Object.prototype.hasOwnProperty.call(answer, "updatedInput")) event.input = answer.updatedInput
-        if (typeof answer.additionalContext === "string" && answer.additionalContext) {
-          rememberToolContext(event.sessionID, event.id, answer.additionalContext, epoch)
+          await emitHookNotice(ctx, "PreToolUse", call.sessionID, result)
+          if (result.status === "failed") throw new Error(hookFailureReason(result, "PreToolUse"))
+          if (!answer) return
+          if (answer.blocked) throw new Error(answer.blocked.reason || "Tool approval was not granted.")
+          if (incomplete) return
+          // Only commit a session decision after the last asynchronous step.
+          if (approval && !approval.current()) throw new Error("Tool approval is no longer valid.")
+          if (Object.prototype.hasOwnProperty.call(answer, "updatedInput")) event.input = answer.updatedInput
+          if (typeof answer.additionalContext === "string" && answer.additionalContext) {
+            rememberToolContext(event.sessionID, event.id, answer.additionalContext, epoch)
+          }
+          approval?.remember?.()
+        } finally {
+          pendingApprovals.delete(call)
         }
       })
       await ctx.tool.hook("execute.after", (event) => {
@@ -341,6 +284,11 @@ export const createHooksSetupCode = ({ callbackExpr, isActiveExpr = 'true' }: { 
         for await (const event of ctx.event.subscribe({ types: ["session.created", "session.deleted", "session.execution.interrupted", "session.execution.failed", "session.inbox.cancelled"] })) {
           const data = event.data && typeof event.data === "object" ? event.data : {}
           const sessionID = typeof data.sessionID === "string" ? data.sessionID : undefined
+          if (event.type === "session.created" || event.type === "session.deleted") {
+            endHookApprovals(sessionID, true)
+          } else if (event.type === "session.execution.interrupted" || event.type === "session.execution.failed") {
+            endHookApprovals(sessionID, false)
+          }
           if (event.type === "session.deleted") {
             clearHookSession(sessionID)
             markPromptSessionCleared(sessionID)

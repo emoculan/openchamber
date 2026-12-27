@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import type { spawn as nodeSpawn, ChildProcess } from 'node:child_process';
 import { killCommandTree } from '../fs/exec-command.js';
 import { createExecOutput } from '../fs/exec-output.js';
 import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
-import { HOOKS_RUN_BUDGET_MS, hookMatchTarget, hookMatches } from './events.js';
+import { HOOKS_RUN_BUDGET_MS, hookFingerprint, hookMatchTarget, hookMatches } from './events.js';
 import type { HookDefinition, HookEventName } from './events.js';
 import type { EffectiveHook, HookScope } from './runtime.js';
 
@@ -30,7 +31,7 @@ export interface HookRunResult {
   outcomes: HookRunOutcome[];
   hasUpdatedInput: boolean;
   updatedInput?: JsonValue | undefined;
-  blocked?: { reason: string; requiresApproval?: true };
+  blocked?: { reason: string; requiresApproval?: true; policy?: string };
   additionalContext?: string;
   permission?: HookPermissionResult;
   budgetExceeded?: boolean;
@@ -216,7 +217,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     }
 
     let blocked: { reason: string } | undefined;
-    let consentReason: string | undefined;
+    const consentRequests: Array<[HookScope, string, string]> = [];
     let inputLocked = false;
     let hasUpdatedInput = false;
     let updatedInput: JsonValue | undefined;
@@ -407,10 +408,11 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
           break;
         }
         if (decision === 'ask' || permissionDecision === 'ask') {
-          consentReason ??= clipReason(stringField(parsed.reason)
-            ?? stringField(hookSpecific?.permissionDecisionReason) ?? defaultBlockReason(hook));
+          const consentReason = stringField(parsed.reason)
+            ?? stringField(hookSpecific?.permissionDecisionReason) ?? defaultBlockReason(hook);
+          consentRequests.push([scope, hook.id, consentReason]);
           if (!input.sessionID || !stringField(input.data.tool_use_id)) {
-            blocked = { reason: consentReason };
+            blocked = { reason: clipReason(consentReason) };
             recordBlock(blocked.reason);
             break;
           }
@@ -485,7 +487,12 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       hasUpdatedInput,
     };
     if (blocked) result.blocked = blocked;
-    else if (consentReason) result.blocked = { reason: consentReason, requiresApproval: true };
+    else if (consentRequests[0]) {
+      const policy = createHash('sha256').update(JSON.stringify([
+        input.workingDirectory, matching.map(({ scope, hook }) => [scope, hookFingerprint(hook)]), consentRequests,
+      ])).digest('hex');
+      result.blocked = { reason: clipReason(consentRequests[0][2]), requiresApproval: true, policy };
+    }
     if (hasUpdatedInput) result.updatedInput = updatedInput;
     if (additionalContexts.length > 0) result.additionalContext = additionalContexts.join('\n\n');
     if (input.event === 'PermissionRequest' && permissionTouched && (effect || permissionMessage)) {

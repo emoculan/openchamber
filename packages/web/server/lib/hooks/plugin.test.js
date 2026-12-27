@@ -155,15 +155,48 @@ const hookOutcome = (overrides = {}) => ({
 });
 
 describe('hooks plugin', () => {
-  it('expires unanswered consent and cancels the specific pending form', async () => {
+  it('keeps a pending approval alive beyond two minutes and accepts the late answer', async () => {
     configureCallback();
     stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));
     const mock = createMockContext();
-    const pending = createDeferred();
+    const opened = createDeferred();
+    const cancel = vi.fn();
+    let answered = false;
+    mock.ctx.session.form = {
+      create: async () => ({ sessionID: 's', id: 'f' }),
+      get: async () => {
+        opened.resolve();
+        return { sessionID: 's', id: 'f', state: answered
+          ? { status: 'answered', answer: { approval: 'onaylıyorum' } } : { status: 'pending' } };
+      },
+      cancel,
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    vi.useFakeTimers();
+    try {
+      const run = mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input: { command: 'git push' } });
+      let status = 'pending';
+      void run.then(() => { status = 'approved'; }, () => { status = 'denied'; });
+      await opened.promise;
+      await vi.advanceTimersByTimeAsync(185000);
+      expect(status).toBe('pending');
+      expect(cancel).not.toHaveBeenCalled();
+      answered = true;
+      await vi.advanceTimersByTimeAsync(1000);
+      await run;
+      expect(status).toBe('approved');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('cancels an interrupted approval even while the form read is stalled', async () => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { reason: 'needs consent', requiresApproval: true } }));
+    const mock = createMockContext();
+    const opened = createDeferred();
     const cancel = vi.fn();
     mock.ctx.session.form = {
       create: async () => ({ sessionID: 's', id: 'f' }),
-      get: () => { pending.resolve(); return new Promise(() => {}); },
+      get: () => { opened.resolve(); return new Promise(() => {}); },
       cancel,
     };
     await (await loadPlugin()).setup(mock.ctx);
@@ -171,11 +204,106 @@ describe('hooks plugin', () => {
     try {
       const run = mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'shell', input: { command: 'git push' } });
       const denied = expect(run).rejects.toThrow('needs consent');
-      await pending.promise;
-      await vi.advanceTimersByTimeAsync(120000);
+      await opened.promise;
+      mock.pushEvent({ id: 'int', type: 'session.execution.interrupted', data: { sessionID: 's' } });
+      await vi.advanceTimersByTimeAsync(1000);
       await denied;
       expect(cancel).toHaveBeenCalledWith({ sessionID: 's', formID: 'f' });
     } finally { vi.useRealTimers(); }
+  });
+
+  it('uses only three fixed decisions and describes the operation without serializing input', async () => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { requiresApproval: true,
+      policy: 'f'.repeat(64), reason: 'Check the file pattern. Approve once or enter “onaylıyorum” in the approval form.' } }));
+    const mock = createMockContext();
+    const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: 'no' } } }),
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: 't', tool: 'glob',
+      input: { pattern: 'packages/*/package.json', extra: 'not for display' } })).rejects.toThrow();
+    const form = create.mock.calls[0][0];
+    const field = form.fields[0];
+    expect(field.custom).toBe(false);
+    expect(field.options.map(({ value }) => value)).toEqual(['no', 'onaylıyorum', 'session']);
+    expect(field.description).toContain('packages/\\*/package.json');
+    expect(field.description).toContain('Check the file pattern.');
+    expect(field.description).not.toMatch(/~~~|not for display|Approve once|"pattern"|\{[\s\S]*\}/);
+    expect(field.title).not.toMatch(/minutes|120/);
+  });
+
+  it.each([undefined, 'invalid'])('refuses a session grant without a verified hook policy: %s', async (policy) => {
+    configureCallback();
+    stubFetch(() => ({ blocked: { reason: '[guard] Review push', requiresApproval: true, policy } }));
+    const mock = createMockContext();
+    const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: 'session' } } }),
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    for (const workdir of ['/repo/first', '/repo/second']) {
+      await expect(mock.toolHooks.get('execute.before')[0]({ sessionID: 's', id: workdir, tool: 'shell',
+        input: { command: 'git push origin topic', workdir } })).rejects.toThrow('[guard] Review push');
+      const field = create.mock.calls.at(-1)[0].fields[0];
+      expect(field.options.map(({ value }) => value)).toEqual(['no', 'onaylıyorum']);
+      expect(field.description).toContain('git push origin topic');
+      expect(field.description).toContain(workdir);
+      expect(field.description).toContain('\\[guard\\] Review push');
+    }
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('reuses session consent only for the same guarded action and reruns every guard', async () => {
+    configureCallback();
+    let reason = 'review this push';
+    let policy = 'a'.repeat(64);
+    let block = false;
+    const fetch = stubFetch(() => ({ blocked: block ? { reason: 'denied by guard' }
+      : { reason, requiresApproval: true, policy } }));
+    const mock = createMockContext();
+    let decision = 'session';
+    const create = vi.fn(async ({ sessionID }) => ({ sessionID, id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async ({ sessionID }) => ({ sessionID, id: 'f', state: { status: 'answered', answer: { approval: decision } } }),
+      cancel: vi.fn(),
+    };
+    await (await loadPlugin()).setup(mock.ctx);
+    const execute = mock.toolHooks.get('execute.before')[0];
+    let nextId = 0;
+    const call = (sessionID = 's', command = 'git push origin topic') =>
+      execute({ sessionID, id: String(++nextId), tool: 'shell', input: { command } });
+    await call();
+    decision = 'no';
+    await call();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledTimes(1);
+    block = true;
+    await expect(call()).rejects.toThrow('denied by guard');
+    block = false;
+    await expect(call('other')).rejects.toThrow();
+    await expect(call('s', 'git push origin another')).rejects.toThrow();
+    reason = 'new reason';
+    await expect(call()).rejects.toThrow();
+    reason = 'review this push';
+    policy = 'b'.repeat(64);
+    await expect(call()).rejects.toThrow();
+    policy = 'a'.repeat(64);
+    mock.ctx.location.directory = '/different';
+    await expect(call()).rejects.toThrow();
+    mock.ctx.location.directory = '/work/repo';
+    await call();
+    mock.pushEvent({ id: 'deleted', type: 'session.deleted', data: { sessionID: 's' } });
+    await flushMicrotasks();
+    await expect(call()).rejects.toThrow();
+    decision = 'session';
+    await call();
+    decision = 'no';
+    process.env.OPENCHAMBER_AGENT_TOOL_TOKEN = 'new-owner';
+    await expect(call()).rejects.toThrow();
   });
 
   it.each(['wrong-session', 'unavailable', 'secret', 'wrong-id'])('blocks an unverifiable approval: %s', async (scenario) => {
@@ -257,7 +385,7 @@ describe('hooks plugin', () => {
     if (approval === 'onaylıyorum') await expect(run).resolves.toBeUndefined();
     else await expect(run).rejects.toThrow();
     expect(form.create).toHaveBeenCalledWith(expect.objectContaining({
-      metadata: { kind: 'openchamber.hook-consent', tool: 'shell' },
+      metadata: expect.objectContaining({ kind: 'openchamber.hook-consent', tool: 'shell' }),
     }));
     expect(JSON.stringify(form.create.mock.calls[0])).toContain('git push origin topic');
     expect(form.get).toHaveBeenCalledWith({ sessionID: 's', formID: 'f' });
