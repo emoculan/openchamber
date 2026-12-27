@@ -130,6 +130,7 @@ const hookCallbackRequestSchema = z.object({
   directory: z.string().min(1).refine((value) => path.isAbsolute(value), 'directory must be an absolute path'),
   sessionID: z.string().min(1).optional(),
   data: jsonObjectSchema.optional(),
+  inputIncomplete: z.boolean().optional(),
 });
 
 const callbackResponse = (event: HookEventName, result: HookRunResult) => {
@@ -145,6 +146,12 @@ const callbackResponse = (event: HookEventName, result: HookRunResult) => {
         ran: result.ran,
         blocked: result.blocked,
         updatedInput: result.hasUpdatedInput ? result.updatedInput : undefined,
+        additionalContext: result.additionalContext,
+      };
+    case 'SessionStart':
+      return {
+        ran: result.ran,
+        additionalContext: result.additionalContext,
       };
     case 'PermissionRequest':
       return {
@@ -188,6 +195,7 @@ export const registerHookCallbackRoute = (
         data: parsed.data.data ?? {},
       };
       if (parsed.data.sessionID) Object.assign(runInput, { sessionID: parsed.data.sessionID });
+      if (parsed.data.inputIncomplete === true) Object.assign(runInput, { inputIncomplete: true });
       const result = await runner.run(hooks, runInput);
       return res.json(callbackResponse(parsed.data.event, result));
     } catch {

@@ -51,6 +51,7 @@ const createMockPluginContext = (initialTools = []) => {
   let sessionPermissions = [];
   let sessionParentID;
   let sessionMetadata;
+  let sessionContextMessages = [];
   let permissionHooks = [];
 
   const runToolTransform = () => {
@@ -104,7 +105,7 @@ const createMockPluginContext = (initialTools = []) => {
         if (sessionParentID) session.parentID = sessionParentID;
         return session;
       },
-      context: async () => [],
+      context: async () => sessionContextMessages,
     },
     permission: {
       hook: async (name, fn) => { if (name === 'evaluate') permissionHooks.push(fn); },
@@ -146,6 +147,7 @@ const createMockPluginContext = (initialTools = []) => {
     setSessionPermissions: (rules) => { sessionPermissions = rules; },
     setSessionParentID: (id) => { sessionParentID = id; },
     setSessionMetadata: (metadata) => { sessionMetadata = metadata; },
+    setSessionContextMessages: (messages) => { sessionContextMessages = messages; },
     getPermissionHook: () => async (event) => {
       for (const hook of permissionHooks) await hook(event);
     },
@@ -930,7 +932,14 @@ describe('external-plugin-bridge', () => {
         sessionID: 'ses_1',
         data: { message_id: 'msg_1', prompt: 'hi', delivery: 'steer' },
       });
-      expect(prompt.prompt.text).toBe('hi\n\nctx');
+      expect(prompt.prompt.text).toBe('hi');
+      mock.setSessionContextMessages([{ id: 'msg_1', type: 'user', text: 'hi' }]);
+      const contextDraft = { sessionID: 'ses_1', messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] };
+      await mock.getRequestHook('context')(contextDraft);
+      expect(contextDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'ctx' }] }]);
+      const retryDraft = { sessionID: 'ses_1', messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] };
+      await mock.getRequestHook('context')(retryDraft);
+      expect(retryDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'ctx' }] }]);
 
       process.env.OPENCHAMBER_AGENT_TOOL_URL = 'http://127.0.0.1:1/api/openchamber/agent-tool';
       fetchMock.mockClear();
