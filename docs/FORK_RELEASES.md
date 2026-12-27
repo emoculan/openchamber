@@ -24,18 +24,31 @@ The Canary feed points to the fork's `canary` release path. The fork does not pu
 
 ## Release workflow
 
-`.github/workflows/fork-release.yml` runs every hour (`17 * * * *`) and through `workflow_dispatch` with an optional `tag` input.
+Only the fork's default branch `fork/release` can run [Fork Release](../.github/workflows/fork-release.yml). The schedule requests minute 17 of every hour. A manual run can specify a stable `vX.Y.Z` tag.
 
-1. Reads the latest upstream published stable release (`draft=false`, `prerelease=false`, `vX.Y.Z`) or the requested stable tag.
-2. Skips work when the fork already has a published release for that tag with both `OpenChamber-<version>-linux-x86_64.AppImage` and `latest-linux.yml`.
-3. Merges the upstream release tag into `fork/release`. If the merge conflicts, it aborts the merge, pushes nothing, fails the workflow, and opens one fork issue (reused on later runs) with the conflicting file paths.
-4. Builds and verifies the Linux x64 AppImage and its manifest on `ubuntu-latest`; .deb, .rpm, macOS, Windows, and arm64 outputs are not built.
-5. Creates a draft release, uploads the AppImage and `latest-linux.yml`, verifies both assets, and only then publishes it as a non-draft, non-prerelease latest release. Failed builds never create or publish a release, and drafts stay invisible to updaters.
-6. Fetches the public `releases/latest/download/latest-linux.yml` URL after publishing and checks that it reports the released version.
+1. Resolve the latest published upstream stable release or the requested stable tag. Fetch the tag's Git source directly. The workflow never downloads an upstream OpenChamber installer or updater manifest.
+2. When the fork already has both assets, check that the public manifest matches the fork's asset digest, version and local AppImage name. The scheduled check uses the same latest URL as the desktop client.
+3. Merge the source into `fork/release` and pin the build to the exact resulting commit. An unresolved merge stops before push.
+4. Build the Linux x64 AppImage on Ubuntu. Run the Electron tests and check the local artifact, the embedded updater settings and the manifest. Both stable update paths must use the fork. The manifest must name exactly the local package.
+5. Upload the AppImage and `latest-linux.yml` as a draft. Verify the two asset digests against the local bytes before publishing. A conflicting tag or existing draft needs inspection. The workflow never deletes a release, draft or tag on retry.
+6. Compare the public manifest byte for byte with the verified local file. A failure here can happen after publication. Check the live release before retrying.
 
-The workflow needs an Actions secret named `FORK_RELEASE_TOKEN` whose token has `repo` and `workflow` scopes. A `GITHUB_TOKEN` push cannot update upstream `.github/workflows/` files included in a release-tag merge. Release publishing and issue reporting use `GITHUB_TOKEN`.
+### Failure reporting and scheduling
 
-Other workflows inherited from upstream are disabled in the fork so tag, push, and scheduled events only run `Fork Release`.
+A separate job reports failures in sync or build, including setup, checks, publishing and public feed verification. It runs without a checkout. The report links to the exact run attempt and includes the failed step when available. Merge reports include up to 20 paths. Repeated failures refresh the same open bot issue for that tag. Before the tag is known the report uses `latest`. Cancellations do not create issues. If issue lookup fails, the job fails visibly without creating duplicates.
+
+The sync job uses the `FORK_RELEASE_TOKEN` secret to push upstream changes that include workflow files. Keep its repository and workflow permissions valid. Publishing uses `GITHUB_TOKEN`. Only the reporter requests issue write access. Check the Actions run if reporting itself fails.
+
+No local development is needed for the next stable update. [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) may be delayed or dropped and stop after 60 days without activity in a public repository. The latest check can skip intervening releases. A disabled workflow cannot open its own issue. Re-enable it in Actions and run it manually to catch up. Keep inherited publishing workflows disabled.
+
+### Temporary development packages
+
+Build an isolated copy of the selected feature revision. Use the fork's `packages/electron/updater-feed.mjs` and the fork publisher in `packages/electron/package.json` in that copy, with the corresponding feed and detached update tests. Keep the feature changes and its version intact. Run the package check below from the release checkout with the development build's absolute dist directory. Back up the installed AppImage, test the temporary build on the device and remove it when testing ends. A future fork update replaces the whole application. Only changes integrated into the release branch ship in that update.
+
+```sh
+node scripts/verify-fork-updater.mjs "$VERSION" "$DIST_DIRECTORY"
+node --test scripts/fork-release-workflow.test.mjs
+```
 
 ## Local packaging
 

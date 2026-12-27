@@ -16,7 +16,6 @@ concurrency:
 
 permissions:
   contents: write
-  issues: write
 
 env:
   FORK_REPOSITORY: ${{ github.repository }}
@@ -25,9 +24,12 @@ env:
 
 jobs:
   sync:
+    if: github.repository == 'emoculan/openchamber' && github.ref == 'refs/heads/fork/release'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.target.outputs.tag }}
+      merge_details: ${{ steps.merge.outputs.details }}
+      release_sha: ${{ steps.source.outputs.sha }}
       version: ${{ steps.target.outputs.version }}
       should_release: ${{ steps.target.outputs.should_release }}
     steps:
@@ -39,6 +41,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "${INPUT_TAG:-}" ]]; then
+            if [[ ! "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Expected a stable vX.Y.Z tag."
+              exit 1
+            fi
             release=$(gh api "repos/$UPSTREAM_REPOSITORY/releases/tags/$INPUT_TAG")
           else
             release=$(gh api "repos/$UPSTREAM_REPOSITORY/releases/latest")
@@ -58,6 +64,7 @@ jobs:
             echo "::error::Requested tag $INPUT_TAG but upstream returned $tag"
             exit 1
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           version=${tag#v}
           should_release=true
           fork_release=""
@@ -78,14 +85,50 @@ jobs:
                 and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
               ' <<<"$fork_release" >/dev/null; then
               should_release=false
+              digest=$(jq -r '.assets[] | select(.name == "latest-linux.yml") | .digest // empty' <<<"$fork_release")
+              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+                echo "::error::The fork manifest has no usable SHA-256 digest."
+                exit 1
+              fi
+              echo "manifest_digest=$digest" >> "$GITHUB_OUTPUT"
             fi
           fi
           {
-            echo "tag=$tag"
             echo "version=$version"
             echo "should_release=$should_release"
           } >> "$GITHUB_OUTPUT"
           echo "Upstream stable release: $tag; fork release needed: $should_release"
+
+      - name: Check published fork manifest
+        id: published
+        if: steps.target.outputs.should_release == 'false'
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+          DIGEST: ${{ steps.target.outputs.manifest_digest }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          path=latest/download
+          if [[ -n "$INPUT_TAG" ]]; then
+            path="download/v$VERSION"
+          fi
+          url="https://github.com/$FORK_REPOSITORY/releases/$path/latest-linux.yml"
+          file="$RUNNER_TEMP/latest-linux.yml"
+          curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 30 -fsSL "$url" -o "$file"
+          app="OpenChamber-${VERSION}-linux-x86_64.AppImage"
+          test "sha256:$(sha256sum "$file" | cut -d ' ' -f1)" = "$DIGEST" || {
+            echo "::error::The public updater manifest differs from the fork release asset."
+            exit 1
+          }
+          if ! yq -o=json '.' "$file" | jq -se --arg app "$app" --arg version "$VERSION" '
+            length == 1 and (.[0] |
+              .version == $version and .path == $app and
+              (.files | type == "array" and length == 1) and .files[0].url == $app and
+              (.sha512 | type == "string" and length > 0) and .files[0].sha512 == .sha512
+            )' >/dev/null; then
+            echo "::error::The public fork feed does not match the published manifest for v$VERSION."
+            exit 1
+          fi
 
       - name: Checkout fork/release
         if: steps.target.outputs.should_release == 'true'
@@ -102,7 +145,6 @@ jobs:
         id: merge
         if: steps.target.outputs.should_release == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.target.outputs.tag }}
         run: |
           set -euo pipefail
@@ -132,10 +174,8 @@ jobs:
           conflict_preview=$(printf '%s\n' "$conflicts" | awk 'NR <= 20 { print substr($0, 1, 240) (length($0) > 240 ? "..." : "") }')
 
           if [[ "$conflict_count" -gt 0 ]]; then
-            title="Upstream release merge conflict: $TAG"
             reason="Merge conflict in $conflict_count file(s)."
           else
-            title="Upstream release merge failed: $TAG"
             reason="Git merge failed (exit $merge_status) without unmerged files."
           fi
 
@@ -146,31 +186,18 @@ jobs:
           fi
           echo "::error::$reason $merge_result"
 
-          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          body_file="$RUNNER_TEMP/merge-conflict-issue.md"
-          {
-            printf '%s\n\n' "$reason"
-            if [[ "$conflict_count" -gt 0 ]]; then
-              printf '%s\n' "$conflict_preview" | sed 's/^/    /'
-              if [[ "$conflict_count" -gt 20 ]]; then
-                printf '\n%d more files; see the log.\n' "$((conflict_count - 20))"
-              fi
-              printf '\n'
-            fi
-            printf '[Workflow log](%s)\n' "$run_url"
-          } > "$body_file"
-
-          if existing_issue=$(gh issue list --repo "$FORK_REPOSITORY" --state open --limit 100 --json number,title \
-            --jq "[.[] | select(.title == \"$title\")] | .[0].number // empty"); then
-            if [[ -n "$existing_issue" ]]; then
-              echo "Merge failure already tracked in issue #$existing_issue."
-            elif ! gh issue create --repo "$FORK_REPOSITORY" --title "$title" --body-file "$body_file"; then
-              echo "::warning::Could not create the merge failure issue. See the log above."
-            fi
-          else
-            echo "::warning::Could not check existing issues; skipping issue creation to avoid duplicates."
+          if [[ "$conflict_count" -gt 20 ]]; then
+            reason="$reason Showing the first 20 paths."
           fi
+          details=$(jq -cn --arg reason "$reason" --arg result "$merge_result" --arg paths "$conflict_preview" \
+            '{reason:$reason, result:$result, paths:$paths}')
+          echo "details=$details" >> "$GITHUB_OUTPUT"
           exit 1
+
+      - name: Record the exact source tree for the build
+        id: source
+        if: steps.target.outputs.should_release == 'true'
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Push merged branch
         if: steps.target.outputs.should_release == 'true' && steps.merge.outputs.merged == 'true'
@@ -183,7 +210,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: fork/release
+          ref: ${{ needs.sync.outputs.release_sha }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -270,7 +297,13 @@ jobs:
             dist/latest-linux.yml "$VERSION" \
             "dist/OpenChamber-${VERSION}-linux-x86_64.AppImage"
 
+      - name: Verify the packaged fork updater
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: node scripts/verify-fork-updater.mjs "$VERSION"
+
       - name: Publish fork release
+        id: publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.sync.outputs.tag }}
@@ -283,30 +316,28 @@ jobs:
           test -s "$app_image_path"
           test -s "$manifest_path"
 
+          release_sha=$(git rev-parse HEAD)
           releases_json=$(gh api "repos/$FORK_REPOSITORY/releases?per_page=100")
           existing=$(jq -c --arg tag "$TAG" '[.[] | select(.tag_name == $tag)][0] // empty' <<<"$releases_json")
           if [[ -n "$existing" ]]; then
-            existing_id=$(jq -r '.id' <<<"$existing")
-            existing_draft=$(jq -r '.draft' <<<"$existing")
-            existing_prerelease=$(jq -r '.prerelease' <<<"$existing")
-            if [[ "$existing_draft" == "false" && "$existing_prerelease" == "false" ]] \
-              && jq -e --arg app "$app_image_name" '
-                any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
-                and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
-              ' <<<"$existing" >/dev/null; then
-              echo "Release $TAG is already published with the AppImage and manifest; nothing to do."
-              exit 0
-            fi
-            if [[ "$existing_draft" != "true" ]]; then
-              echo "::error::Release $TAG already exists but is not a complete published fork release; refusing to overwrite it."
+            # A draft can become public between lookup and deletion. Leave it for review.
+            echo "::error::A release or draft already exists for $TAG. Inspect it before retrying."
+            exit 1
+          fi
+          # Never move a pre-existing tag to make a retry succeed.
+          check_tag() {
+            local ref
+            if ref=$(gh api "repos/$FORK_REPOSITORY/git/ref/tags/$TAG" 2>"$RUNNER_TEMP/fork-tag.err"); then
+              if [[ "$(jq -r '.object.sha' <<<"$ref")" != "$release_sha" ]]; then
+                echo "::error::The existing fork tag $TAG does not name the tested commit."
+                exit 1
+              fi
+            elif [[ "$1" == published ]] || ! grep -q "HTTP 404" "$RUNNER_TEMP/fork-tag.err"; then
+              echo "::error::Could not verify the fork tag at the $1 stage."
               exit 1
             fi
-            echo "Deleting stale draft release $existing_id for $TAG."
-            gh api --method DELETE "repos/$FORK_REPOSITORY/releases/$existing_id" >/dev/null
-          fi
-          if gh api "repos/$FORK_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            gh api --method DELETE "repos/$FORK_REPOSITORY/git/refs/tags/$TAG" >/dev/null
-          fi
+          }
+          check_tag prepare
 
           upstream_release=$(gh api "repos/$UPSTREAM_REPOSITORY/releases/tags/$TAG")
           upstream_url=$(jq -r '.html_url' <<<"$upstream_release")
@@ -318,7 +349,6 @@ jobs:
             printf '%s\n' "$upstream_body"
           } > "$notes_file"
 
-          release_sha=$(git rev-parse HEAD)
           gh release create "$TAG" \
             --repo "$FORK_REPOSITORY" \
             --target "$release_sha" \
@@ -335,32 +365,97 @@ jobs:
             exit 1
           fi
           draft=$(gh api "repos/$FORK_REPOSITORY/releases/$release_id")
-          if ! jq -e --arg app "$app_image_name" '
-            .draft == true and .prerelease == false
-            and any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
-            and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
-          ' <<<"$draft" >/dev/null; then
-            echo "::error::Draft release $TAG is missing the verified AppImage or latest-linux.yml asset."
-            gh api "repos/$FORK_REPOSITORY/releases/$release_id" | jq '{id, tag_name, draft, prerelease, assets: [.assets[] | {name, size, state}]}' || true
+          app_digest="sha256:$(sha256sum "$app_image_path" | cut -d ' ' -f1)"
+          manifest_digest="sha256:$(sha256sum "$manifest_path" | cut -d ' ' -f1)"
+          check_release() {
+            jq -e --argjson draft "$1" --arg tag "$TAG" --arg sha "$release_sha" \
+              --arg app "$app_image_name" --arg image "$app_digest" --arg manifest "$manifest_digest" '
+              .tag_name == $tag and .target_commitish == $sha and .author.login == "github-actions[bot]"
+              and .draft == $draft and .prerelease == false
+              and any(.assets[]; .name == $app and .digest == $image and .state == "uploaded")
+              and any(.assets[]; .name == "latest-linux.yml" and .digest == $manifest and .state == "uploaded")
+            ' >/dev/null
+          }
+          check_tag draft
+          if ! check_release true <<<"$draft"; then
+            echo "::error::The draft for $TAG does not match the tested commit and fork assets."
             exit 1
           fi
 
           published=$(gh api --method PATCH "repos/$FORK_REPOSITORY/releases/$release_id" \
             -F draft=false -F prerelease=false -f make_latest=true)
-          if ! jq -e --arg tag "$TAG" --arg app "$app_image_name" '
-            .tag_name == $tag and .draft == false and .prerelease == false
-            and any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
-            and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
-          ' <<<"$published" >/dev/null; then
+          check_tag published
+          if ! check_release false <<<"$published"; then
             echo "::error::Published release $TAG failed post-publish verification."
             exit 1
           fi
 
           manifest_url="https://github.com/${FORK_REPOSITORY}/releases/latest/download/latest-linux.yml"
-          live_manifest=$(curl -fsSL "$manifest_url")
-          live_version=$(awk '/^version:/ {print $2; exit}' <<<"$live_manifest")
-          if [[ "$live_version" != "$VERSION" ]]; then
-            echo "::error::Latest updater manifest reports ${live_version:-<missing>} instead of $VERSION at $manifest_url"
+          live_manifest="$RUNNER_TEMP/live-linux.yml"
+          curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 30 -fsSL "$manifest_url" -o "$live_manifest"
+          if ! cmp -s "$manifest_path" "$live_manifest"; then
+            echo "::error::The public fork manifest does not match the verified local manifest for $VERSION."
             exit 1
           fi
-          echo "Published $TAG with ${app_image_name} and latest-linux.yml; latest updater manifest reports $live_version."
+          echo "Published $TAG with ${app_image_name} and latest-linux.yml; verified the public updater manifest."
+
+  report:
+    needs: [sync, build]
+    if: ${{ failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      # Run independently so even a failed checkout or a missing toolchain is visible.
+      - name: Report the failed release in the fork
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TAG: ${{ needs.sync.outputs.tag || inputs.tag }}
+          JOB: ${{ needs.sync.result == 'failure' && 'sync' || 'build' }}
+          MERGE_DETAILS: ${{ needs.sync.outputs.merge_details }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { JOB: job, TAG, MERGE_DETAILS } = process.env;
+            const tag = /^v\d+\.\d+\.\d+$/.test(TAG) ? TAG : 'latest';
+            const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+            const url = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}/attempts/${attempt}`;
+            const marker = `<!-- fork-release-failure:${tag} -->`;
+            const title = `Fork Release failed for ${tag}`;
+            let step;
+            try {
+              const { data } = await github.request(
+                'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs',
+                { owner, repo, run_id: context.runId, attempt_number: attempt }
+              );
+              const failed = data.jobs.find(j => j.name === job && j.conclusion === 'failure');
+              step = failed?.steps?.find(s => s.conclusion === 'failure')?.name;
+            } catch {
+              core.warning('Step details unavailable. Reporting the failed job and run link.');
+            }
+
+            const lines = [marker, `The **${job}** job failed${step ? ' during **' + step + '**' : ''}.`];
+            if (MERGE_DETAILS) {
+              const { reason, result, paths } = JSON.parse(MERGE_DETAILS);
+              lines.push('', reason, result);
+              if (paths) lines.push('', ...paths.split('\n').map(file => '    ' + file));
+            }
+            lines.push('', `[Inspect the failed run](${url})`);
+            core.error(`${title} (${job}). ${url}`);
+
+            // Only update our own reports. A failed lookup must not create another issue.
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', creator: 'github-actions[bot]', per_page: 100,
+            });
+            const previous = issues.find(issue =>
+              !issue.pull_request && issue.user?.login === 'github-actions[bot]' &&
+              (issue.body?.startsWith(marker) ||
+               [`Upstream release merge conflict: ${tag}`,
+                `Upstream release merge failed: ${tag}`].includes(issue.title))
+            );
+            const request = { owner, repo, title, body: lines.join('\n') };
+            const { data } = previous
+              ? await github.rest.issues.update({ ...request, issue_number: previous.number })
+              : await github.rest.issues.create(request);
+            core.info(`Tracking this release failure in #${data.number}.`);
