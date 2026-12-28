@@ -213,6 +213,25 @@ test('one question: shown at rest, answered by choice, and nothing is sent befor
   expect(container.textContent).not.toContain('Alpha');
 });
 
+test('a mobile hook request shows the scope only in its expanded answer and submits the scoped decision', async () => {
+  const target = 'gh pr view 42 -R team/app · /repo';
+  await ask(form('a', 'pr-request', [{
+    key: 'approval', type: 'string', required: true, description: target, custom: false,
+    options: [{ value: 'no', label: 'Reject' }, { value: 'onaylıyorum', label: 'Allow once' }, { value: 'session-read', label: 'Read' }],
+  }], { metadata: { kind: 'openchamber.hook-consent', tool: 'shell', target,
+    purpose: 'Find new reviews', readScope: { kind: 'pull-request', target: 'team/app', number: 42 } } }));
+  await mount('mobile');
+  expect(row('Alpha').textContent).not.toContain('team/app');
+  await click(button('Answer'));
+  expect(area()?.textContent).toContain('team/app #42');
+  expect(area()?.textContent).toContain('Find new reviews');
+  expect(area()?.querySelector('details')?.open).toBe(false);
+  expect(area()?.querySelector('pre')?.textContent).toBe(target);
+  await click(option('Allow for this session'));
+  await click(button('Submit'));
+  expect(replies).toEqual([{ sessionID: 'a', formID: 'pr-request', answer: { approval: 'session-read' } }]);
+});
+
 test('one question answered by free text', async () => {
   await ask(form('a', 'f1'));
   await mount('mobile');

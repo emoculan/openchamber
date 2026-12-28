@@ -89,7 +89,7 @@ const eventHook = (overrides = {}, scope = 'global') => ({
   },
 });
 
-const createFixture = async () => {
+const createFixture = async (overrides = {}) => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-hooks-runner-'));
   temporaryDirectories.push(directory);
   const scriptPath = path.join(directory, 'hook-script.mjs');
@@ -98,11 +98,110 @@ const createFixture = async () => {
     spawn,
     shell: process.execPath,
     shellFlag: scriptPath,
+    ...overrides,
   });
   return { directory, runner };
 };
 
 describe('hook runner', () => {
+  it('identifies a single literal PR query after all guards finish, independently of the agent description', async () => {
+    const { directory, runner } = await createFixture();
+    const ask = eventHook({ command: 'ask-tool' });
+    const run = async (command, hooks = [ask], extra = {}) => (await runner.run(hooks, {
+      event: 'PreToolUse', sessionID: 's', directory, workingDirectory: directory,
+      data: { tool_name: 'shell', tool_use_id: 't', tool_input: { command, description: 'Read reviews', ...extra } },
+    })).blocked;
+    const query = 'query { repository(owner:"team",name:"app") {pullRequest(number:17) { url state merged mergeCommit {oid} headRefOid reviewThreads(last:100) {totalCount nodes {id isResolved isOutdated path line comments(last:5) {nodes {databaseId viewerDidAuthor url updatedAt body}}}} reviews(last:100) {totalCount nodes {state url body}} comments(last:100) {nodes {body}} }}}';
+    const base = `gh api graphql -f query='${query}'`;
+    const command = `${base} --jq '.data.repository.pullRequest | {newReviews:[.reviews.nodes[] | select(.updatedAt > "2026-01-01T00:00:00Z")]}'`;
+    const pr = { kind: 'pull-request', target: 'team/app', number: 17 };
+    expect((await run(command)).readScope).toEqual(pr);
+    expect((await run('gh pr view 17 --repo team/app --json state,reviews')).readScope).toEqual(pr);
+    expect((await run('gh api repos/team/app/pulls/17/comments')).readScope).toEqual(pr);
+    for (const other of [
+      base.replace('query {', 'mutation {'), base.replace('query {', 'query { viewer { login }'),
+      base.replace('url state', 'repository { name }'), base.replace('url state', 'headRepository { name }'),
+      base.replace('url state', 'url ...More'), base.replace('url state', 'url #'),
+      base.replace('team', '$owner'), `${base} -f query='mutation {anything}'`,
+      `${base} --hostname example.org`, `${base} --input payload`, `${command} && git push`,
+      `${command}\ngit push`, `${command} > out`, `${command} | sh`, `${base} --jq 'x'$(other)`,
+      `${base} --jq 'env'`, `${base} --jq '.data | inputs'`, `${base} --jq 'include "other"'`,
+      'gh pr view 17', 'gh pr merge 17 --repo team/app', 'gh api repos/team/app/pulls/17 -X DELETE',
+      'gh run view 1 --repo team/app --log', 'gh run view 1 --repo team/app --json status --web',
+      'gh run rerun 1 --repo team/app', 'gh pr view 17 -R team/app --json headRepository',
+      'git diff --output=out', 'git status; git push', 'git status -- ../elsewhere',
+      'git log --exec=cmd', 'git diff -- $(other)', 'git diff -- .env', 'git push',
+    ]) expect((await run(other)).readScope, other).toBeUndefined();
+    expect((await run(base, [ask], { env: { GH_HOST: 'other' } })).readScope).toBeUndefined();
+    expect((await run(base, [ask, eventHook({ id: 'other', command: 'ask-tool' })])).readScope).toBeUndefined();
+    expect((await run(base, [ask, eventHook({ id: 'other', command: 'update' })])).readScope).toBeUndefined();
+    expect((await run(base, [ask, eventHook({ id: 'other', command: 'deny-tool' })]))).toEqual({ reason: 'tool denied' });
+  });
+
+  it('keeps local source reads inside the actual project directory and separates git commands', async () => {
+    const { directory, runner } = await createFixture();
+    const root = await fs.realpath(directory);
+    const scope = async (tool, input) => (await runner.run([eventHook({ command: 'ask-tool' })], {
+      event: 'PreToolUse', sessionID: 's', directory: root, workingDirectory: root,
+      data: { tool_name: tool, tool_use_id: 't', tool_input: input },
+    })).blocked.readScope;
+    await fs.writeFile(path.join(root, 'a.ts'), '');
+    await fs.symlink('a.ts', path.join(root, 'link.ts'));
+    await fs.mkdir(path.join(root, 'src'));
+    await fs.writeFile(path.join(root, 'src', 'b.ts'), '');
+    await fs.symlink('src', path.join(root, 'sym'));
+    expect(await scope('read', { path: 'a.ts', limit: 10 })).toEqual({ kind: 'source', target: root });
+    expect(await scope('read', { path: path.join(root, 'a.ts') })).toEqual({ kind: 'source', target: root });
+    expect(await scope('read', { path: 'src/b.ts' })).toEqual({ kind: 'source', target: root });
+    for (const file of ['link.ts', 'sym/b.ts', '../other.ts', '.env', 'credentials.ts', '.git/config', 'missing.ts']) {
+      expect(await scope('read', { path: file })).toBeUndefined();
+    }
+    await fs.writeFile(path.join(root, 'src', 'credentials.ts'), '');
+    await fs.mkdir(path.join(root, '.hidden'));
+    await fs.writeFile(path.join(root, '.hidden', 'main.ts'), '');
+    expect(await scope('grep', { pattern: 'hello', path: 'src', include: '*.ts' })).toBeUndefined();
+    expect(await scope('glob', { pattern: '**/*.ts' })).toBeUndefined();
+    for (const pattern of ['../*.ts', '/other/*.ts', '**/.env', 'foo{../a,b}.ts', '**/*', 'sym/*.ts', 'credentials.ts']) {
+      expect(await scope('glob', { pattern })).toBeUndefined();
+    }
+    expect(await scope('grep', { pattern: 'hello', path: 'sym', include: '*.ts' })).toBeUndefined();
+    expect(await scope('grep', { pattern: 'hello', include: '*.env' })).toBeUndefined();
+    expect(await scope('grep', { pattern: 'hello', include: '**/secret*.ts' })).toBeUndefined();
+    expect(await scope('grep', { pattern: 'hello', include: '*.ts', follow: true })).toBeUndefined();
+    expect(await scope('shell', { command: 'git status' })).toBeUndefined();
+    await fs.mkdir(path.join(root, '.git'));
+    for (const command of ['git status --short', 'git diff -- a.ts', 'git log --oneline -- src/b.ts']) {
+      expect(await scope('shell', { command })).toEqual({ kind: `git-${command.split(' ')[1]}`, target: root });
+    }
+    for (const action of ['diff', 'log']) {
+      for (const suffix of ['', ' --', ' -- src', ' -- a.ts src', ' -- missing.ts', ' -- src/credentials.ts', ' -- sym/b.ts']) {
+        const command = `git ${action}${suffix}`;
+        expect(await scope('shell', { command }), command).toBeUndefined();
+      }
+    }
+    expect(await scope('shell', { command: 'git diff -- a.ts', workdir: '../other' })).toBeUndefined();
+  });
+
+  it('rechecks project shell overrides without running an environment command for consent', async () => {
+    let names = [];
+    const { directory, runner } = await createFixture({ agentShellVariableNames: async () => names });
+    const root = await fs.realpath(directory);
+    await fs.mkdir(path.join(root, '.git'));
+    const scope = async command => (await runner.run([eventHook({ command: 'ask-tool' })], {
+      event: 'PreToolUse', sessionID: 's', directory: root, workingDirectory: root,
+      data: { tool_name: 'shell', tool_use_id: 't', tool_input: { command } },
+    })).blocked.readScope;
+    const query = 'gh pr view 12 -R team/app';
+    expect(await scope(query)).toMatchObject({ target: 'team/app' });
+    for (names of [['GIT_DIR'], ['GIT_WORK_TREE'], ['PATH'], ['GIT_CONFIG_COUNT'], null]) {
+      expect(await scope('git status')).toBeUndefined();
+    }
+    names = ['GH_HOST'];
+    expect(await scope(query)).toBeUndefined();
+    names = ['LANG'];
+    expect(await scope(query)).toMatchObject({ target: 'team/app' });
+  });
+
   it.each(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'PreCompact', 'SessionStart', 'Interrupt', 'SessionEnd', 'Stop', 'ModelRequest', 'ModelResolve'])('records a warning and continues for %s without model context', async (event) => {
     const { directory, runner } = await createFixture();
     const record = path.join(directory, 'later.json');

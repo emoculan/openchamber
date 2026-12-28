@@ -219,12 +219,13 @@ ${HOOK_CONSENT_SETUP}
           if (typeof answer.additionalContext === "string" && answer.additionalContext) {
             rememberToolContext(event.sessionID, event.id, answer.additionalContext, epoch)
           }
-          approval?.remember?.()
+          approval?.apply?.()
         } finally {
           pendingApprovals.delete(call)
         }
       })
       await ctx.tool.hook("execute.after", (event) => {
+        finishShellRead(event.sessionID, event.id)
         const context = takeToolContext(event.sessionID, event.id)
         if (context && event.status === "completed") appendToolContext(event, context)
         const callback = activeHooksCallback()

@@ -2004,9 +2004,10 @@ own lifecycle and does not call the web server's service replacement code.
 ### Shell descriptions (`shell-description-plugin.ts`)
 
 OpenCode's shell tool has no field for what a command does, so this always-on
-plugin adds an optional `description` to its input and asks the model for it in
-the user's language. The text travels in the saved tool call; the UI shows it on
-shell rows and in the background commands strip.
+plugin adds an optional `description` to its input. It asks the model to explain
+the action and its purpose in one short sentence in the user's language. The
+saved call supplies this text to shell rows, the background commands strip and
+hook approval forms. The description cannot establish the scope of a read.
 
 - The plugin extends the tool's own Effect schema through `mapFields`, reusing
   the optional string of `workdir`: a plugin folder has no dependencies to build

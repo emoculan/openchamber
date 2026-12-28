@@ -156,9 +156,12 @@ const FormDockPanel: React.FC<{
     const isMobile = useUIStore((state) => state.isMobile);
     const bodyRef = React.useRef<HTMLDivElement | null>(null);
 
-    const form = React.useMemo(() => {
+    const { form, commandDetails } = React.useMemo(() => {
         const consent = presentHookConsent(sourceForm, t);
-        return consent ? { ...sourceForm, ...consent } : sourceForm;
+        return {
+            form: consent ? { ...sourceForm, title: consent.title, fields: consent.fields } : sourceForm,
+            commandDetails: consent?.commandDetails,
+        };
     }, [sourceForm, t]);
     const fields = form.fields;
     const fieldsSignature = formSignatureOf(sourceForm);
@@ -418,7 +421,7 @@ const FormDockPanel: React.FC<{
                         {t('chat.formDock.waiting', { count: String(waiting) })}
                     </span>
                 ) : null}
-                <FormCopyButtons form={form} />
+                <FormCopyButtons form={sourceForm} />
             </>}
         >
             {!collapsed ? (
@@ -457,6 +460,7 @@ const FormDockPanel: React.FC<{
                                 <FormFieldControl
                                     key={currentField.key}
                                     field={currentField}
+                                    commandDetails={commandDetails}
                                     values={values}
                                     missing={missing}
                                     showErrors={showErrors}

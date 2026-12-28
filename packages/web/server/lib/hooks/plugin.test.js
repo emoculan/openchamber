@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HOOKS_EVENT_ROUTE, materializeHooksPlugin } from './plugin.js';
+import { classifyHookRead } from './read-scope.js';
 
 const temporaryDirectories = [];
 const originalUrl = process.env.OPENCHAMBER_AGENT_TOOL_URL;
@@ -34,6 +35,7 @@ afterEach(async () => {
 const createMockContext = () => {
   const sessionHooks = new Map();
   const toolHooks = new Map();
+  const shellHooks = new Set();
   const permissionHooks = [];
   const syntheticNotices = [];
   const queuedEvents = [];
@@ -78,11 +80,19 @@ const createMockContext = () => {
       },
     },
     tool: {
+      list: async () => ['read', 'glob', 'grep', 'shell'].map(id => ({ id })),
       hook: async (name, fn) => {
         const list = toolHooks.get(name) ?? [];
         list.push(fn);
         toolHooks.set(name, list);
         return { dispose: async () => {} };
+      },
+    },
+    shell: {
+      hook: async (name, fn) => {
+        expect(name).toBe('create.before');
+        shellHooks.add(fn);
+        return { dispose: async () => shellHooks.delete(fn) };
       },
     },
     permission: {
@@ -103,6 +113,7 @@ const createMockContext = () => {
     ctx,
     sessionHooks,
     toolHooks,
+    shellHooks,
     permissionHooks,
     syntheticNotices,
     pushEvent,
@@ -259,7 +270,7 @@ describe('hooks plugin', () => {
 
   it('reuses session consent only for the same guarded action and reruns every guard', async () => {
     configureCallback();
-    let reason = 'review this push';
+    let reason = 'review this search';
     let policy = 'a'.repeat(64);
     let block = false;
     const fetch = stubFetch(() => ({ blocked: block ? { reason: 'denied by guard' }
@@ -274,8 +285,8 @@ describe('hooks plugin', () => {
     await (await loadPlugin()).setup(mock.ctx);
     const execute = mock.toolHooks.get('execute.before')[0];
     let nextId = 0;
-    const call = (sessionID = 's', command = 'git push origin topic') =>
-      execute({ sessionID, id: String(++nextId), tool: 'shell', input: { command } });
+    const call = (sessionID = 's', pattern = 'packages/*') =>
+      execute({ sessionID, id: String(++nextId), tool: 'glob', input: { pattern } });
     await call();
     decision = 'no';
     await call();
@@ -285,10 +296,10 @@ describe('hooks plugin', () => {
     await expect(call()).rejects.toThrow('denied by guard');
     block = false;
     await expect(call('other')).rejects.toThrow();
-    await expect(call('s', 'git push origin another')).rejects.toThrow();
+    await expect(call('s', 'docs/*')).rejects.toThrow();
     reason = 'new reason';
     await expect(call()).rejects.toThrow();
-    reason = 'review this push';
+    reason = 'review this search';
     policy = 'b'.repeat(64);
     await expect(call()).rejects.toThrow();
     policy = 'a'.repeat(64);
@@ -304,6 +315,221 @@ describe('hooks plugin', () => {
     decision = 'no';
     process.env.OPENCHAMBER_AGENT_TOOL_TOKEN = 'new-owner';
     await expect(call()).rejects.toThrow();
+  });
+
+  it('reuses only the explicit read decision within the same actor, project, session and policy', async () => {
+    configureCallback();
+    const mock = createMockContext();
+    let decision = 'onaylıyorum';
+    const create = vi.fn(async ({ sessionID }) => ({ sessionID, id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async ({ sessionID }) => ({ sessionID, id: 'f', state: { status: 'answered', answer: { approval: decision } } }),
+      cancel: vi.fn(),
+    };
+    let policy = 'a'.repeat(64);
+    let denied = false;
+    let target = 'team/app';
+    let kind = 'pull-request';
+    let rewrite = false;
+    const fetch = stubFetch((body) => {
+      const blocked = denied ? { reason: 'veto' } : {
+        reason: 'review', requiresApproval: true, policy,
+        readScope: kind && { kind, target, number: 12 },
+      };
+      return rewrite ? { blocked, updatedInput: body.data.tool_input } : { blocked };
+    });
+    await (await loadPlugin()).setup(mock.ctx);
+    const execute = mock.toolHooks.get('execute.before')[0];
+    let id = 0;
+    const call = (overrides = {}, input = {}) => execute({
+      sessionID: 's', agent: 'build', id: String(++id), tool: 'shell',
+      input: { command: `gh pr view ${id} --repo ${target}`, description: `Check reviews ${id}`, ...input }, ...overrides,
+    });
+    await call();
+    expect(create.mock.calls[0][0].metadata).toMatchObject({ purpose: 'Check reviews 1', readScope: { kind, target } });
+    expect(create.mock.calls[0][0].fields[0].options.map(x => x.value)).toEqual(['no', 'onaylıyorum', 'session-read']);
+    decision = 'session-read';
+    await call();
+    decision = 'no';
+    await call();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(create).toHaveBeenCalledTimes(2);
+    await expect(call({ agent: 'other' })).rejects.toThrow();
+    await expect(call({ codemode: true })).rejects.toThrow();
+    await expect(call({ sessionID: 'other' })).rejects.toThrow();
+    mock.ctx.location.directory = '/work/other';
+    await expect(call()).rejects.toThrow();
+    mock.ctx.location.directory = '/work/repo';
+    await expect(call({}, { workdir: '/elsewhere' })).rejects.toThrow();
+    target = 'team/other';
+    await expect(call()).rejects.toThrow();
+    target = 'team/app';
+    policy = 'b'.repeat(64);
+    await expect(call()).rejects.toThrow();
+    policy = 'a'.repeat(64);
+    denied = true;
+    await expect(call()).rejects.toThrow('veto');
+    denied = false;
+    rewrite = true;
+    await expect(call()).rejects.toThrow();
+    rewrite = false;
+    kind = undefined;
+    for (decision of ['session-read', 'session']) {
+      await expect(call({}, { command: 'git push', description: 'Read reviews' })).rejects.toThrow();
+      expect(create.mock.calls.at(-1)[0].fields[0].options.map(x => x.value)).toEqual(['no', 'onaylıyorum']);
+    }
+  });
+
+  it('never carries a grant into a location where the tool can change directory or machine', async () => {
+    configureCallback();
+    const mock = createMockContext();
+    let decision = 'session-read';
+    const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: decision } } }),
+      cancel: vi.fn(),
+    };
+    stubFetch(({ data }) => ({ blocked: { reason: 'review', requiresApproval: true, policy: 'a'.repeat(64),
+      readScope: data.tool_name === 'glob' ? undefined
+        : { kind: data.tool_name === 'shell' ? 'git-status' : 'source', target: '/work/repo' } } }));
+    await (await loadPlugin()).setup(mock.ctx);
+    const execute = mock.toolHooks.get('execute.before')[0];
+    const call = (tool, input) => execute({ sessionID: 's', id: tool, tool, input });
+    await call('shell', { command: 'git status' });
+    await call('read', { path: 'main.ts' });
+    decision = 'session';
+    await call('glob', { pattern: '*.ts' });
+    decision = 'no';
+    mock.ctx.tool.list = async () => [{ id: 'cd' }, { id: 'shell' }, { id: 'read' }, { id: 'glob' }];
+    await expect(call('shell', { command: 'git status -sb' })).rejects.toThrow();
+    const prompt = create.mock.calls.at(-1)[0];
+    expect(prompt.metadata.target).toBe('git status -sb');
+    expect(prompt.fields[0].description).not.toContain('/work/repo');
+    await expect(call('shell', { command: 'git status', workdir: '/chosen' })).rejects.toThrow();
+    expect(create.mock.calls.at(-1)[0].metadata.target).toBe('git status · /chosen');
+    await expect(call('read', { path: 'other.ts' })).rejects.toThrow();
+    await expect(call('glob', { pattern: '*.ts' })).rejects.toThrow();
+    mock.ctx.tool.list = async () => { throw new Error('unavailable'); };
+    await expect(call('shell', { command: 'git status' })).rejects.toThrow();
+    expect(create.mock.calls.at(-1)[0].metadata.target).toBe('git status');
+    for (const [form] of create.mock.calls.slice(3)) {
+      expect(form.fields[0].options.map(o => o.value)).toEqual(['no', 'onaylıyorum']);
+      expect(form.metadata.readScope).toBeUndefined();
+    }
+  });
+
+  it('checks the actual shell directory and environment until a scoped command finishes', async () => {
+    configureCallback();
+    const mock = createMockContext();
+    mock.ctx.session.form = {
+      create: async () => ({ sessionID: 's', id: 'f' }),
+      get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: 'session-read' } } }),
+      cancel: vi.fn(),
+    };
+    stubFetch(() => ({ blocked: { reason: 'review', requiresApproval: true, policy: 'a'.repeat(64),
+      readScope: { kind: 'git-status', target: '/work/repo' } } }));
+    await (await loadPlugin()).setup(mock.ctx);
+    const invoke = async (env, cwd = '/work/repo', command = 'git status') => {
+      const { PATH, HOME, SHELL } = process.env;
+      for (const hook of mock.shellHooks) await hook({ env: { PATH, HOME, SHELL, ...env }, cwd, command });
+    };
+    for (const id of ['first', 'reused']) {
+      const call = { sessionID: 's', id, tool: 'shell', input: { command: 'git status' } };
+      await mock.toolHooks.get('execute.before')[0](call);
+      await invoke({});
+      await invoke({ GIT_DIR: 'another' }, '/other', 'unrelated');
+      await expect(invoke({}, '/other')).rejects.toThrow('approval');
+      for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT', 'GH_HOST', 'PATH', 'HOME', 'SHELL']) {
+        await expect(invoke({ [name]: 'another' }), name).rejects.toThrow('approval');
+      }
+      await mock.toolHooks.get('execute.after')[0]({ ...call, status: 'completed' });
+      await invoke({ GIT_DIR: 'another' });
+    }
+    const first = { sessionID: 's', id: 'left', tool: 'shell', input: { command: 'git status' } };
+    const second = { ...first, id: 'right' };
+    await Promise.all([first, second].map(call => mock.toolHooks.get('execute.before')[0](call)));
+    await mock.toolHooks.get('execute.after')[0]({ ...first, status: 'completed' });
+    await expect(invoke({ GH_HOST: 'another' })).rejects.toThrow('approval');
+    await mock.toolHooks.get('execute.after')[0]({ ...second, status: 'error' });
+    await invoke({ GH_HOST: 'another' });
+  });
+
+  it('shares verified source reads but keeps searches exact, even in one session', async () => {
+    configureCallback();
+    const mock = createMockContext();
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-hook-sources-'));
+    temporaryDirectories.push(directory);
+    mock.ctx.location.directory = await fs.realpath(directory);
+    for (const file of ['a.ts', 'b.ts', 'private.key', 'credentials.ts']) await fs.writeFile(path.join(directory, file), '');
+    let decision = 'session-read';
+    const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: decision } } }),
+      cancel: vi.fn(),
+    };
+    vi.stubGlobal('fetch', async (_url, init) => {
+      const { data, directory } = JSON.parse(init.body);
+      return Response.json({ blocked: { reason: 'Review sources', requiresApproval: true,
+        policy: '2'.repeat(64), readScope: await classifyHookRead(data, directory) } });
+    });
+    await (await loadPlugin()).setup(mock.ctx);
+    const execute = mock.toolHooks.get('execute.before')[0];
+    let id = 0;
+    const call = (tool, input) => execute({ sessionID: 's', id: String(++id), tool, input });
+    await call('read', { path: 'a.ts' });
+    decision = 'no';
+    await call('read', { path: 'b.ts', offset: 2 });
+    expect(create).toHaveBeenCalledTimes(1);
+    await expect(call('read', { path: 'private.key' })).rejects.toThrow();
+    await expect(call('glob', { pattern: '*.ts' })).rejects.toThrow();
+    decision = 'session';
+    await call('grep', { pattern: 'alpha', include: '*.ts' });
+    expect(create.mock.calls.at(-1)[0].metadata.readScope).toBeUndefined();
+    decision = 'no';
+    await call('grep', { pattern: 'alpha', include: '*.ts' });
+    await expect(call('grep', { pattern: 'beta', include: '*.ts' })).rejects.toThrow();
+    await expect(call('grep', { pattern: 'beta' })).rejects.toThrow();
+    await expect(call('glob', { pattern: '*.ts' })).rejects.toThrow();
+    await fs.unlink(path.join(directory, 'b.ts'));
+    await fs.symlink('private.key', path.join(directory, 'b.ts'));
+    await expect(call('read', { path: 'b.ts' })).rejects.toThrow();
+    expect(create).toHaveBeenCalledTimes(8);
+  });
+
+  it('matches a later PR query with new filters and rejects every change of scope', async () => {
+    configureCallback();
+    const mock = createMockContext();
+    let decision = 'session-read';
+    const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
+    mock.ctx.session.form = {
+      create, get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: decision } } }),
+      cancel: vi.fn(),
+    };
+    const fetch = vi.fn(async (_url, init) => {
+      const { data, directory } = JSON.parse(init.body);
+      return Response.json({ blocked: {
+        reason: 'Explicit approval required for this repository operation.', requiresApproval: true,
+        policy: '1'.repeat(64), readScope: await classifyHookRead(data, directory),
+      } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    await (await loadPlugin()).setup(mock.ctx);
+    const execute = mock.toolHooks.get('execute.before')[0];
+    let id = 0;
+    const call = command => execute({ sessionID: 's', id: String(++id), tool: 'shell', agent: 'build',
+      input: { command, description: `Read reviews ${id}` } });
+    const query = `gh api graphql -f query='query {repository(owner:"team",name:"app") {pullRequest(number:1) {state reviews(last:5) {nodes {updatedAt body}}}}}' --jq '.data.repository.pullRequest.reviews.nodes[] | select(.updatedAt > "2026-12-27T00:00:00Z")'`;
+    await call(query);
+    expect(create.mock.calls[0][0].fields[0].description).toContain(query);
+    decision = 'no';
+    await call(query.replace('number:1', 'number:2').replace('12-27', '12-28'));
+    expect(create).toHaveBeenCalledTimes(1);
+    await expect(call(query.replace('name:"app"', 'name:"other"'))).rejects.toThrow();
+    await expect(call(query.replace('query {', 'mutation {'))).rejects.toThrow();
+    await expect(call('gh run view 12 -R team/app --json status,conclusion')).rejects.toThrow();
+    expect(create.mock.calls.at(-1)[0].metadata.readScope).toEqual({ kind: 'workflow', target: 'team/app', number: 12 });
+    await expect(call('git status --short')).rejects.toThrow();
+    expect(fetch).toHaveBeenCalledTimes(6);
   });
 
   it.each(['wrong-session', 'unavailable', 'secret', 'wrong-id'])('blocks an unverifiable approval: %s', async (scenario) => {
