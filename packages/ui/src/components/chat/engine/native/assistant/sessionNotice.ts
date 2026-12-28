@@ -80,7 +80,8 @@ function createNoticeLine(mode: 'plain' | 'link', openLink?: (url: string) => vo
     };
 }
 
-function createDisclosure(blockId: string, truncateTitle: boolean) {
+function createDisclosure(blockId: string, group: Extract<SessionNoticeLine, { mode: 'folded' }>['group']) {
+    const truncateTitle = group === 'page';
     const element = el('div', undefined, { 'data-reasoning-block-id': blockId, 'data-message-text-export-root': 'true' });
     const id = `oc-notice-detail-${++nextDetailId}`;
     const button = el('div', 'group/tool flex gap-1.5 pe-2 ps-px py-1.5 sm:py-1 rounded-xl cursor-pointer items-center', { role: 'button', tabindex: '0', 'aria-controls': id });
@@ -116,7 +117,7 @@ function createDisclosure(blockId: string, truncateTitle: boolean) {
         summaryBox.style.color = textColor;
         excerpt.style.color = textColor;
         syncAttribute(button, 'aria-expanded', String(expanded));
-        syncAttribute(button, 'aria-label', context.i18n.t(expanded ? 'chat.sessionNotice.hideDetails' : 'chat.sessionNotice.showDetails'));
+        syncAttribute(button, 'aria-label', group === 'hook' ? title.textContent : context.i18n.t(expanded ? 'chat.sessionNotice.hideDetails' : 'chat.sessionNotice.showDetails'));
         syncClass(icon, cn('absolute inset-0 transition-opacity', expanded ? 'opacity-0' : 'group-hover/tool:opacity-0'));
         syncClass(arrow, cn('absolute inset-0 transition-opacity flex items-center justify-center', expanded ? 'opacity-100' : 'opacity-0 group-hover/tool:opacity-100'));
         syncIcon(arrow, expanded ? 'arrow-down-s' : 'arrow-right-s');
@@ -283,7 +284,7 @@ export function createSessionNotice(blockId: string) {
                 kind = nextKind;
             }
             if (line.mode === 'folded') {
-                folded ??= createDisclosure(blockId, line.group === 'page');
+                folded ??= createDisclosure(blockId, line.group);
                 folded.update(line, context);
             } else {
                 row ??= createNoticeLine(line.mode, (url) => context?.assistant?.openNoticeLink(url));

@@ -63,15 +63,23 @@ const createFixture = async () => {
     })),
   };
   const app = express();
+  const metadata = new Map();
+  const updateSessionMetadata = vi.fn(async (sessionID, decide) => {
+    const patch = decide(metadata.get(sessionID));
+    if (patch) metadata.set(sessionID, { ...metadata.get(sessionID), ...patch });
+  });
   registerCommonRequestMiddleware(app, { express });
   registerHooksRoutes(app, { runtime });
   registerHookCallbackRoute(app, express, {
     authorizeRequest: (req) => req.headers.authorization === 'Bearer secret',
     runtime,
     runner,
+    updateSessionMetadata,
   });
   return {
     app,
+    metadata,
+    updateSessionMetadata,
     runtime,
     runner,
     repo,
@@ -107,6 +115,62 @@ describe('hooks routes', () => {
 
     await request(fixture.app).get('/api/hooks?projectId=missing').expect(404);
     await request(fixture.app).get('/api/hooks?projectId=repo&projectId=other').expect(400);
+  });
+
+  it('requires a distinct approval for child hooks and a valid parent on the authenticated callback', async () => {
+    const fixture = await createFixture();
+    const start = hook({ event: 'SessionStart', matcher: 'review' });
+    const child = { ...start, event: 'SubagentStart' };
+    const save = (definition, approveIds) => request(fixture.app).put('/api/hooks').send({ hooks: [definition], approveIds }).expect(200);
+    await save(start, ['h1']);
+    const changed = await save(child, []);
+    expect(changed.body.events).toContainEqual({ event: 'SubagentStart', matcherTarget: 'agent', blocking: false, experimental: true });
+    expect(changed.body.global.hooks[0].approved).toBe(false);
+    const callback = (data, sessionID = 'child') => request(fixture.app)
+      .post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: child.event, directory: fixture.repo, sessionID, data });
+    const data = { agent: 'review', parent_id: 'parent' };
+    expect((await callback(data).expect(200)).body.ran).toBe(0);
+    await save(child, ['h1']);
+    for (const parent_id of [undefined, 123, '  ', 'child', ' child ']) {
+      await callback({ ...data, parent_id }).expect(400);
+    }
+    await callback(data, ' ').expect(400);
+    expect(fixture.runner.run).not.toHaveBeenCalled();
+    fixture.setRunnerResult(() => ({ additionalContext: 'child policy', blocked: { reason: 'ignore' } }));
+    const response = await callback(data).expect(200);
+    expect(response.body).toEqual({ ran: 1, additionalContext: 'child policy', outcomes: [okOutcome()] });
+  });
+
+  it('reports intentional Stop skips separately from completed hooks', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook({ event: 'Stop' })], approveIds: ['h1'] }).expect(200);
+    fixture.setRunnerResult(() => ({ ran: 0, skipped: 1, outcomes: [] }));
+    const response = await request(fixture.app).post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret').send({ event: 'Stop', sessionID: 'idle', directory: fixture.repo }).expect(200);
+    expect(response.body).toEqual({ ran: 0, skipped: 1, outcomes: [] });
+    expect(fixture.updateSessionMetadata).not.toHaveBeenCalled();
+  });
+
+  it('publishes the latest Stop summary outside the model inbox without command details', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook({ event: 'Stop' })], approveIds: ['h1'] }).expect(200);
+    const stop = () => request(fixture.app).post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret').send({ event: 'Stop', sessionID: 'idle', directory: fixture.repo }).expect(200);
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ status: 'error', warning: true, reason: 'PRIVATE' })] }));
+    await stop();
+    expect(fixture.metadata.get('idle')).toEqual({ openchamberHookStop: {
+      at: expect.any(Number), sessionID: 'idle', count: 1, status: 'warning', unsupported: false,
+    } });
+    expect(fixture.updateSessionMetadata).toHaveBeenCalledWith('idle', expect.any(Function), { directory: fixture.repo });
+    const decide = fixture.updateSessionMetadata.mock.calls[0][1];
+    const current = fixture.metadata.get('idle').openchamberHookStop;
+    expect(decide({ openchamberHookStop: { ...current, at: current.at + 1 } })).toBeNull();
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ status: 'error', warning: true,
+      reason: 'Stop cannot block the turn. Use a waiting form for questions.' }), okOutcome({ status: 'error' })] }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop).toMatchObject({ status: 'error', unsupported: true });
   });
 
   it('saves hooks and approvals only for the scope named in the query', async () => {

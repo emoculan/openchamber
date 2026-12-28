@@ -84,6 +84,7 @@ ${HOOK_CONSENT_SETUP}
       try {
         await ctx.session.hook("context", async (event) => {
           filterHookNoticeMessages(event)
+          appendChildStartContext(event)
           const sessionID = event?.sessionID
           if (!hasPendingPromptContext(sessionID)) return
           if (!Array.isArray(event?.messages)) return
@@ -124,6 +125,9 @@ ${HOOK_CONSENT_SETUP}
         })
       } catch {}
       try {
+        await ctx.session.hook("title", filterHookNoticeMessages)
+      } catch {}
+      try {
         await ctx.session.hook("model.request", (event) => {
           const callback = activeHooksCallback()
           if (!callback) return
@@ -159,20 +163,12 @@ ${HOOK_CONSENT_SETUP}
           const data = {
             background: builder.field(event.background, HOOKS_METADATA_LIMIT_BYTES),
           }
-          reportHookEvent("Stop", event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete(), (result) => {
-            void emitHookNotice(ctx, "Stop", event.sessionID, result)
-          })
+          reportStop(event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete())
         })
       } catch {}
       try {
         await ctx.session.hook("experimental.step", async (event) => {
-          if (event?.first !== true || !Array.isArray(event.messages)) return
-          const context = await takeSessionStartContext(event?.sessionID)
-          if (!context) return
-          event.messages.push({
-            text: context,
-            metadata: { source: "openchamber-hooks", hook_event: "SessionStart" },
-          })
+          if (Array.isArray(event?.messages)) await prepareSessionStart(event)
         })
       } catch {}
     }
@@ -318,9 +314,7 @@ ${HOOK_CONSENT_SETUP}
               parent_id: builder.field(data.parentID),
               project_id: builder.field(data.projectID),
             }
-            startSessionStartContext(sessionID, callback, startData, directory || hooksDirectory(), builder.isIncomplete(), (result) => {
-              void emitHookNotice(ctx, "SessionStart", sessionID, result)
-            })
+            startSessionStartContext(sessionID, callback, startData, directory || hooksDirectory(), builder.isIncomplete())
           } else if (event.type === "session.deleted") {
             reportHookEvent("SessionEnd", sessionID, {}, directory || hooksDirectory(), callback, false, (result) => {
               void emitHookNotice(ctx, "SessionEnd", sessionID, result)

@@ -10,6 +10,7 @@ import type { EffectiveHook, HookScope } from './runtime.js';
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_REASON_LENGTH = 2_000;
 const MAX_ADDITIONAL_CONTEXT_BYTES = 64 * 1024;
+export const STOP_BLOCK_WARNING = 'Stop cannot block the turn. Use a waiting form for questions.';
 
 export type HookRunOutcomeStatus = 'ok' | 'blocked' | 'error';
 
@@ -28,6 +29,7 @@ export type HookPermissionResult = { effect?: 'allow' | 'ask' | 'deny'; message?
 
 export interface HookRunResult {
   ran: number;
+  skipped?: number;
   outcomes: HookRunOutcome[];
   hasUpdatedInput: boolean;
   updatedInput?: JsonValue | undefined;
@@ -200,6 +202,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
     const target = hookMatchTarget(input.event, input.data);
     const matching = hooks.filter(({ hook }) => hook.event === input.event && hookMatches(hook, target));
     const outcomes: HookRunOutcome[] = [];
+    let skipped = 0;
 
     if (input.inputIncomplete === true && matching.length > 0) {
       const reason = clipReason('Hook input was incomplete or could not be serialized; matching hooks were not run');
@@ -317,6 +320,10 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         continue;
       }
       if (execution.exitCode === 2) {
+        if (input.event === 'Stop') {
+          outcomes.push({ ...outcomeBase, status: 'error', warning: true, exitCode: 2, reason: STOP_BLOCK_WARNING });
+          continue;
+        }
         const parsed = parseJsonObject(execution.stdout);
         const hookSpecific = parsed && isJsonObject(parsed.hookSpecificOutput) ? parsed.hookSpecificOutput : undefined;
         const reason = clipReason(
@@ -363,6 +370,18 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       }
       const hookSpecific = isJsonObject(parsed?.hookSpecificOutput) ? parsed.hookSpecificOutput : undefined;
       const warning = hookSpecific && hasOwn(hookSpecific, 'warning') ? stringField(hookSpecific.warning) : undefined;
+      if (input.event === 'Stop') {
+        const veto = [parsed?.decision, hookSpecific?.decision, hookSpecific?.permissionDecision]
+          .map(stringField).some((decision) => decision === 'block' || decision === 'deny');
+        if (veto || parsed?.continue === false) {
+          outcomes.push({ ...outcomeBase, status: 'error', warning: true, exitCode: 0, reason: STOP_BLOCK_WARNING });
+          continue;
+        }
+        if (!warning && hookSpecific?.skipped === true) {
+          skipped += 1;
+          continue;
+        }
+      }
       const outcome: HookRunOutcome = warning
         ? { ...outcomeBase, status: 'error', exitCode: 0, warning: true, reason: clipReason(warning) }
         : { ...outcomeBase, status: 'ok', exitCode: 0 };
@@ -435,7 +454,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         continue;
       }
 
-      if (input.event === 'SessionStart') {
+      if (input.event === 'SessionStart' || input.event === 'SubagentStart') {
         const context = stringField(hookSpecific?.additionalContext) ?? stringField(parsed.additionalContext);
         if (context) addAdditionalContext(context);
         continue;
@@ -486,6 +505,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       outcomes,
       hasUpdatedInput,
     };
+    if (skipped) result.skipped = skipped;
     if (blocked) result.blocked = blocked;
     else if (consentRequests[0]) {
       const policy = createHash('sha256').update(JSON.stringify([

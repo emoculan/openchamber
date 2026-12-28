@@ -4,7 +4,7 @@ import { CONTEXT_METADATA_KEY } from "@/lib/messages/contextParts"
 
 import { shellCancellationNote } from "./background-shell"
 import type { Message, Metadata, SyntheticMessage } from "./model"
-import { readSessionNotice, readSessionNoticePart, sessionNoticePart, sessionNoticePlacement } from "./session-notices"
+import { readSessionNotice, readSessionNoticePart, readStopSummary, sessionNoticePart, sessionNoticePlacement } from "./session-notices"
 import { subagentCancellationNote } from "./subagent-run"
 
 const synthetic = (description: string | undefined, metadata?: Metadata, text = "model text"): Message => {
@@ -81,6 +81,16 @@ describe("readSessionNotice: shown", () => {
   })
 
   describe("a hook notice", () => {
+    test("only shows the current session's Stop summary for the last completed answer", () => {
+      const summary = { sessionID: 'child', at: 200, status: 'warning', unsupported: true, count: 1 }
+      expect(readStopSummary({ ...summary, reason: 'private' }, 'child', 190)).toEqual(summary)
+      expect(readStopSummary(summary, 'fork', 190)).toBeUndefined()
+      expect(readStopSummary(summary, 'child', 210)).toBeUndefined()
+      expect(readStopSummary(summary, 'child', undefined)).toBeUndefined()
+      expect(readStopSummary({ ...summary, at: 'bad' }, 'child', 190)).toBeUndefined()
+      expect(readStopSummary({ ...summary, status: 'ok', unsupported: false }, 'child', 190)?.status).toBe('ok')
+      expect(readStopSummary({ ...summary, status: 'error' }, 'child', 190)?.status).toBe('error')
+    })
     const outcome = { hookId: "h1", hookName: "Guard", scope: "user", status: "ok" as const, exitCode: 0 };
     const hookMessage = (hookNotice: Metadata, text = "Hook details", description?: string) =>
       synthetic(description, { source: "openchamber-hooks", hookNotice }, text);

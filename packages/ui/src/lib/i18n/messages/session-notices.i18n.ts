@@ -38,6 +38,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook blocked: {event}',
     'chat.sessionNotice.hook.failed': 'Hook failed: {event}',
     'chat.sessionNotice.hook.warning': 'Hook warning: {event}',
+    'chat.sessionNotice.hook.runCount': 'Hooks run: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'A hook asked to block this turn. Stop cannot do that. To wait for an answer, use a waiting form.',
   },
   nl: {
     'chat.sessionNotice.restart': 'Gaat verder na herstart',
@@ -77,6 +79,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook geblokkeerd: {event}',
     'chat.sessionNotice.hook.failed': 'Hook mislukt: {event}',
     'chat.sessionNotice.hook.warning': 'Hookwaarschuwing: {event}',
+    'chat.sessionNotice.hook.runCount': 'Uitgevoerde hooks: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Een hook wilde deze beurt blokkeren. Stop kan dat niet. Gebruik een formulier dat op een antwoord wacht.',
   },
   de: {
     'chat.sessionNotice.restart': 'Fortsetzung nach Neustart',
@@ -116,6 +120,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook blockiert: {event}',
     'chat.sessionNotice.hook.failed': 'Hook fehlgeschlagen: {event}',
     'chat.sessionNotice.hook.warning': 'Hook-Warnung: {event}',
+    'chat.sessionNotice.hook.runCount': 'Ausgeführte Hooks: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Ein Hook wollte diesen Durchgang blockieren. Stop kann das nicht. Verwende ein Formular, das auf eine Antwort wartet.',
   },
   es: {
     'chat.sessionNotice.restart': 'Continuando tras el reinicio',
@@ -155,6 +161,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook bloqueado: {event}',
     'chat.sessionNotice.hook.failed': 'Hook falló: {event}',
     'chat.sessionNotice.hook.warning': 'Advertencia del hook: {event}',
+    'chat.sessionNotice.hook.runCount': 'Hooks ejecutados: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Un hook pidió bloquear este turno. Stop no puede hacerlo. Usa un formulario que espere una respuesta.',
   },
   fr: {
     'chat.sessionNotice.restart': 'Reprise après redémarrage',
@@ -194,6 +202,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook bloqué : {event}',
     'chat.sessionNotice.hook.failed': 'Hook échoué : {event}',
     'chat.sessionNotice.hook.warning': 'Avertissement du hook : {event}',
+    'chat.sessionNotice.hook.runCount': 'Hooks exécutés : {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Un hook a demandé de bloquer ce tour. Stop ne le permet pas. Utilisez un formulaire qui attend une réponse.',
   },
   pl: {
     'chat.sessionNotice.restart': 'Kontynuacja po restarcie',
@@ -233,6 +243,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook zablokowany: {event}',
     'chat.sessionNotice.hook.failed': 'Hook nie powiódł się: {event}',
     'chat.sessionNotice.hook.warning': 'Ostrzeżenie hooka: {event}',
+    'chat.sessionNotice.hook.runCount': 'Liczba uruchomionych hooków: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Hook zażądał zablokowania tej tury. Stop nie może tego zrobić. Użyj formularza, który czeka na odpowiedź.',
   },
   'pt-BR': {
     'chat.sessionNotice.restart': 'Continuando após reiniciar',
@@ -272,6 +284,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook bloqueado: {event}',
     'chat.sessionNotice.hook.failed': 'Hook falhou: {event}',
     'chat.sessionNotice.hook.warning': 'Aviso do hook: {event}',
+    'chat.sessionNotice.hook.runCount': 'Hooks executados: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Um hook pediu para bloquear este turno. Stop não pode fazer isso. Use um formulário que aguarde uma resposta.',
   },
   tr: {
     'chat.sessionNotice.restart': 'Yeniden başlatmadan sonra devam ediliyor',
@@ -311,6 +325,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Kanca engellendi: {event}',
     'chat.sessionNotice.hook.failed': 'Kanca başarısız oldu: {event}',
     'chat.sessionNotice.hook.warning': 'Kanca uyarısı: {event}',
+    'chat.sessionNotice.hook.runCount': 'Çalışan kanca sayısı: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Bir kanca turun bitmesini engellemek istedi. Stop bu isteği uygulayamaz. Yanıt gerekiyorsa beklemeli soru kartı kullanın.',
   },
   uk: {
     'chat.sessionNotice.restart': 'Продовження після перезапуску',
@@ -350,6 +366,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Хук заблоковано: {event}',
     'chat.sessionNotice.hook.failed': 'Хук не вдався: {event}',
     'chat.sessionNotice.hook.warning': 'Попередження хука: {event}',
+    'chat.sessionNotice.hook.runCount': 'Виконано хуків: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Хук попросив заблокувати цей хід. Stop не може цього зробити. Скористайтеся формою, яка чекає на відповідь.',
   },
   ar: {
     'chat.sessionNotice.restart': 'المتابعة بعد إعادة التشغيل',
@@ -389,6 +407,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'تم حظر الخطاف: {event}',
     'chat.sessionNotice.hook.failed': 'فشل الخطاف: {event}',
     'chat.sessionNotice.hook.warning': 'تحذير الخطاف: {event}',
+    'chat.sessionNotice.hook.runCount': 'عدد الخطافات التي نُفذت: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'طلب خطاف منع انتهاء هذه الجولة. لا يتيح Stop ذلك. استخدم نموذجًا ينتظر الرد.',
   },
   he: {
     'chat.sessionNotice.restart': 'ממשיך אחרי הפעלה מחדש',
@@ -428,6 +448,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'ההוק נחסם: {event}',
     'chat.sessionNotice.hook.failed': 'ההוק נכשל: {event}',
     'chat.sessionNotice.hook.warning': 'אזהרת הוק: {event}',
+    'chat.sessionNotice.hook.runCount': 'מספר ההוקים שהופעלו: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'הוק ביקש למנוע את סיום התור. Stop לא יכול לעשות זאת. כדי להמתין לתשובה, יש להשתמש בטופס שממתין למענה.',
   },
   ja: {
     'chat.sessionNotice.restart': '再起動後に続行しています',
@@ -467,6 +489,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'フックがブロックされました: {event}',
     'chat.sessionNotice.hook.failed': 'フックが失敗しました: {event}',
     'chat.sessionNotice.hook.warning': 'フックの警告: {event}',
+    'chat.sessionNotice.hook.runCount': '実行したフックの数: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'フックがターンの終了を止めようとしました。Stop では終了を止められません。回答が必要な場合は、回答を待つフォームを使ってください。',
   },
   ko: {
     'chat.sessionNotice.restart': '재시작 후 계속 진행 중',
@@ -506,6 +530,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': '후크 차단됨: {event}',
     'chat.sessionNotice.hook.failed': '후크 실패: {event}',
     'chat.sessionNotice.hook.warning': '후크 경고: {event}',
+    'chat.sessionNotice.hook.runCount': '실행된 후크 수: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': '후크가 이번 턴의 종료를 막으려고 했습니다. Stop에서는 종료를 막을 수 없습니다. 답변이 필요하면 응답을 기다리는 양식을 사용하세요.',
   },
   'zh-CN': {
     'chat.sessionNotice.restart': '重启后继续',
@@ -545,6 +571,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': '钩子已阻止：{event}',
     'chat.sessionNotice.hook.failed': '钩子失败：{event}',
     'chat.sessionNotice.hook.warning': '钩子警告：{event}',
+    'chat.sessionNotice.hook.runCount': '已运行的钩子数：{count}',
+    'chat.sessionNotice.hook.stopUnsupported': '有钩子请求阻止本轮结束。Stop 无法执行此操作。如需等待回答，请使用等待回复的表单。',
   },
   'zh-TW': {
     'chat.sessionNotice.restart': '重新啟動後繼續',
@@ -584,6 +612,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': '掛鉤已封鎖：{event}',
     'chat.sessionNotice.hook.failed': '掛鉤失敗：{event}',
     'chat.sessionNotice.hook.warning': '掛鉤警告：{event}',
+    'chat.sessionNotice.hook.runCount': '已執行的掛鉤數：{count}',
+    'chat.sessionNotice.hook.stopUnsupported': '有掛鉤要求阻止本回合結束。Stop 無法執行此操作。如需等待回答，請使用會等候回覆的表單。',
   },
   it: {
     'chat.sessionNotice.restart': "Continuazione dopo il riavvio",
@@ -623,6 +653,8 @@ export const sessionNoticesI18n = {
     'chat.sessionNotice.hook.blocked': 'Hook bloccato: {event}',
     'chat.sessionNotice.hook.failed': 'Hook non riuscito: {event}',
     'chat.sessionNotice.hook.warning': 'Avviso del hook: {event}',
+    'chat.sessionNotice.hook.runCount': 'Hook eseguiti: {count}',
+    'chat.sessionNotice.hook.stopUnsupported': 'Un hook ha richiesto di bloccare questo turno. Stop non può farlo. Usa un modulo che attenda una risposta.',
   },
   gl: {
     "chat.sessionNotice.restart": "Continuando despois do reinicio",
@@ -662,5 +694,7 @@ export const sessionNoticesI18n = {
     "chat.sessionNotice.hook.blocked": "Hook bloqueado: {event}",
     "chat.sessionNotice.hook.failed": "Hook fallou: {event}",
     "chat.sessionNotice.hook.warning": "Aviso do hook: {event}",
+    "chat.sessionNotice.hook.runCount": "Hooks executados: {count}",
+    "chat.sessionNotice.hook.stopUnsupported": "Un hook pediu bloquear esta quenda. Stop non pode facelo. Usa un formulario que agarde unha resposta.",
   },
 } as const;

@@ -197,9 +197,11 @@ test('groups hooks by package with a custom fallback group', async () => {
   state = stateFor([
     hook({ id: 'rg-1', name: 'repo-guard (PreToolUse)', approved: true }),
     hook({ id: 'rg-2', name: 'repo-guard (SessionStart)', event: 'SessionStart', approved: true }),
+    hook({ id: 'rg-3', name: 'repo-guard (SubagentStart)', event: 'SubagentStart', approved: true }),
     hook({ id: 'am-1', name: 'agent-memory (Stop)', event: 'Stop', approved: true }),
     hook({ id: 'custom-1', name: 'Lint first', approved: true }),
   ]);
+  state.events = [...catalog, { event: 'SubagentStart', blocking: false, experimental: true, matcherTarget: 'agent' }];
   await renderPage();
 
   const groups = [...document.body.querySelectorAll<HTMLElement>('[data-hook-group]')];
@@ -209,8 +211,9 @@ test('groups hooks by package with a custom fallback group', async () => {
     'custom',
   ]);
   expect(groups[0]?.textContent).toContain('repo-guard');
-  expect(groups[0]?.textContent).toContain('Hooks: 2');
-  expect(groups[0]?.querySelectorAll('[data-hook-id]')).toHaveLength(2);
+  expect(groups[0]?.textContent).toContain('Hooks: 3');
+  expect(groups[0]?.querySelectorAll('[data-hook-id]')).toHaveLength(3);
+  expect(groups[0]?.querySelector('[data-hook-id="rg-3"]')?.textContent).toContain('SubagentStart');
   expect(groups[1]?.textContent).toContain('agent-memory');
   expect(groups[1]?.textContent).toContain('Hooks: 1');
   expect(groups[2]?.textContent).toContain('Custom');

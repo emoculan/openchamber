@@ -64,6 +64,7 @@ const EVENT_DESCRIPTION_KEYS = {
   PermissionRequest: 'settings.hooks.event.PermissionRequest.description',
   PreCompact: 'settings.hooks.event.PreCompact.description',
   SessionStart: 'settings.hooks.event.SessionStart.description',
+  SubagentStart: 'settings.hooks.event.SubagentStart.description',
   Interrupt: 'settings.hooks.event.Interrupt.description',
   SessionEnd: 'settings.hooks.event.SessionEnd.description',
   Stop: 'settings.hooks.event.Stop.description',

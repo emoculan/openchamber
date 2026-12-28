@@ -1519,7 +1519,7 @@ const buildManagedOpenCodePath: typeof serverUtilsRuntime.buildManagedOpenCodePa
 const savesSecrets = !process.env.OPENCHAMBER_SPACE_IDLE_STOP_FILE;
 const environmentStore = createEnvironmentStore({ filePath: path.join(OPENCHAMBER_USER_CONFIG_ROOT, 'environment.json'), savesSecrets, storageIdOf });
 const listConfiguredProjects = async () => sanitizeProjects((await readSettingsFromDiskMigrated())?.projects || []) ?? [];
-const hooks = createServerHooks({ dataDir: OPENCHAMBER_DATA_DIR, projectConfigRuntime, listProjects: listConfiguredProjects });
+const hooks = createServerHooks({ dataDir: OPENCHAMBER_DATA_DIR, projectConfigRuntime, listProjects: listConfiguredProjects, updateSessionMetadata: updateSessionMetadataWith });
 const environmentRuntime = composeEnvironmentRuntime({
   store: environmentStore,
   listProjects: listConfiguredProjects,

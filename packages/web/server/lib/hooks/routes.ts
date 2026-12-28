@@ -6,6 +6,8 @@ import { HOOKS_EVENT_ROUTE } from './plugin.js';
 import { HookStorageError } from './runtime.js';
 import type { HookProject, HooksRuntime, HookScope } from './runtime.js';
 import type { HookRunOutcome, HookRunResult, HookRunner } from './runner.js';
+import { STOP_BLOCK_WARNING } from './runner.js';
+import type { MetadataDecider } from '../openchamber-sessions/session-metadata-store.js';
 import type { JsonValue } from '../magic-prompts/runtime.js';
 import type { Application, ExpressFactory, QueryValue, Request, RequestHandler } from '../shared/http-contracts.js';
 
@@ -125,12 +127,17 @@ export const registerHooksRoutes = (app: Application, { runtime }: HooksRouteDep
   });
 };
 
+const parentSessionIdSchema = z.string().trim().min(1);
 const hookCallbackRequestSchema = z.object({
   event: z.enum(HOOK_EVENT_NAMES),
   directory: z.string().min(1).refine((value) => path.isAbsolute(value), 'directory must be an absolute path'),
   sessionID: z.string().min(1).optional(),
   data: jsonObjectSchema.optional(),
   inputIncomplete: z.boolean().optional(),
+}).refine(({ event, sessionID, data }) => {
+  if (event !== 'SubagentStart') return true;
+  const parent = parentSessionIdSchema.safeParse(data?.parent_id);
+  return !!sessionID?.trim() && parent.success && parent.data !== sessionID.trim();
 });
 
 const callbackOutcome = (outcome: HookRunOutcome): HookRunOutcome => {
@@ -170,11 +177,14 @@ const callbackResponse = (event: HookEventName, result: HookRunResult) => {
         outcomes,
       };
     case 'SessionStart':
+    case 'SubagentStart':
       return {
         ran: result.ran,
         additionalContext: result.additionalContext,
         outcomes,
       };
+    case 'Stop':
+      return { ran: result.ran, skipped: result.skipped, outcomes };
     case 'PermissionRequest':
       return {
         ran: result.ran,
@@ -191,12 +201,26 @@ export interface HookCallbackRouteDependencies {
   authorizeRequest: (req: Pick<Request, 'socket' | 'headers'>) => boolean;
   runtime: HooksRuntime;
   runner: HookRunner;
+  updateSessionMetadata: (id: string, decide: MetadataDecider, options: { directory: string }) => Promise<{ changed: boolean }>;
 }
+
+const stopStamp = z.object({ sessionID: z.string(), at: z.number() });
+const stopSummary = (sessionID: string, at: number, outcomes: HookRunOutcome[]): MetadataDecider => {
+  const failed = outcomes.some(outcome => outcome.status !== 'ok' && !outcome.warning);
+  const warned = outcomes.some(outcome => outcome.warning);
+  const status = failed ? 'error' : warned ? 'warning' : 'ok';
+  const unsupported = outcomes.some(outcome => outcome.warning && outcome.reason === STOP_BLOCK_WARNING);
+  return (current) => {
+    const previous = stopStamp.safeParse(current?.openchamberHookStop);
+    if (previous.success && previous.data.sessionID === sessionID && previous.data.at > at) return null;
+    return { openchamberHookStop: { sessionID, at, count: outcomes.length, status, unsupported } };
+  };
+};
 
 export const registerHookCallbackRoute = (
   app: Application,
   express: Pick<ExpressFactory, 'json'>,
-  { authorizeRequest, runtime, runner }: HookCallbackRouteDependencies,
+  { authorizeRequest, runtime, runner, updateSessionMetadata }: HookCallbackRouteDependencies,
 ) => {
   const authorize: RequestHandler = (req, res, next) => {
     if (!authorizeRequest(req)) {
@@ -208,6 +232,7 @@ export const registerHookCallbackRoute = (
   app.post(HOOKS_EVENT_ROUTE, authorize, express.json({ limit: '2mb' }), async (req, res) => {
     const parsed = hookCallbackRequestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid hook event' });
+    const startedAt = Date.now();
     try {
       const { hooks, workingDirectory } = await runtime.resolveEffectiveHooks(parsed.data.directory);
       if (hooks.length === 0) return res.json({ ran: 0 });
@@ -220,6 +245,11 @@ export const registerHookCallbackRoute = (
       if (parsed.data.sessionID) Object.assign(runInput, { sessionID: parsed.data.sessionID });
       if (parsed.data.inputIncomplete === true) Object.assign(runInput, { inputIncomplete: true });
       const result = await runner.run(hooks, runInput);
+      const { event, sessionID, directory } = parsed.data;
+      if (event === 'Stop' && sessionID && result.outcomes.length) {
+        await updateSessionMetadata(sessionID, stopSummary(sessionID, startedAt, result.outcomes), { directory })
+          .catch(() => console.warn('[hooks] Could not save the Stop summary.'));
+      }
       return res.json(callbackResponse(parsed.data.event, result));
     } catch {
       return res.status(500).json({ error: 'Hook evaluation failed' });

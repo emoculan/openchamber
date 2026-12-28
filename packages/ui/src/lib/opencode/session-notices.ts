@@ -118,6 +118,18 @@ const hookNoticeSchema = z.object({
 
 export type HookNotice = z.infer<typeof hookNoticeSchema>
 
+const stopSummarySchema = z.object({
+  sessionID: z.string(), at: z.number(), count: z.number().int().positive(),
+  status: z.enum(["ok", "warning", "error"]), unsupported: z.boolean(),
+})
+
+export function readStopSummary(value: Metadata[string] | undefined, sessionID: string, answeredAt: number | undefined) {
+  if (!value || !answeredAt) return undefined
+  const parsed = stopSummarySchema.safeParse(value)
+  if (!parsed.success || parsed.data.sessionID !== sessionID || parsed.data.at < answeredAt) return undefined
+  return parsed.data
+}
+
 export function savedVideoPaths(notice: VideoNotice): string[] {
   const saved = /Saved (?:video|(\d+) videos): (.+)\.$/m.exec(notice.text)
   if (!saved) return notice.path ? [notice.path] : []

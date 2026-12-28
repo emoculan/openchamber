@@ -383,6 +383,7 @@ const hookPendingContext = globalThis[HOOKS_PENDING_CONTEXT] && typeof globalThi
   ? globalThis[HOOKS_PENDING_CONTEXT]
   : {}
 if (!(hookPendingContext.sessions instanceof Map)) hookPendingContext.sessions = new Map()
+if (!(hookPendingContext.stops instanceof Map)) hookPendingContext.stops = new Map()
 if (!(hookPendingContext.tools instanceof Map)) hookPendingContext.tools = new Map()
 if (!(hookPendingContext.prompts instanceof Map)) hookPendingContext.prompts = new Map()
 if (!(hookPendingContext.sessionEpochs instanceof Map)) hookPendingContext.sessionEpochs = new Map()
@@ -407,6 +408,10 @@ const removeHookContextBytes = (bytes) => {
 
 const removeSessionEntry = (sessionID, entry) => {
   if (entry) {
+    // A sibling callback can retain the entry long after eviction.
+    entry.context = ""
+    entry.childContext = ""
+    entry.notices = undefined
     if (entry.bytes) {
       removeHookContextBytes(entry.bytes)
       entry.bytes = 0
@@ -539,6 +544,7 @@ const enforceHookContextCaps = (protectedEntry) => {
 const clearHookSession = (sessionID, keepPrompts = false) => {
   if (typeof sessionID !== "string" || !sessionID) return
   bumpSessionEpoch(sessionID)
+  hookPendingContext.stops.delete(sessionID)
   const entry = hookPendingContext.sessions.get(sessionID)
   if (entry) {
     entry.abandoned = true

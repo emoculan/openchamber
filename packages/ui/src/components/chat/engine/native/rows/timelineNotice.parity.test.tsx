@@ -199,6 +199,7 @@ test('a warning-only hook notice appears with warning styling in the native time
     await draw(firstRow(info, true));
     const row = harness.native.querySelector<HTMLElement>('[role="button"]');
     expect(harness.native.textContent).toContain('Hook warning: UserPromptSubmit');
+    expect(row?.getAttribute('aria-label')).toBe('Hook warning: UserPromptSubmit');
     expect(row?.className).toContain('bg-[var(--status-warning-background)]');
     expect(row?.className).not.toContain('status-error');
 });

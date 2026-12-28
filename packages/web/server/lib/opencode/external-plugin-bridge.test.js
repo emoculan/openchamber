@@ -950,6 +950,55 @@ describe('external-plugin-bridge', () => {
     }
   });
 
+  it('delivers child hook context and non-resuming Stop warnings through the external bridge', async () => {
+    const dataDir = await createTempDir('oc-ext-child-hooks-');
+    const runtime = createExternalPluginBridgeRuntime({
+      fsPromises: fs, path, dataDir,
+      readSettings: () => ({}),
+      ensureCredentials: () => ({ url: 'http://127.0.0.1:41234/api/openchamber/agent-tool', token: 'tok' }),
+      isExternalLocal: () => true,
+    });
+    const pluginDir = await runtime.materializePlugin();
+    await runtime.syncBridge();
+    const mod = await import(`${path.join(pluginDir, 'index.js')}?t=${Date.now()}`);
+    const mock = createMockPluginContext();
+    const sessionID = 'ses_external_child';
+    mock.ctx.location = { directory: '/work/repo' };
+    mock.ctx.session.synthetic = vi.fn();
+    mock.ctx.event.subscribe = async function* ({ types } = {}) {
+      if (types?.includes('session.created')) {
+        yield { type: 'session.created', id: 'evt_external_child', data: { sessionID, parentID: 'ses_parent' } };
+      }
+    };
+    const requests = [];
+    vi.stubGlobal('fetch', async (url, init) => {
+      if (!String(url).endsWith('/api/openchamber/hooks/event')) return Response.json({});
+      const { event } = JSON.parse(init.body);
+      requests.push(event);
+      if (event === 'SubagentStart') return Response.json({ additionalContext: 'child policy' });
+      if (event === 'Stop') return Response.json({ outcomes: [{ status: 'error', warning: true, reason: 'Stop cannot block the turn.' }] });
+      return Response.json({ ran: 0 });
+    });
+    let cleanup;
+    try {
+      cleanup = await mod.default.setup(mock.ctx);
+      await vi.waitFor(() => expect(requests).toEqual(['SessionStart', 'SubagentStart']));
+      const step = { first: true, sessionID, messages: [] };
+      await mock.getRequestHook('experimental.step')(step);
+      expect(step.messages).toEqual([]);
+      const context = { sessionID, messages: [{ role: 'user', content: [] }] };
+      await mock.getRequestHook('context')(context);
+      expect(context.messages[0].content).toEqual([{ type: 'text', text: 'child policy' }]);
+      await mock.getRequestHook('experimental.idle')({ sessionID, background: [] });
+      await vi.waitFor(() => expect(requests).toEqual(['SessionStart', 'SubagentStart', 'Stop']));
+      expect(mock.ctx.session.synthetic).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      await cleanup?.();
+      await runtime.cleanupBridge();
+    }
+  });
+
   it('sends hook events through the external bridge and stays out of a managed server', async () => {
     const dataDir = await createTempDir('oc-ext-hooks-');
     const runtime = createExternalPluginBridgeRuntime({

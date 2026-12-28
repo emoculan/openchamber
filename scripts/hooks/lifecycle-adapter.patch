@@ -1,0 +1,72 @@
+--- a/adapter.py
++++ b/adapter.py
+@@ -20,3 +20,4 @@
+ HOOK_GROUPS = {'guard', 'memory', 'question', 'graph', 'child', 'hindsight'}
+ HOOK_EVENTS = {'UserPromptSubmit','PreToolUse','PostToolUse','PermissionRequest','PreCompact','SessionStart','Interrupt','SessionEnd','Stop','ModelRequest','ModelResolve'}
++HOOK_EVENTS.add('SubagentStart')
+ WORK_DONE = False
+@@ -65,4 +66,7 @@
+     except subprocess.TimeoutExpired as e:
+         raise RuntimeError('hook timed out') from e
++    if p.get('hook_event_name') == 'Stop' and r.returncode == 2:
++        print(json.dumps({'decision': 'block'}))
++        return ''
+     try:
+         out = json.loads(r.stdout) if r.stdout.strip() else {}
+@@ -79,4 +83,14 @@
+         raise AdapterFailure('hindsight','context_unavailable')
+     decisions = (decision.get('permissionDecision'), decision.get('decision'), out.get('decision'))
++    if p.get('hook_event_name') == 'Stop':
++        if r.returncode:
++            raise RuntimeError('hook failed')
++        if 'deny' in decisions or 'block' in decisions or out.get('continue') is False:
++            print(json.dumps({'decision': 'block'}))
++        elif decision.get('warning'):
++            raise RuntimeError('hook failed')
++        else:
++            WORK_DONE = False
++        return ''
+     if r.returncode or 'deny' in decisions or 'block' in decisions or ('ask' in decisions and approvals is None):
+         if p.get('hook_event_name')=='PreToolUse' and (approvals is not None or any(value in ('deny','block','ask') for value in decisions)):
+@@ -378,4 +392,15 @@
+             data.pop(key)
++    if event == 'SubagentStart':
++        if group not in allowed or data.get('graphPublished'):
++            return
++        p['source'] = 'startup'
++        ctx = data.pop('childContext', None) or invoke(
++            [GRAPH, 'hook-augment', '--event', event], p, CBM_LOG_LEVEL='error')
++        if ctx:
++            data['graphPublished'] = True
++            print(json.dumps({'hookSpecificOutput': {
++                'hookEventName': event, 'additionalContext': ctx[:5000]}}, ensure_ascii=False))
++        return
+     if event == 'SessionStart':
+         p['source'] = 'startup'
+     if event == 'PreCompact':
+@@ -523,6 +548,17 @@
+     if event=='Stop' and group in ('memory','hindsight'): return
++    if event == 'SubagentStart':
++        parent = p.get('parent_id')
++        if (group != 'child' or not isinstance(sid, str) or not sid.strip()
++                or not isinstance(parent, str) or not parent.strip() or parent.strip() == sid.strip()):
++            raise ValueError()
++        keys = ('hook_event_name', 'session_id', 'parent_id', 'cwd', 'agent', 'project_id', 'input_incomplete')
++        p = {k: p[k] for k in keys if k in p}
+     if not isinstance(sid,str) or not sid: return
+     if group=='question':
+-        return invoke([*PY,CODEX/'hooks/question_gate.py','clear' if event=='UserPromptSubmit' else 'stop'],p)
++        if event == 'Stop':
++            scoped = {k: p[k] for k in ('hook_event_name', 'session_id', 'cwd')}
++            return invoke([*PY, CODEX/'hooks/question_gate.py', 'stop'], scoped)
++        if event != 'UserPromptSubmit': raise ValueError()
++        return invoke([*PY, CODEX/'hooks/question_gate.py', 'clear'], p)
+     state = BASE/'state'
+     state.mkdir(exist_ok=True)
+@@ -570,4 +606,6 @@
+         dispatch(group,payload)
+         status='completed' if WORK_DONE else 'skipped'
++        if event == 'Stop' and status == 'skipped' and group in ('memory', 'hindsight', 'question'):
++            print(json.dumps({'hookSpecificOutput': {'skipped': True}}))
+     except SystemExit as e:
+         status='blocked' if e.code==2 else 'error'

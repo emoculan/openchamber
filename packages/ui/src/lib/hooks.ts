@@ -16,6 +16,7 @@ export const HOOK_EVENT_NAMES = [
   'PermissionRequest',
   'PreCompact',
   'SessionStart',
+  'SubagentStart',
   'Interrupt',
   'SessionEnd',
   'Stop',

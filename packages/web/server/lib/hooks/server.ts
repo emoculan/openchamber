@@ -7,7 +7,8 @@ import { registerHookCallbackRoute, registerHooksRoutes, type HookCallbackRouteD
 import { createHookRunner } from './runner.js';
 import { createHooksRuntime, type HookRuntimeDependencies } from './runtime.js';
 
-type ServerHooksOptions = Pick<HookRuntimeDependencies, 'dataDir' | 'projectConfigRuntime' | 'listProjects'>;
+type ServerHooksOptions = Pick<HookRuntimeDependencies, 'dataDir' | 'projectConfigRuntime' | 'listProjects'>
+  & Pick<HookCallbackRouteDependencies, 'updateSessionMetadata'>;
 
 export function createServerHooks(options: ServerHooksOptions) {
   const runtime = createHooksRuntime({ ...options, fsPromises, path, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel });
@@ -15,7 +16,7 @@ export function createServerHooks(options: ServerHooksOptions) {
 
   return {
     registerRoutes(app: Application, express: ExpressFactory, authorizeRequest: HookCallbackRouteDependencies['authorizeRequest']) {
-      registerHookCallbackRoute(app, express, { authorizeRequest, runtime, runner });
+      registerHookCallbackRoute(app, express, { authorizeRequest, runtime, runner, updateSessionMetadata: options.updateSessionMetadata });
     },
     registerSettings(app: Application) {
       registerHooksRoutes(app, { runtime });

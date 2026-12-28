@@ -27,6 +27,8 @@ if (mode === "record") {
   process.exit(2);
 } else if (mode === "block") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: arg || "json blocked" }));
+} else if (mode === "skip") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { skipped: true, ...(arg && { decision: arg }) } }));
 } else if (mode === "lock") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { lockInput: true } }));
 } else if (mode === "ask-tool") {
@@ -452,6 +454,53 @@ describe('hook runner', () => {
     expect(observed.budgetExceeded).toBe(true);
     expect(observed.blocked).toBeUndefined();
     expect(observed.permission).toBeUndefined();
+  });
+
+  it('runs only matching child hooks with the child identity and returns their context', async () => {
+    const { directory, runner } = await createFixture();
+    const record = path.join(directory, 'child.json');
+    const event = 'SubagentStart';
+    const hooks = [
+      eventHook({ event, matcher: '^review$', command: `record|${record}` }),
+      eventHook({ id: 'other', event, matcher: '^build$', command: 'fail' }),
+      eventHook({ id: 'warn', event, command: 'warning' }),
+      eventHook({ id: 'child', event, command: 'session-context|child note' }),
+      eventHook({ id: 'all', event: 'SessionStart', command: 'fail' }),
+    ];
+    const input = { event, directory, workingDirectory: directory, sessionID: 'child', data: { agent: 'review', parent_id: 'parent' } };
+    const result = await runner.run(hooks, input);
+    expect(result).toMatchObject({ ran: 3, additionalContext: 'child note' });
+    expect(result.outcomes[1]).toMatchObject({ hookId: 'warn', status: 'error', warning: true });
+    expect(JSON.parse(await fs.readFile(record, 'utf8')).payload).toMatchObject({
+      session_id: 'child', parent_id: 'parent', hook_event_name: event, agent: 'review',
+    });
+  });
+
+  it('warns about Stop vetoes without exposing details, blocking, or counting skipped adapters as successes', async () => {
+    const { directory, runner } = await createFixture();
+    const event = 'Stop';
+    const commands = ['skip', 'exit2|PRIVATE', 'block|PRIVATE', 'skip|deny', 'deny-tool|PRIVATE', 'blank'];
+    const result = await runner.run(commands.map((command, index) => eventHook({ id: `stop${index}`, event, command })), {
+      event, directory, workingDirectory: directory, data: {},
+    });
+    expect(result.ran).toBe(5);
+    expect(result.skipped).toBe(1);
+    expect(result.blocked).toBeUndefined();
+    expect(result.additionalContext).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(result.outcomes).toMatchObject([
+      ...[2, 0, 0, 0].map((exitCode) => ({ status: 'error', warning: true, exitCode, reason: expect.stringContaining('Stop cannot block') })),
+      { hookId: 'stop5', status: 'ok' },
+    ]);
+  });
+
+  it('does not honor a Stop skip marker on a guard denial', async () => {
+    const { directory, runner } = await createFixture();
+    const result = await runner.run([eventHook({ command: 'skip|deny' })], {
+      event: 'PreToolUse', directory, workingDirectory: directory, data: {},
+    });
+    expect(result.blocked).toBeDefined();
+    expect(result.outcomes[0].status).toBe('blocked');
   });
 
   it('ignores exit codes and decisions for observe-only events', async () => {
