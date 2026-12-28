@@ -214,7 +214,10 @@ ${HOOK_CONSENT_SETUP}
           if (answer.blocked) throw new Error(answer.blocked.reason || "Tool approval was not granted.")
           if (incomplete) return
           // Only commit a session decision after the last asynchronous step.
-          if (approval && !approval.current()) throw new Error("Tool approval is no longer valid.")
+          if (approval && (!await approval.validate() || !approval.current())) {
+            approval.revoke()
+            throw new Error("Tool approval is no longer valid.")
+          }
           if (Object.prototype.hasOwnProperty.call(answer, "updatedInput")) event.input = answer.updatedInput
           if (typeof answer.additionalContext === "string" && answer.additionalContext) {
             rememberToolContext(event.sessionID, event.id, answer.additionalContext, epoch)

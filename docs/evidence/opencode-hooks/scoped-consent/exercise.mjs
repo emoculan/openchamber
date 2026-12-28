@@ -272,6 +272,20 @@ try {
   assert.match(queries[2], /name:"tools".*pullRequest\(number:18\)/);
   assert.match(queries[3], /2026-12-28/);
   console.log('PASS one decision across two PR numbers and date filters with a local gh fixture; a different repository asks again');
+  const changed = await begin('Kaynak dosyalarını oku: bekleyen dosya değişecek');
+  const beforeEdit = await pending(changed);
+  assert.deepEqual(beforeEdit.metadata.readScope, { kind: 'source', target: project });
+  await open(changed);
+  writeFileSync(join(project, AGENT_READ_FILES[0]), 'export const edited = true;\n');
+  await click('Bu oturumda izin ver');
+  await click('Gönder');
+  const afterEdit = await pending(changed, beforeEdit.id);
+  const [blocked, following] = await tools(changed);
+  assert.equal(blocked.state.status, 'error');
+  assert.match(JSON.stringify(blocked.state.error), /approval is no longer valid/i);
+  assert.equal(following.state.input.path, AGENT_READ_FILES[1]);
+  assert.deepEqual(afterEdit.metadata.readScope, { kind: 'source', target: project });
+  console.log('PASS changing the pending source blocks that read and leaves the next file waiting for consent');
 } catch (error) {
   if (client) console.error('Fixture page:', (await evaluateValue(client, 'document.body.innerText'))?.slice(-800));
   throw error;

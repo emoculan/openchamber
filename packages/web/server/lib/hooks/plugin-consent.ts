@@ -1,9 +1,11 @@
-import { SHELL_LOCATION_VARIABLES, SHELL_TARGET_OVERRIDE } from './plugin-contract.js';
+import { SHELL_LOCATION_VARIABLES } from './plugin-contract.js';
+import { inspectLocalRead, READ_TARGET_OVERRIDE } from './read-scope.js';
 
 export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
     const pendingApprovals = new Set()
     const scopedShellCalls = new Set()
-    const targetOverride = ${SHELL_TARGET_OVERRIDE}
+    const targetOverride = ${READ_TARGET_OVERRIDE}
+    const inspectRead = ${inspectLocalRead.toString()}
     const shellLocation = ${JSON.stringify(SHELL_LOCATION_VARIABLES)}.map(name => [name, process.env[name]])
     const redirected = env => !env?.PATH || shellLocation.some(([name, original]) => env[name] !== original) || Object.keys(env).some(name => {
       if (name === "GIT_CONFIG_NOSYSTEM" || (name === "GIT_CONFIG_GLOBAL" && env[name] === "/dev/null")) return false
@@ -20,12 +22,21 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
     const guardShellReads = async () => {
       if (!ctx.shell?.hook || process.platform === "win32" || redirected(process.env)) return false
       try {
-        shellGuard ??= ctx.shell.hook("create.before", invocation => {
-          for (const call of scopedShellCalls) {
-            if (call.command !== invocation.command) continue
-            if (invocation.cwd !== call.directory || redirected(invocation.env)) {
-              throw new Error("Shell target changed after approval.")
-            }
+        shellGuard ??= ctx.shell.hook("create.before", async invocation => {
+          const calls = [...scopedShellCalls].filter(call => call.command === invocation.command)
+          if (!calls.length) return
+          const valid = await Promise.all(calls.map(call =>
+            invocation.cwd === call.directory && !redirected(invocation.env) && call.validate(invocation.env)))
+          const invalid = calls.filter((call, index) => !valid[index] || !scopedShellCalls.has(call) || !call.current() ||
+            invocation.cwd !== call.directory || invocation.command !== call.command || redirected(invocation.env))
+          for (const call of invalid) {
+            call.grant = undefined
+            sessionGrants.get(call.sessionID)?.delete(call.key)
+          }
+          if (invalid.length) throw new Error("Shell target changed after approval.")
+          for (const call of calls) {
+            call.grant?.()
+            call.grant = undefined
           }
         })
         return Boolean(await shellGuard)
@@ -54,9 +65,10 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
       ? value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,
           char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"))
       : ""
+    const approvalPath = input => input?.filePath || input?.file_path || input?.path
     const approvalSummary = (tool, input, reason, directory) => {
       const name = tool.toLowerCase()
-      const path = input?.filePath || input?.file_path || input?.path
+      const path = approvalPath(input)
       let target = path || input?.url || input?.query || input?.pattern || input?.command
       if (name === "bash" || name === "shell") {
         const cwd = input?.workdir || input?.cwd || input?.workingDirectory || directory
@@ -88,11 +100,12 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
       if (!forms?.create || !forms.get || !forms.cancel || !sessionID || !id) return null
       const scope = JSON.stringify({ directory, tool, input, reason })
       if (!directory || !tool || input === undefined || scope.length > 8000 || sensitiveApproval.test(scope)) return null
+      const workspaceID = ctx.location?.workspaceID
       const current = () => {
         const active = activeHooksCallback()
         return active && active.url === callback.url && active.token === callback.token && !call.invalid &&
           event.sessionID === sessionID && event.id === id && event.tool === tool && hooksDirectory() === directory &&
-          event.agent === agent && event.codemode === codemode &&
+          ctx.location?.workspaceID === workspaceID && event.agent === agent && event.codemode === codemode &&
           JSON.stringify(event.input) === originalInput && JSON.stringify({ directory, tool, input, reason }) === scope
       }
       const { createHash } = await import("node:crypto")
@@ -102,31 +115,58 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
       const verified = validPolicy && fixed
       const candidate = blocked.readScope
       const matchesRead = () => {
-        if (!verified || input !== event.input || !candidate?.target || candidate.target !== approvalText(candidate.target)
+        if (input !== event.input || !candidate?.target || candidate.target !== approvalText(candidate.target)
           || sensitiveApproval.test(candidate.target)) return false
         if (shell && ["pull-request", "workflow"].includes(candidate.kind)) {
-          return /^[a-zA-Z0-9][\w-]*\/[\w][\w.-]*$/.test(candidate.target)
+          return verified && /^[a-zA-Z0-9][\w-]*\/[\w][\w.-]*$/.test(candidate.target)
             && Number.isSafeInteger(candidate.number) && candidate.number > 0
         }
-        if (candidate.target !== directory) return false
+        if (candidate.target !== directory || !candidate.binding?.root || !candidate.binding.version) return false
         if (shell) return ["git-diff", "git-log", "git-status"].includes(candidate.kind)
         return tool === "read" && candidate.kind === "source"
       }
-      const readScope = matchesRead() && (!shell || await guardShellReads()) ? candidate : undefined
-      const decision = readScope ? "session-read" : verified && !shell ? "session" : undefined
+      const guarded = matchesRead() && (!shell || await guardShellReads())
+      const readScope = verified && guarded ? candidate : undefined
+      if (!current()) return null
+      const file = tool === "read" ? approvalPath(input) : shell && candidate?.binding ? input.command.split(" -- ")[1] : undefined
+      const exactFile = tool === "read" && typeof file === "string" && !candidate?.binding
+      const inspect = async env => {
+        const [fs, path, { execFile }] = await Promise.all([import("node:fs/promises"), import("node:path"), import("node:child_process")])
+        return inspectRead({ fs, path, execFile, createHash }, directory, exactFile ? "exact" : candidate.kind, file, env)
+      }
+      const binding = exactFile ? await inspect(process.env) : candidate?.binding
+      if (exactFile && !binding) return null
+      const decision = readScope ? "session-read" : verified && !shell && (!exactFile || binding.version) ? "session" : undefined
       const identity = readScope
-        ? [decision, directory, tool, input.workdir ?? directory, readScope.kind, readScope.target, reason]
-        : [scope, originalInput]
+        ? [decision, directory, tool, input.workdir ?? directory, readScope.kind, readScope.target, binding?.root, reason]
+        : [scope, originalInput, binding]
       const key = createHash("sha256").update(JSON.stringify([identity, agent, codemode, policy])).digest("hex")
       if (!current()) return null
-      const apply = (remember) => {
-        if (shell && readScope) scopedShellCalls.add({ sessionID, id, directory, command: input.command })
-        if (!remember) return
+      const validate = async (env = process.env) => {
+        if (!readScope && !binding) return true
+        if ((fixed && !await fixedLocation()) || (shell && redirected(env))) return false
+        if (!binding) return true
+        const now = await inspect(env)
+        return now?.root === binding.root && now.version === binding.version
+      }
+      const grant = () => {
         const grants = sessionGrants.get(sessionID) ?? new Set()
         grants.add(key)
         sessionGrants.set(sessionID, grants)
       }
-      if (decision && sessionGrants.get(sessionID)?.has(key)) return { current, apply: () => apply(false) }
+      const apply = remember => {
+        if (shell && guarded) {
+          scopedShellCalls.add({ sessionID, id, directory, command: input.command, validate, current, key,
+            grant: binding && remember ? grant : undefined })
+          if (binding) return
+        }
+        if (remember) grant()
+      }
+      const approvedCall = remember => ({
+        current, validate, apply: () => apply(remember),
+        revoke: () => sessionGrants.get(sessionID)?.delete(key),
+      })
+      if (decision && sessionGrants.get(sessionID)?.has(key)) return approvedCall(false)
       let request
       let watcher
       let closed = false
@@ -138,7 +178,7 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
         const purpose = shell && input === event.input ? approvalText(input?.description).trim().slice(0, 240) : ""
         const options = [{ value: "no", label: "Reject" }, { value: "onaylıyorum", label: "Allow once" }]
         const metadata = { kind: "openchamber.hook-consent", tool, target, reason: why, purpose }
-        if (readScope) metadata.readScope = readScope
+        if (readScope) metadata.readScope = readScope.binding ? { kind: readScope.kind, target: readScope.target } : readScope
         if (decision) {
           const actions = { "pull-request": "pull request reads", workflow: "workflow status checks",
             "git-diff": "Git diffs", "git-log": "Git history checks", "git-status": "Git status checks",
@@ -166,8 +206,8 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
           if (detail.state?.status !== "pending") {
             if (closed || !current() || detail.state?.status !== "answered") return null
             const value = detail.state.answer?.approval
-            if (decision && value === decision) return { current, apply: () => apply(true) }
-            return value === "onaylıyorum" ? { current, apply: () => apply(false) } : null
+            if (decision && value === decision) return approvedCall(true)
+            return value === "onaylıyorum" ? approvedCall(false) : null
           }
           await new Promise(resolve => setTimeout(resolve, 500))
         }

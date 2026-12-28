@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -164,6 +165,51 @@ const hookOutcome = (overrides = {}) => ({
   exitCode: 0,
   ...overrides,
 });
+
+const initGit = root => execFileSync('git', ['-C', root, 'init', '-q'], {
+  env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+});
+
+const createReadProject = async (mock) => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-read-'));
+  temporaryDirectories.push(parent);
+  const root = path.join(await fs.realpath(parent), 'project');
+  await fs.mkdir(root);
+  initGit(root);
+  for (const file of ['main.ts', 'other.ts']) await fs.writeFile(path.join(root, file), 'original');
+  mock.ctx.location.directory = root;
+  vi.stubGlobal('fetch', async (_url, init) => {
+    const { data, directory } = JSON.parse(init.body);
+    return Response.json({
+      blocked: { reason: 'review', requiresApproval: true, policy: 'a'.repeat(64),
+        readScope: await classifyHookRead(data, directory) },
+      outcomes: [hookOutcome({ status: 'error', warning: true, reason: 'optional context unavailable' })],
+    });
+  });
+  return root;
+};
+
+const readApproval = async () => {
+  configureCallback();
+  const mock = createMockContext();
+  const root = await createReadProject(mock);
+  const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
+  const state = { approval: 'session-read', path: 'main.ts' };
+  mock.ctx.session.form = {
+    create, cancel: vi.fn(),
+    get: async () => {
+      await state.onAnswer?.();
+      return { sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: state.approval } } };
+    },
+  };
+  await (await loadPlugin()).setup(mock.ctx);
+  let id = 0;
+  const call = (command) => mock.toolHooks.get('execute.before')[0]({
+    sessionID: 's', id: String(++id), tool: command ? 'shell' : 'read',
+    input: command ? { command } : { path: state.path },
+  });
+  return { mock, root, call, state, create };
+};
 
 describe('hooks plugin', () => {
   it('keeps a pending approval alive beyond two minutes and accepts the late answer', async () => {
@@ -383,15 +429,13 @@ describe('hooks plugin', () => {
   it('never carries a grant into a location where the tool can change directory or machine', async () => {
     configureCallback();
     const mock = createMockContext();
+    const root = await createReadProject(mock);
     let decision = 'session-read';
     const create = vi.fn(async () => ({ sessionID: 's', id: 'f' }));
     mock.ctx.session.form = {
       create, get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: decision } } }),
       cancel: vi.fn(),
     };
-    stubFetch(({ data }) => ({ blocked: { reason: 'review', requiresApproval: true, policy: 'a'.repeat(64),
-      readScope: data.tool_name === 'glob' ? undefined
-        : { kind: data.tool_name === 'shell' ? 'git-status' : 'source', target: '/work/repo' } } }));
     await (await loadPlugin()).setup(mock.ctx);
     const execute = mock.toolHooks.get('execute.before')[0];
     const call = (tool, input) => execute({ sessionID: 's', id: tool, tool, input });
@@ -404,7 +448,7 @@ describe('hooks plugin', () => {
     await expect(call('shell', { command: 'git status -sb' })).rejects.toThrow();
     const prompt = create.mock.calls.at(-1)[0];
     expect(prompt.metadata.target).toBe('git status -sb');
-    expect(prompt.fields[0].description).not.toContain('/work/repo');
+    expect(prompt.fields[0].description).not.toContain(root);
     await expect(call('shell', { command: 'git status', workdir: '/chosen' })).rejects.toThrow();
     expect(create.mock.calls.at(-1)[0].metadata.target).toBe('git status · /chosen');
     await expect(call('read', { path: 'other.ts' })).rejects.toThrow();
@@ -421,15 +465,14 @@ describe('hooks plugin', () => {
   it('checks the actual shell directory and environment until a scoped command finishes', async () => {
     configureCallback();
     const mock = createMockContext();
+    const root = await createReadProject(mock);
     mock.ctx.session.form = {
       create: async () => ({ sessionID: 's', id: 'f' }),
       get: async () => ({ sessionID: 's', id: 'f', state: { status: 'answered', answer: { approval: 'session-read' } } }),
       cancel: vi.fn(),
     };
-    stubFetch(() => ({ blocked: { reason: 'review', requiresApproval: true, policy: 'a'.repeat(64),
-      readScope: { kind: 'git-status', target: '/work/repo' } } }));
     await (await loadPlugin()).setup(mock.ctx);
-    const invoke = async (env, cwd = '/work/repo', command = 'git status') => {
+    const invoke = async (env, cwd = root, command = 'git status') => {
       const { PATH, HOME, SHELL } = process.env;
       for (const hook of mock.shellHooks) await hook({ env: { PATH, HOME, SHELL, ...env }, cwd, command });
     };
@@ -439,7 +482,7 @@ describe('hooks plugin', () => {
       await invoke({});
       await invoke({ GIT_DIR: 'another' }, '/other', 'unrelated');
       await expect(invoke({}, '/other')).rejects.toThrow('approval');
-      for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT', 'GH_HOST', 'PATH', 'HOME', 'SHELL']) {
+      for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT', 'GIT_ICASE_PATHSPECS', 'GH_HOST', 'PATH', 'HOME', 'SHELL']) {
         await expect(invoke({ [name]: 'another' }), name).rejects.toThrow('approval');
       }
       await mock.toolHooks.get('execute.after')[0]({ ...call, status: 'completed' });
@@ -452,6 +495,200 @@ describe('hooks plugin', () => {
     await expect(invoke({ GH_HOST: 'another' })).rejects.toThrow('approval');
     await mock.toolHooks.get('execute.after')[0]({ ...second, status: 'error' });
     await invoke({ GH_HOST: 'another' });
+  });
+
+  it.each(['onaylıyorum', 'session-read'])('rejects a substituted file during the form and forgets the answer: %s', async (approval) => {
+    const { root, call, state, create } = await readApproval();
+    const file = path.join(root, 'main.ts');
+    state.approval = approval;
+    state.onAnswer = async () => {
+      await fs.rename(file, `${file}.old`);
+      await fs.symlink('other.ts', file);
+    };
+    await expect(call()).rejects.toThrow();
+    expect(create.mock.calls[0][0].metadata.readScope).toEqual({ kind: 'source', target: root });
+    await fs.rename(`${file}.old`, file);
+    state.onAnswer = undefined;
+    state.approval = 'no';
+    await expect(call()).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['onaylıyorum', 'session'])('also binds exact read decisions to the pending file: %s', async (approval) => {
+    const { root, call, state, create } = await readApproval();
+    state.path = 'data.json';
+    const file = path.join(root, state.path);
+    await fs.writeFile(file, '{}');
+    state.approval = approval;
+    state.onAnswer = () => fs.writeFile(file, '{"changed":true}');
+    await expect(call()).rejects.toThrow();
+    expect(create.mock.calls[0][0].metadata.readScope).toBeUndefined();
+    state.onAnswer = undefined;
+    state.approval = 'no';
+    await expect(call()).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an exact read tied to the original destination of a symlink', async () => {
+    const { root, call, state, create } = await readApproval();
+    state.path = 'link.ts';
+    const link = path.join(root, state.path);
+    await fs.symlink('main.ts', link);
+    state.approval = 'session';
+    state.onAnswer = async () => {
+      await fs.unlink(link);
+      await fs.symlink('other.ts', link);
+    };
+    await expect(call()).rejects.toThrow('approval');
+    expect(create.mock.calls[0][0].metadata.readScope).toBeUndefined();
+    state.onAnswer = undefined;
+    await call();
+    state.approval = 'no';
+    await call();
+    await fs.unlink(link);
+    await fs.symlink('main.ts', link);
+    await expect(call()).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(3);
+  });
+
+  it('refuses a file that appears while a one-time read is pending', async () => {
+    const { root, call, state, create } = await readApproval();
+    state.path = 'absent.ts';
+    state.approval = 'onaylıyorum';
+    state.onAnswer = () => fs.writeFile(path.join(root, state.path), 'new');
+    await expect(call()).rejects.toThrow('approval');
+    expect(create.mock.calls[0][0].fields[0].options.map(o => o.value)).toEqual(['no', 'onaylıyorum']);
+  });
+
+  it('checks the original directory even when an exact read still points to a missing file', async () => {
+    const { root, call, state } = await readApproval();
+    state.path = 'absent.ts';
+    state.approval = 'onaylıyorum';
+    state.onAnswer = async () => {
+      await fs.rename(root, `${root}-old`);
+      await fs.mkdir(root);
+    };
+    await expect(call()).rejects.toThrow('approval');
+  });
+
+  it('checks a one-time source approval when session grants are unavailable', async () => {
+    const { root, call, state, mock, create } = await readApproval();
+    mock.ctx.tool.list = async () => [];
+    state.approval = 'onaylıyorum';
+    state.onAnswer = () => fs.unlink(path.join(root, 'main.ts'));
+    await expect(call()).rejects.toThrow();
+    expect(create.mock.calls[0][0].fields[0].options.map(o => o.value)).toEqual(['no', 'onaylıyorum']);
+  });
+
+  it('checks the shell target of a one-time Git read without a session option', async () => {
+    const { root, call, state, mock, create } = await readApproval();
+    mock.ctx.tool.list = async () => [];
+    state.approval = 'onaylıyorum';
+    const command = 'git status';
+    await call(command);
+    expect(create.mock.calls[0][0].fields[0].options.map(o => o.value)).toEqual(['no', 'onaylıyorum']);
+    const invoke = cwd => Promise.all([...mock.shellHooks].map(hook => hook({ command, cwd, env: process.env })));
+    await invoke(root);
+    await expect(invoke(path.dirname(root))).rejects.toThrow('approval');
+  });
+
+  it.each([undefined, 'git diff -- main.ts'])('rechecks file identity after a notice on a reused grant: %s', async (command) => {
+    const { root, call, state, create, mock } = await readApproval();
+    await call(command);
+    if (command) {
+      for (const hook of mock.shellHooks) await hook({ command, cwd: root, env: process.env });
+    }
+    state.approval = 'no';
+    mock.ctx.session.synthetic = () => fs.rename(path.join(root, 'other.ts'), path.join(root, 'main.ts'));
+    await expect(call(command)).rejects.toThrow();
+    expect(create).toHaveBeenCalledTimes(1);
+    await expect(call(command)).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['onaylıyorum', 'session-read'])('does not approve a different checkout at the same path: %s', async (approval) => {
+    const { root, call, state, create } = await readApproval();
+    state.approval = approval;
+    const marker = path.join(root, '.git');
+    state.onAnswer = async () => {
+      await fs.rename(marker, `${marker}-old`);
+      initGit(root);
+    };
+    await expect(call('git status')).rejects.toThrow();
+    await fs.rm(marker, { recursive: true });
+    await fs.rename(`${marker}-old`, marker);
+    state.onAnswer = undefined;
+    state.approval = 'no';
+    await expect(call('git status')).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not reuse a grant after replacing the directory at the same path', async () => {
+    const { root, call, state, create } = await readApproval();
+    await call();
+    await fs.rename(root, `${root}-old`);
+    await fs.mkdir(root);
+    await fs.writeFile(path.join(root, 'main.ts'), 'different project');
+    state.approval = 'no';
+    await expect(call()).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks a location that stops being fixed during approval', async () => {
+    const { call, mock, state } = await readApproval();
+    state.onAnswer = () => { mock.ctx.tool.list = async () => [{ id: 'cd' }, { id: 'read' }]; };
+    await expect(call()).rejects.toThrow();
+  });
+
+  it('invalidates a one-time read when the workspace changes at the same path', async () => {
+    const { call, mock, state } = await readApproval();
+    mock.ctx.location.workspaceID = 'first';
+    state.approval = 'onaylıyorum';
+    state.onAnswer = () => { mock.ctx.location.workspaceID = 'second'; };
+    await expect(call()).rejects.toThrow();
+  });
+
+  it('invalidates a Git status approval when HEAD switches between unborn branches', async () => {
+    const { root, call, state } = await readApproval();
+    state.approval = 'onaylıyorum';
+    state.onAnswer = () => fs.writeFile(path.join(root, '.git/HEAD'), 'ref: refs/heads/another\n');
+    await expect(call('git status -sb')).rejects.toThrow('approval');
+  });
+
+  it('waits for the actual Git shell target before sharing the decision with another call', async () => {
+    const { root, call, state, mock, create } = await readApproval();
+    const command = 'git status';
+    await call(command);
+    state.approval = 'no';
+    await expect(call('git status -s')).rejects.toThrow('review');
+    for (const hook of mock.shellHooks) await hook({ command, cwd: root, env: process.env });
+    await call('git status -sb');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks Git targets again at shell creation and drops an unusable grant', async () => {
+    const { root, call, state, mock, create } = await readApproval();
+    const command = 'git diff -- main.ts';
+    await call(command);
+    await fs.rename(path.join(root, 'other.ts'), path.join(root, 'main.ts'));
+    const [guard] = mock.shellHooks;
+    await expect(async () => guard({ command, cwd: root, env: process.env })).rejects.toThrow('approval');
+    state.approval = 'no';
+    await expect(call(command)).rejects.toThrow('review');
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops each failed grant when concurrent Git calls have the same command', async () => {
+    const { root, state, mock } = await readApproval();
+    const command = 'git status';
+    const before = mock.toolHooks.get('execute.before')[0];
+    const events = ['left', 'right'].map(agent => ({ sessionID: 's', id: agent, agent, tool: 'shell', input: { command } }));
+    await Promise.all(events.map(before));
+    const [guard] = mock.shellHooks;
+    await guard({ command, cwd: root, env: process.env });
+    await expect(guard({ command, cwd: path.dirname(root), env: process.env })).rejects.toThrow('approval');
+    state.approval = 'no';
+    for (const event of events) await expect(before({ ...event, id: `retry-${event.id}` })).rejects.toThrow('review');
   });
 
   it('shares verified source reads but keeps searches exact, even in one session', async () => {

@@ -496,7 +496,8 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       ])).digest('hex');
       result.blocked = { reason: clipReason(consentRequests[0][2]), requiresApproval: true, policy };
       if (consentRequests.length === 1 && !hasUpdatedInput) {
-        const readScope = await classifyHookRead(input.data, input.directory, dependencies.agentShellVariableNames);
+        const readScope = await classifyHookRead(input.data, input.directory, dependencies.agentShellVariableNames,
+          dependencies.env, input.workingDirectory);
         if (readScope) result.blocked.readScope = readScope;
       }
     }

@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { classifyHookRead } from './read-scope.js';
 import { createHookRunner } from './runner.js';
 
 const temporaryDirectories = [];
@@ -103,6 +104,117 @@ const createFixture = async (overrides = {}) => {
   return { directory, runner };
 };
 
+const git = (root, args, input) => execFileSync('git', ['-C', root, ...args], {
+  encoding: 'utf8', input, env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+});
+
+const gitScope = (root, command) => classifyHookRead({ tool_name: 'shell', tool_input: { command } }, root);
+
+describe.skipIf(process.platform === 'win32')('Git read consent', () => {
+  it('refuses a marker that falls through to the parent repository', async () => {
+    const { directory } = await createFixture();
+    const root = await fs.realpath(directory);
+    git(root, ['init', '-q']);
+    const child = path.join(root, 'child');
+    await fs.mkdir(path.join(child, '.git'), { recursive: true });
+    expect(git(child, ['rev-parse', '--show-toplevel']).trim()).toBe(root);
+    expect(await gitScope(child, 'git status')).toBeUndefined();
+  });
+
+  it('keeps a nested repository separate from its parent', async () => {
+    const { directory } = await createFixture();
+    const root = await fs.realpath(directory);
+    git(root, ['init', '-q']);
+    const child = path.join(root, 'child');
+    git(root, ['init', '-q', child]);
+    await fs.writeFile(path.join(child, 'main.ts'), '');
+    expect(await gitScope(child, 'git status')).toMatchObject({ kind: 'git-status', target: child });
+    expect(await gitScope(root, 'git -C child status')).toBeUndefined();
+    expect(await gitScope(child, 'git -C .. status')).toBeUndefined();
+    expect(await gitScope(root, 'git diff -- child/main.ts')).toBeUndefined();
+  });
+
+  it('requires a linked worktree to point back to this checkout', async () => {
+    const { directory } = await createFixture();
+    const root = await fs.realpath(directory);
+    git(root, ['init', '-q']);
+    const linked = path.join(root, 'linked');
+    const marker = path.join(linked, '.git');
+    const admin = path.join(root, '.git', 'worktrees', 'linked');
+    await fs.mkdir(linked);
+    await fs.mkdir(admin, { recursive: true });
+    await fs.writeFile(marker, `gitdir: ${admin}\n`);
+    await fs.writeFile(path.join(admin, 'commondir'), '../..\n');
+    await fs.writeFile(path.join(admin, 'HEAD'), 'ref: refs/heads/linked\n');
+    await fs.writeFile(path.join(admin, 'gitdir'), `${marker}\n`);
+    expect(git(linked, ['rev-parse', '--show-toplevel']).trim()).toBe(linked);
+    expect(await gitScope(linked, 'git status')).toMatchObject({ target: linked });
+    await fs.writeFile(path.join(admin, 'gitdir'), `${root}/elsewhere/.git\n`);
+    expect(await gitScope(linked, 'git status')).toBeUndefined();
+    await fs.writeFile(marker, `gitdir: ${root}/.git\n`);
+    expect(await gitScope(linked, 'git status')).toBeUndefined();
+  });
+
+  it('rejects a repository whose configured worktree is outside the session directory', async () => {
+    const { directory } = await createFixture();
+    const parent = await fs.realpath(directory);
+    const root = path.join(parent, 'project');
+    const other = path.join(parent, 'elsewhere');
+    git(parent, ['init', '-q', root]);
+    await fs.mkdir(other);
+    await fs.writeFile(path.join(root, 'main.ts'), '');
+    await fs.appendFile(path.join(root, '.git/config'), '\n[core]\nworktree = ../../elsewhere\n');
+    expect(git(root, ['rev-parse', '--show-toplevel']).trim()).toBe(other);
+    expect(await gitScope(root, 'git status')).toBeUndefined();
+    expect(await gitScope(root, 'git diff -- main.ts')).toBeUndefined();
+  });
+
+  it('does not trust inherited Git overrides or a different hook working root', async () => {
+    const { directory } = await createFixture();
+    const root = await fs.realpath(directory);
+    git(root, ['init', '-q']);
+    const input = {
+      event: 'PreToolUse', sessionID: 's', directory: root, workingDirectory: root,
+      data: { tool_name: 'bash', tool_use_id: 't', tool_input: { command: 'git status' } },
+    };
+    const ask = eventHook({ command: 'ask-tool' });
+    for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_ICASE_PATHSPECS']) {
+      const { runner } = await createFixture({ env: { ...process.env, [name]: '1' } });
+      expect((await runner.run([ask], input)).blocked.readScope, name).toBeUndefined();
+    }
+    const { runner, directory: other } = await createFixture();
+    expect((await runner.run([ask], { ...input, workingDirectory: other })).blocked.readScope).toBeUndefined();
+  });
+
+  it('keeps descendants of a former directory out of file diffs and history', async () => {
+    const { directory } = await createFixture();
+    const root = await fs.realpath(directory);
+    git(root, ['init', '-q', '-b', 'main']);
+    const revision = (time, file, content) => `commit refs/heads/main\ncommitter Test <test@example.com> ${time} +0000\ndata 4\ntest\ndeleteall\nM 100644 inline ${file}\ndata 1\n${content}\n\n`;
+    const older = revision(1700000000, 'src/main.ts/nested/hidden.txt', 'a');
+    const newer = revision(1700000001, 'src/main.ts', 'x');
+    git(root, ['fast-import', '--quiet'], older + newer);
+    await fs.mkdir(path.join(root, 'src'));
+    await fs.writeFile(path.join(root, 'src/main.ts'), 'x');
+    await fs.writeFile(path.join(root, 'src/other.ts'), 'x');
+    git(root, ['read-tree', 'HEAD^']);
+    const file = 'src/main.ts';
+    expect(git(root, ['diff', '--name-only', '--', file])).toContain('nested/hidden.txt');
+    expect(git(root, ['diff', '--cached', '--name-only', '--', file])).toContain('nested/hidden.txt');
+    expect(git(root, ['log', '--name-only', '--', file])).toContain('nested/hidden.txt');
+    for (const action of ['diff', 'diff --cached', 'log --stat', 'log --name-only']) {
+      expect(await gitScope(root, `git ${action} -- ${file}`), action).toBeUndefined();
+      expect(await gitScope(root, `git ${action} -- src/other.ts`)).toMatchObject({ target: root });
+    }
+    git(root, ['read-tree', 'HEAD']);
+    expect(await gitScope(root, `git log --oneline -- ${file}`)).toBeUndefined();
+    expect(await gitScope(root, `git diff -- ${file}`)).toMatchObject({ kind: 'git-diff' });
+    git(root, ['update-ref', 'HEAD', 'HEAD^']);
+    expect(git(root, ['diff', '--cached', '--name-only', '--', file])).toContain('nested/hidden.txt');
+    expect(await gitScope(root, `git diff --staged -- ${file}`)).toBeUndefined();
+  });
+});
+
 describe('hook runner', () => {
   it('identifies a single literal PR query after all guards finish, independently of the agent description', async () => {
     const { directory, runner } = await createFixture();
@@ -150,9 +262,9 @@ describe('hook runner', () => {
     await fs.mkdir(path.join(root, 'src'));
     await fs.writeFile(path.join(root, 'src', 'b.ts'), '');
     await fs.symlink('src', path.join(root, 'sym'));
-    expect(await scope('read', { path: 'a.ts', limit: 10 })).toEqual({ kind: 'source', target: root });
-    expect(await scope('read', { path: path.join(root, 'a.ts') })).toEqual({ kind: 'source', target: root });
-    expect(await scope('read', { path: 'src/b.ts' })).toEqual({ kind: 'source', target: root });
+    expect(await scope('read', { path: 'a.ts', limit: 10 })).toMatchObject({ kind: 'source', target: root });
+    expect(await scope('read', { path: path.join(root, 'a.ts') })).toMatchObject({ kind: 'source', target: root });
+    expect(await scope('read', { path: 'src/b.ts' })).toMatchObject({ kind: 'source', target: root });
     for (const file of ['link.ts', 'sym/b.ts', '../other.ts', '.env', 'credentials.ts', '.git/config', 'missing.ts']) {
       expect(await scope('read', { path: file })).toBeUndefined();
     }
@@ -169,9 +281,9 @@ describe('hook runner', () => {
     expect(await scope('grep', { pattern: 'hello', include: '**/secret*.ts' })).toBeUndefined();
     expect(await scope('grep', { pattern: 'hello', include: '*.ts', follow: true })).toBeUndefined();
     expect(await scope('shell', { command: 'git status' })).toBeUndefined();
-    await fs.mkdir(path.join(root, '.git'));
+    git(root, ['init', '-q']);
     for (const command of ['git status --short', 'git diff -- a.ts', 'git log --oneline -- src/b.ts']) {
-      expect(await scope('shell', { command })).toEqual({ kind: `git-${command.split(' ')[1]}`, target: root });
+      expect(await scope('shell', { command })).toMatchObject({ kind: `git-${command.split(' ')[1]}`, target: root });
     }
     for (const action of ['diff', 'log']) {
       for (const suffix of ['', ' --', ' -- src', ' -- a.ts src', ' -- missing.ts', ' -- src/credentials.ts', ' -- sym/b.ts']) {
@@ -186,14 +298,14 @@ describe('hook runner', () => {
     let names = [];
     const { directory, runner } = await createFixture({ agentShellVariableNames: async () => names });
     const root = await fs.realpath(directory);
-    await fs.mkdir(path.join(root, '.git'));
+    git(root, ['init', '-q']);
     const scope = async command => (await runner.run([eventHook({ command: 'ask-tool' })], {
       event: 'PreToolUse', sessionID: 's', directory: root, workingDirectory: root,
       data: { tool_name: 'shell', tool_use_id: 't', tool_input: { command } },
     })).blocked.readScope;
     const query = 'gh pr view 12 -R team/app';
     expect(await scope(query)).toMatchObject({ target: 'team/app' });
-    for (names of [['GIT_DIR'], ['GIT_WORK_TREE'], ['PATH'], ['GIT_CONFIG_COUNT'], null]) {
+    for (names of [['GIT_DIR'], ['GIT_WORK_TREE'], ['PATH'], ['GIT_CONFIG_COUNT'], ['GIT_ICASE_PATHSPECS'], null]) {
       expect(await scope('git status')).toBeUndefined();
     }
     names = ['GH_HOST'];
