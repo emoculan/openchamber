@@ -27,9 +27,9 @@ The Canary feed points to the fork's `canary` release path. The fork does not pu
 Only the fork's default branch `fork/release` can run [Fork Release](../.github/workflows/fork-release.yml). The schedule requests minute 17 of every hour. A manual run can specify a stable `vX.Y.Z` tag.
 
 1. Resolve the latest published upstream stable release or the requested stable tag. Fetch the tag's Git source directly. The workflow never downloads an upstream OpenChamber installer or updater manifest.
-2. When the fork already has both assets, check that the public manifest matches the fork's asset digest, version and local AppImage name. The scheduled check uses the same latest URL as the desktop client.
+2. For an existing release, check the public manifest against GitHub's SHA-256 digest and the expected version and filename. Download the AppImage and compare its size and SHA-256 with GitHub and its size and SHA-512 with the manifest. The scheduled check downloads the full package from the desktop client's latest URL each hour. A manual run with a tag checks that version's URLs. A draft, incomplete release or mismatch stops the run before checkout and triggers the failure report.
 3. Merge the source into `fork/release` and pin the build to the exact resulting commit. An unresolved merge stops before push.
-4. Build the Linux x64 AppImage on Ubuntu. Run the Electron tests and check the local artifact, the embedded updater settings and the manifest. Both stable update paths must use the fork. The manifest must name exactly the local package.
+4. Build the Linux x64 AppImage on Ubuntu. Run the Electron tests and check the local artifact, the embedded updater settings and the manifest. The verifier reads the packaged desktop and background service bundles from `app.asar` and calls each copy of the stable feed resolver. Both the mirror and GitHub fallback must use the fork. The manifest must name exactly the local package.
 5. Upload the AppImage and `latest-linux.yml` as a draft. Verify the two asset digests against the local bytes before publishing. A conflicting tag or existing draft needs inspection. The workflow never deletes a release, draft or tag on retry.
 6. Compare the public manifest byte for byte with the verified local file. A failure here can happen after publication. Check the live release before retrying.
 
@@ -44,6 +44,8 @@ No local development is needed for the next stable update. [GitHub schedules](ht
 ### Temporary development packages
 
 Build an isolated copy of the selected feature revision. Use the fork's `packages/electron/updater-feed.mjs` and the fork publisher in `packages/electron/package.json` in that copy, with the corresponding feed and detached update tests. Keep the feature changes and its version intact. Run the package check below from the release checkout with the development build's absolute dist directory. Back up the installed AppImage, test the temporary build on the device and remove it when testing ends. A future fork update replaces the whole application. Only changes integrated into the release branch ship in that update.
+
+Use the package check only on trusted local builds. It runs the AppImage extractor and the bundled updater code. If Bun changes its module markers or a bundle lacks a unique updater module, verification stops. The public release check only downloads and hashes the package.
 
 ```sh
 node scripts/verify-fork-updater.mjs "$VERSION" "$DIST_DIRECTORY"

@@ -73,25 +73,30 @@ jobs:
               cat "$RUNNER_TEMP/fork-release-lookup.err" >&2
               exit 1
             fi
+            # The published-tag lookup also returns 404 for a draft.
+            if ! gh api --paginate "repos/$FORK_REPOSITORY/releases?per_page=100" |
+              jq -se --arg tag "$tag" 'length > 0 and all(.[]; type == "array") and all(.[][]; .tag_name != $tag)' >/dev/null; then
+              echo "::error::Could not rule out an existing release or draft for $tag. Check the fork releases before retrying."
+              exit 1
+            fi
             fork_release=""
           fi
           if [[ -n "$fork_release" ]]; then
-            fork_draft=$(jq -r '.draft' <<<"$fork_release")
-            fork_prerelease=$(jq -r '.prerelease' <<<"$fork_release")
             app_image="OpenChamber-${version}-linux-x86_64.AppImage"
-            if [[ "$fork_draft" == "false" && "$fork_prerelease" == "false" ]] \
-              && jq -e --arg app "$app_image" '
-                any(.assets[]; .name == $app and .size > 0 and .state == "uploaded")
-                and any(.assets[]; .name == "latest-linux.yml" and .size > 0 and .state == "uploaded")
-              ' <<<"$fork_release" >/dev/null; then
-              should_release=false
-              digest=$(jq -r '.assets[] | select(.name == "latest-linux.yml") | .digest // empty' <<<"$fork_release")
-              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-                echo "::error::The fork manifest has no usable SHA-256 digest."
-                exit 1
-              fi
-              echo "manifest_digest=$digest" >> "$GITHUB_OUTPUT"
+            if ! assets=$(jq -er --arg tag "$tag" --arg app "$app_image" '
+              def uploaded($name):
+                [.assets[] | select(.name == $name)] | select(length == 1) | .[0] |
+                select(.state == "uploaded" and (.size | type == "number" and . > 0 and . == floor)
+                  and (.digest | type == "string" and test("^sha256:[0-9a-f]{64}\\z")));
+              select(.tag_name == $tag and .draft == false and .prerelease == false) |
+              uploaded("latest-linux.yml") as $manifest | uploaded($app) as $image |
+              "manifest_digest=\($manifest.digest)\nimage_digest=\($image.digest)\nimage_size=\($image.size)"
+            ' <<<"$fork_release"); then
+              echo "::error::Expected a published stable fork release for $tag with an uploaded AppImage and manifest, each with a size and SHA-256 digest."
+              exit 1
             fi
+            echo "$assets" >> "$GITHUB_OUTPUT"
+            should_release=false
           fi
           {
             echo "version=$version"
@@ -99,12 +104,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Upstream stable release: $tag; fork release needed: $should_release"
 
-      - name: Check published fork manifest
+      - name: Check published fork manifest and AppImage
         id: published
         if: steps.target.outputs.should_release == 'false'
         env:
           VERSION: ${{ steps.target.outputs.version }}
-          DIGEST: ${{ steps.target.outputs.manifest_digest }}
+          MANIFEST_DIGEST: ${{ steps.target.outputs.manifest_digest }}
+          IMAGE_DIGEST: ${{ steps.target.outputs.image_digest }}
+          IMAGE_SIZE: ${{ steps.target.outputs.image_size }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
@@ -112,21 +119,31 @@ jobs:
           if [[ -n "$INPUT_TAG" ]]; then
             path="download/v$VERSION"
           fi
-          url="https://github.com/$FORK_REPOSITORY/releases/$path/latest-linux.yml"
+          base_url="https://github.com/$FORK_REPOSITORY/releases/$path"
           file="$RUNNER_TEMP/latest-linux.yml"
-          curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 30 -fsSL "$url" -o "$file"
+          curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 30 -fsSL "$base_url/latest-linux.yml" -o "$file"
           app="OpenChamber-${VERSION}-linux-x86_64.AppImage"
-          test "sha256:$(sha256sum "$file" | cut -d ' ' -f1)" = "$DIGEST" || {
+          test "sha256:$(sha256sum "$file" | cut -d ' ' -f1)" = "$MANIFEST_DIGEST" || {
             echo "::error::The public updater manifest differs from the fork release asset."
             exit 1
           }
-          if ! yq -o=json '.' "$file" | jq -se --arg app "$app" --arg version "$VERSION" '
-            length == 1 and (.[0] |
+          if ! checksum=$(yq -o=json '.' "$file" | jq -sre --arg app "$app" --arg version "$VERSION" --argjson size "$IMAGE_SIZE" '
+            select(length == 1) | .[0] | select(
               .version == $version and .path == $app and
               (.files | type == "array" and length == 1) and .files[0].url == $app and
-              (.sha512 | type == "string" and length > 0) and .files[0].sha512 == .sha512
-            )' >/dev/null; then
-            echo "::error::The public fork feed does not match the published manifest for v$VERSION."
+              .files[0].size == $size and .files[0].sha512 == .sha512 and
+              (.sha512 | type == "string" and test("^[A-Za-z0-9+/]{86}==\\z"))
+            ) | .sha512'); then
+            echo "::error::The public manifest does not describe the published AppImage for v$VERSION."
+            exit 1
+          fi
+          image="$RUNNER_TEMP/$app"
+          curl --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 --max-filesize "$IMAGE_SIZE" \
+            -fsSL "$base_url/$app" -o "$image"
+          if [[ "$(stat -c %s "$image")" != "$IMAGE_SIZE" ||
+                "sha256:$(sha256sum "$image" | cut -d ' ' -f1)" != "$IMAGE_DIGEST" ||
+                "$(openssl dgst -sha512 -binary "$image" | base64 -w0)" != "$checksum" ]]; then
+            echo "::error::The public AppImage for v$VERSION does not match the fork asset and updater manifest."
             exit 1
           fi
 
