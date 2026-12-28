@@ -5,16 +5,17 @@ This fork publishes Linux x64 AppImage builds for upstream OpenChamber stable re
 ## Branches
 
 - `main`: upstream mirror; never commit fork changes or build releases from it.
-- `feat/hook-management`: feature and upstream-contribution branch. It contains only OpenChamber hooks work, is based on `upstream/main`, is rebased onto upstream when needed, and is pushed to `origin` so it is not local-only. Upstream pull requests come from this branch.
-- `fork/release` (default branch): release integration branch containing the latest merged upstream stable tag, fork-only release changes (updater feed, release workflow, and release docs), and feature branches merged with real merge commits.
+- `feat/hook-management` holds the hook implementation, the settings page, consent controls and verification evidence. Keep this work on the feature branch until the maintainer requests integration.
+- `fork/release` is the fork's default branch. It tracks the merged upstream stable version, the fork updater feeds, the release workflow and these instructions.
 
 ## Branch workflow
 
-1. Develop hooks on `feat/hook-management`. Keep fork-only release infrastructure out of it so the upstream pull request stays focused.
-2. Integrate a feature into `fork/release` with `git merge --no-ff feat/hook-management`; never cherry-pick feature commits onto `fork/release` and never edit feature code directly there. Cherry-picks create duplicate commits and make later upstream merges unnecessarily conflict.
-3. Keep both branches on `origin`. The release branch must always be an integration of pushed history, not unpublished local commits.
-4. When the upstream sync conflicts, resolve the conflict on `fork/release` in a merge commit, run the focused hook server tests and web server type-check, then push and rerun `Fork Release`.
-5. After an upstream pull request is merged, retire its feature commits from `feat/hook-management` and let later upstream stable syncs bring them into `fork/release`.
+1. Develop and test a feature on its own branch. Push it to the fork before proposing integration. Keep the fork's release and updater changes out of the feature.
+2. Open a pull request against `fork/release` only at the maintainer's request. Use a merge commit for approved features so that Git can track their history.
+3. If an upstream sync conflicts, resolve it in a release integration checkout, verify the affected behavior and the Linux package, then submit the resolution for review. Keep `main` as the upstream mirror.
+4. The earlier hook changes are already in the release history. To bring hooks back, first reverse the hook removal from `4b9cdccaa8` on a separate integration branch. Then integrate the current feature, check for changes since the removal and test both the callbacks and the updater before review. Merging only the latest feature commits can omit the earlier work.
+
+The published fork tag `v2.12.1` points to the build from before hook removal. Keep the published tag and assets intact. The next eligible upstream stable version will use the release branch at build time.
 
 ## Updater feed
 
@@ -59,4 +60,4 @@ node ./scripts/verify-update-manifest.mjs \
   "dist/OpenChamber-${VERSION}-linux-x86_64.AppImage"
 ```
 
-The artifact and updater manifest are written to `packages/electron/dist/`. Local verification logs for the current build are archived in [`docs/evidence/opencode-hooks/MANIFEST.md`](evidence/opencode-hooks/MANIFEST.md).
+The artifact and updater manifest are written to `packages/electron/dist/`. See the [branch separation checks](https://github.com/emoculan/openchamber/blob/13922d3e34c9348f5df11f62b12aff2509b1ab35/docs/evidence/opencode-hooks/separation-20261227/manifest.md) for the two isolated desktop runs and updater tests.

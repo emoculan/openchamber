@@ -22,7 +22,6 @@ export const MOBILE_SETTINGS_PAGES: readonly SettingsPageSlug[] = [
   'commands',
   'mcp',
   'plugins',
-  'hooks',
   'skills.installed',
   'skills.catalog',
   'providers',

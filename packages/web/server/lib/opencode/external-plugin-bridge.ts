@@ -6,7 +6,6 @@ import { createDynamicAgentToolPluginFragment } from '../agent-tool/external-plu
 import { isLimitFailoverConfigured } from '../limit-failover/policy.js';
 import { LIMIT_FAILOVER_PLUGIN_HELPERS, createLimitFailoverSetupCode } from '../limit-failover/runtime.js';
 import { createPermissionHookPluginHelpers, createPermissionHookSetupCode } from '../permission-auto-accept/hook.js';
-import { HOOKS_PLUGIN_HELPERS, createHooksSetupCode } from '../hooks/plugin.js';
 import { AGENT_SHELL_PLUGIN_HELPERS, createAgentShellSetupCode } from '../environment/agent-shell.js';
 import { createShellDescriptionHookCode, SHELL_DESCRIPTION_PLUGIN_HELPERS } from './shell-description-plugin.js';
 import { isSharingAvailable } from '../share-pages/relay-client.js';
@@ -240,12 +239,6 @@ const permissionCallback = () => {
   return { url: new URL(PERMISSION_EVALUATE_ROUTE, connection.url).href, token: connection.token }
 }
 
-const hooksCallback = () => {
-  const connection = resolveConnection()
-  if (!connection) return null
-  return { url: connection.url, token: connection.token }
-}
-
 const agentShellCallback = () => {
   const connection = resolveConnection()
   if (!connection) return null
@@ -270,7 +263,6 @@ const commandsFingerprint = (connection) => {
 ${agentTool.helpers}
 ${LIMIT_FAILOVER_PLUGIN_HELPERS}
 ${createPermissionHookPluginHelpers()}
-${HOOKS_PLUGIN_HELPERS}
 ${AGENT_SHELL_PLUGIN_HELPERS}
 ${SHELL_DESCRIPTION_PLUGIN_HELPERS}
 ${SESSION_TITLE_PLUGIN_HELPERS}
@@ -388,7 +380,6 @@ ${agentTool.transformBody}
 ${agentTool.hooksSetup}
 ${createLimitFailoverSetupCode({ callbackExpr: 'failoverCallback()' })}
 ${createPermissionHookSetupCode({ callbackExpr: 'permissionCallback()', isActiveExpr: '!process.env.OPENCHAMBER_AGENT_TOOL_URL' })}
-${createHooksSetupCode({ callbackExpr: 'hooksCallback()', isActiveExpr: '!process.env.OPENCHAMBER_AGENT_TOOL_URL' })}
 ${createSessionTitleSetupCode({ isActiveExpr: 'Boolean(resolveConnection())' })}
 ${reviewSetup('resolveConnection()', 'Boolean(resolveConnection())')}
 ${createAgentShellSetupCode({ callbackExpr: 'agentShellCallback()' })}

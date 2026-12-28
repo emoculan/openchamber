@@ -313,7 +313,7 @@ jobs:
           upstream_body=$(jq -r '.body // ""' <<<"$upstream_release")
           notes_file="$RUNNER_TEMP/fork-release-notes.md"
           {
-            printf 'Linux x64 AppImage build for `%s`, based on upstream OpenChamber `%s`. This fork branch includes the OpenChamber hooks feature.\n\n' "$FORK_REPOSITORY" "$TAG"
+            printf 'Linux x64 AppImage build for `%s`, based on upstream OpenChamber `%s`.\n\n' "$FORK_REPOSITORY" "$TAG"
             printf 'Upstream release: %s\n\n' "$upstream_url"
             printf '%s\n' "$upstream_body"
           } > "$notes_file"
