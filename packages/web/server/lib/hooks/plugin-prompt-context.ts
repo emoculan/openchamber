@@ -205,14 +205,11 @@ const reportHookEvent = (event, sessionID, data, directory, callback, inputIncom
   }).catch(() => undefined)
 }
 
-const startSessionStartContext = (sessionID, callback, startData, directory, inputIncomplete, onResult) => {
+const startSessionStartContext = (sessionID, callback, startData, directory, inputIncomplete) => {
   if (typeof sessionID !== "string" || !sessionID || !callback) return
-  const notify = (result) => {
-    if (typeof onResult !== "function") return
-    try {
-      onResult(result)
-    } catch {}
-  }
+  const parent = startData.parent_id
+  const events = ["SessionStart"]
+  if (typeof parent === "string" && parent.trim() && parent.trim() !== sessionID.trim()) events.push("SubagentStart")
   pruneHookPendingContext()
   const previous = hookPendingContext.sessions.get(sessionID)
   if (previous) {
@@ -220,8 +217,9 @@ const startSessionStartContext = (sessionID, callback, startData, directory, inp
     removeSessionEntry(sessionID, previous)
   }
   if (sessionHasStepped(sessionID)) {
-    const request = askHooks("SessionStart", sessionID, startData, directory, callback, inputIncomplete)
-    void request.then(notify).catch(() => undefined)
+    for (const name of events) {
+      reportHookEvent(name, sessionID, startData, directory, callback, inputIncomplete)
+    }
     return
   }
   const now = Date.now()
@@ -230,43 +228,54 @@ const startSessionStartContext = (sessionID, callback, startData, directory, inp
     createdAt: now,
     expiresAt: now + HOOKS_CONTEXT_TTL_MS,
     done: false,
-    context: undefined,
+    context: "",
+    childContext: "",
+    notices: {},
     bytes: 0,
     order: 0,
     abandoned: false,
     promise: undefined,
   }
-  const request = askHooks("SessionStart", sessionID, startData, directory, callback, inputIncomplete)
-  const promise = request.then((result) => {
-    notify(result)
-    if (!result || result.status !== "ok" || !result.answer) return undefined
-    const raw = result.answer.additionalContext
-    if (typeof raw !== "string" || !raw) return undefined
-    if (entry.abandoned || hookPendingContext.sessions.get(sessionID) !== entry || sessionEpoch(sessionID) !== entry.epoch) return undefined
-    const text = trimHookContext(raw)
-    if (!text) return undefined
-    entry.context = text
-    entry.bytes = hookValueBytes(text)
+  hookPendingContext.sessions.set(sessionID, entry)
+  // Keep each response as it arrives. A slow sibling must not discard a ready
+  // context, and SessionStart has first claim on the shared byte allowance.
+  const collect = async (name) => {
+    const result = await askHooks(name, sessionID, startData, directory, callback, inputIncomplete)
+    if (entry.abandoned || hookPendingContext.sessions.get(sessionID) !== entry || sessionEpoch(sessionID) !== entry.epoch) return
+    const notice = stepHookNotice(name, result)
+    if (notice) entry.notices[name] = notice
+    if (result.status !== "ok") return
+    const text = trimHookContext(result.answer?.additionalContext)
+    if (!text) return
+    if (name === "SessionStart") entry.context = text
+    else entry.childContext = text
+    const sessionBytes = hookValueBytes(entry.context)
+    entry.childContext = truncateRawHookString(entry.childContext, HOOKS_CONTEXT_ENTRY_LIMIT_BYTES - sessionBytes)
+    removeHookContextBytes(entry.bytes)
+    entry.bytes = sessionBytes + hookValueBytes(entry.childContext)
     entry.order = nextHookContextOrder()
     addHookContextBytes(entry.bytes)
     enforceHookContextCaps(entry)
-    return text
-  }).catch(() => undefined).then((context) => {
+  }
+  entry.promise = Promise.allSettled(events.map(collect)).then(() => {
     entry.done = true
     entry.promise = undefined
-    if (!context && hookPendingContext.sessions.get(sessionID) === entry) removeSessionEntry(sessionID, entry)
-    return context
+    if (!entry.bytes && !entry.abandoned && !Object.keys(entry.notices).length) removeSessionEntry(sessionID, entry)
   })
-  entry.promise = promise
-  hookPendingContext.sessions.set(sessionID, entry)
   enforceHookContextCaps(entry)
 }
 
-const takeSessionStartContext = async (sessionID) => {
-  if (typeof sessionID !== "string" || !sessionID) return undefined
+const prepareSessionStart = async (event) => {
+  const sessionID = event.sessionID
+  if (typeof sessionID !== "string" || !sessionID) return
   pruneHookPendingContext()
-  markSessionStepped(sessionID)
   const entry = hookPendingContext.sessions.get(sessionID)
+  if (entry?.requestPending) removeSessionEntry(sessionID, entry)
+  if (event.first !== true) return
+  markSessionStepped(sessionID)
+  const stop = hookPendingContext.stops.get(sessionID)
+  hookPendingContext.stops.delete(sessionID)
+  if (stop?.notice && stop.expiresAt > Date.now()) event.messages.push(stop.notice)
   if (!entry || entry.abandoned) return undefined
   if (!entry.done && entry.promise) {
     let timerID
@@ -275,27 +284,43 @@ const takeSessionStartContext = async (sessionID) => {
       if (timerID && typeof timerID.unref === "function") timerID.unref()
     })
     const finished = entry.promise.then(() => true, () => true)
-    const completed = await Promise.race([finished, timeout])
+    await Promise.race([finished, timeout])
     if (timerID !== undefined) clearTimeout(timerID)
-    if (!completed) {
-      entry.abandoned = true
-      if (hookPendingContext.sessions.get(sessionID) === entry) removeSessionEntry(sessionID, entry)
-      return undefined
-    }
   } else if (!entry.done) {
     entry.abandoned = true
     if (hookPendingContext.sessions.get(sessionID) === entry) removeSessionEntry(sessionID, entry)
     return undefined
   }
   if (hookPendingContext.sessions.get(sessionID) !== entry || entry.abandoned) return undefined
-  const context = entry.context
-  removeSessionEntry(sessionID, entry)
-  return typeof context === "string" && context ? context : undefined
+  entry.abandoned = true
+  for (const name of ["SessionStart", "SubagentStart"]) {
+    if (entry.notices[name]) event.messages.push(entry.notices[name])
+  }
+  entry.notices = undefined
+  if (entry.context) {
+    event.messages.push({ text: entry.context, metadata: { source: "openchamber-hooks", hook_event: "SessionStart" } })
+    const bytes = hookValueBytes(entry.context)
+    entry.context = ""
+    entry.bytes -= bytes
+    removeHookContextBytes(bytes)
+  }
+  // Step messages enter durable history and follow a fork. Only the child
+  // request hook can consume the child-specific text, on this step.
+  if (entry.childContext) entry.requestPending = true
+  else removeSessionEntry(sessionID, entry)
+}
+
+const appendChildStartContext = (event) => {
+  const entry = hookPendingContext.sessions.get(event?.sessionID)
+  if (!entry?.requestPending) return
+  if (entry.expiresAt > Date.now()) appendPromptContextParts(event, [entry.childContext])
+  removeSessionEntry(event.sessionID, entry)
 }
 
 const HOOK_NOTICE_IMPORTANT_EVENTS = new Set([
   "UserPromptSubmit",
   "SessionStart",
+  "SubagentStart",
   "Stop",
   "PreCompact",
   "Interrupt",
@@ -416,27 +441,55 @@ const summarizeHookResult = (event, result) => {
   }
 }
 
+const hookNoticeMessage = (event, result) => {
+  const summary = summarizeHookResult(event, result)
+  if (!summary) return
+  return {
+    text: summary.text,
+    description: summary.description,
+    metadata: {
+      source: "openchamber-hooks",
+      hookNotice: {
+        event,
+        status: summary.status,
+        ...(summary.warning === true ? { warning: true } : {}),
+        outcomes: summary.outcomes,
+      },
+    },
+  }
+}
+
+const stepHookNotice = (event, result) => {
+  const notice = hookNoticeMessage(event, result)
+  if (notice && hookValueBytes(JSON.stringify(notice)) > 8192) {
+    notice.metadata.hookNotice.outcomes = []
+    notice.text = truncateRawHookString(notice.text, 4096) + "\n…"
+  }
+  return notice
+}
+
+// Even resume:false enters the inbox, where it can trigger another model
+// step or hold a nested subagent report. Archive notices on an actual step.
+const reportStop = (sessionID, data, directory, callback, incomplete) => {
+  if (!sessionID) return
+  const stops = hookPendingContext.stops
+  const entry = { expiresAt: Date.now() + HOOKS_CONTEXT_TTL_MS }
+  stops.delete(sessionID)
+  stops.set(sessionID, entry)
+  while (stops.size > 64) stops.delete(stops.keys().next().value)
+  reportHookEvent("Stop", sessionID, data, directory, callback, incomplete, (result) => {
+    if (stops.get(sessionID) !== entry) return
+    entry.notice = stepHookNotice("Stop", result)
+    if (!entry.notice) stops.delete(sessionID)
+  })
+}
+
 const emitHookNotice = async (ctx, event, sessionID, result) => {
   try {
     if (typeof sessionID !== "string" || !sessionID) return
     if (!ctx || typeof ctx.session?.synthetic !== "function") return
-    const summary = summarizeHookResult(event, result)
-    if (!summary) return
-    await ctx.session.synthetic({
-      sessionID,
-      text: summary.text,
-      description: summary.description,
-      metadata: {
-        source: "openchamber-hooks",
-        hookNotice: {
-          event,
-          status: summary.status,
-          ...(summary.warning === true ? { warning: true } : {}),
-          outcomes: summary.outcomes,
-        },
-      },
-      resume: false,
-    })
+    const notice = hookNoticeMessage(event, result)
+    if (notice) await ctx.session.synthetic({ sessionID, ...notice, resume: false })
   } catch {}
 }
 

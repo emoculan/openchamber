@@ -353,6 +353,7 @@ describe('SessionNoticeBlock: background results', () => {
     await act(async () => root.render(<I18nProvider><SessionNoticeBlock notice={warning} blockId="notice:hook_warning" /></I18nProvider>));
     const row = host.querySelector<HTMLElement>('[role="button"]');
     expect(host.textContent).toContain('Hook warning: UserPromptSubmit');
+    expect(row?.getAttribute('aria-label')).toBe('Hook warning: UserPromptSubmit');
     expect(row?.className).toContain('bg-[var(--status-warning-background)]');
     expect(row?.className).not.toContain('status-error');
     expect(row?.getAttribute('aria-expanded')).toBe('false');

@@ -1531,7 +1531,7 @@ const environmentRuntime = composeEnvironmentRuntime({
   isBundledDesktop: () => process.env.OPENCHAMBER_RUNTIME === 'desktop' && !isExternalOpenCode && !ENV_SKIP_OPENCODE_START && lastOpenCodeLaunchDiagnostics?.wrapperType === 'bundled-server',
   readConfig: (directory, signal) => openCodeSessionClient(directory).config.get(undefined, { signal }),
 });
-const hooks = createServerHooks({ dataDir: OPENCHAMBER_DATA_DIR, projectConfigRuntime, listProjects: listConfiguredProjects }, environmentRuntime);
+const hooks = createServerHooks({ dataDir: OPENCHAMBER_DATA_DIR, projectConfigRuntime, listProjects: listConfiguredProjects, updateSessionMetadata: updateSessionMetadataWith }, environmentRuntime);
 const staticRoutesRuntime = createStaticRoutesRuntime({
   fs,
   path,

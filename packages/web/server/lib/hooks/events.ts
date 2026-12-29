@@ -9,6 +9,7 @@ export const HOOK_EVENT_NAMES = [
   'PermissionRequest',
   'PreCompact',
   'SessionStart',
+  'SubagentStart',
   'Interrupt',
   'SessionEnd',
   'Stop',
@@ -34,6 +35,7 @@ export const HOOK_EVENT_CATALOG: readonly HookEventInfo[] = [
   { event: 'PermissionRequest', blocking: true, experimental: false, matcherTarget: 'permissionAction' },
   { event: 'PreCompact', blocking: false, experimental: true, matcherTarget: 'model' },
   { event: 'SessionStart', blocking: false, experimental: true, matcherTarget: 'agent' },
+  { event: 'SubagentStart', blocking: false, experimental: true, matcherTarget: 'agent' },
   { event: 'Interrupt', blocking: false, experimental: true, matcherTarget: 'reason' },
   { event: 'SessionEnd', blocking: false, experimental: true, matcherTarget: null },
   { event: 'Stop', blocking: false, experimental: true, matcherTarget: null },
@@ -140,17 +142,7 @@ export const normalizeHookInputs = (value: JsonValue | undefined, idFactory: () 
 };
 
 export const isHookEventName = (value: JsonValue | undefined): value is HookEventName => (
-  value === 'UserPromptSubmit'
-  || value === 'PreToolUse'
-  || value === 'PostToolUse'
-  || value === 'PermissionRequest'
-  || value === 'PreCompact'
-  || value === 'SessionStart'
-  || value === 'Interrupt'
-  || value === 'SessionEnd'
-  || value === 'Stop'
-  || value === 'ModelRequest'
-  || value === 'ModelResolve'
+  HOOK_EVENT_NAMES.some((name) => name === value)
 );
 
 export const hookFingerprint = (hook: HookDefinition) => createHash('sha256')
@@ -180,6 +172,7 @@ export const hookMatchTarget = (event: HookEventName, data: JsonObject) => {
   switch (event) {
     case 'UserPromptSubmit':
     case 'SessionStart':
+    case 'SubagentStart':
       return readStringField(data, 'agent');
     case 'PreToolUse':
     case 'PostToolUse':

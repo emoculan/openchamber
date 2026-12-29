@@ -16,6 +16,7 @@ afterEach(async () => {
   const pending = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
   if (pending) {
     pending.sessions?.clear?.();
+    pending.stops?.clear?.();
     pending.tools?.clear?.();
     pending.prompts?.clear?.();
     pending.cancelledPrompts?.clear?.();
@@ -1115,6 +1116,161 @@ describe('hooks plugin', () => {
     expect(parentStep.messages).toEqual([]);
   });
 
+  it('emits both start events once per child across plugin instances and delivers context in event order', async () => {
+    configureCallback();
+    const requests = [];
+    const gate = createDeferred();
+    vi.stubGlobal('fetch', async (_url, init) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      if (body.event === 'SessionStart') await gate.promise;
+      return Response.json({ ran: 1, outcomes: [hookOutcome()], additionalContext: body.event });
+    });
+    const plugin = await loadPlugin();
+    const producer = createMockContext();
+    const consumer = createMockContext();
+    await plugin.setup(producer.ctx);
+    await plugin.setup(consumer.ctx);
+    const child = { id: 'evt_child', type: 'session.created', data: {
+      sessionID: 'child', parentID: 'parent', agent: 'review', location: { directory: '/work/child' },
+    } };
+    producer.pushEvent(child);
+    consumer.pushEvent(child);
+    producer.pushEvent({ id: 'evt_root', type: 'session.created', data: { sessionID: 'root' } });
+    await flushMicrotasks(16);
+    expect(requests.filter((body) => body.sessionID === 'root').map((body) => body.event)).toEqual(['SessionStart']);
+    expect(requests.filter((body) => body.sessionID === 'child')).toMatchObject(
+      ['SessionStart', 'SubagentStart'].map((event) => ({
+        event, sessionID: 'child', directory: '/work/child', data: { agent: 'review', parent_id: 'parent' },
+      })),
+    );
+    gate.resolve();
+    const step = async (sessionID) => {
+      const messages = [];
+      await consumer.sessionHooks.get('experimental.step')[0]({ sessionID, first: true, messages });
+      return messages;
+    };
+    const recorded = await step('child');
+    expect(recorded.filter(message => message.metadata.hook_event)).toEqual([
+      { text: 'SessionStart', metadata: { source: 'openchamber-hooks', hook_event: 'SessionStart' } },
+    ]);
+    expect(recorded.filter(message => message.metadata.hookNotice).map(message => message.metadata.hookNotice.event))
+      .toEqual(['SessionStart', 'SubagentStart']);
+    const request = async (sessionID) => {
+      const draft = { sessionID, messages: [{ role: 'user', content: [{ type: 'text', text: 'task' }] }] };
+      await consumer.sessionHooks.get('context')[0](draft);
+      return draft.messages[0].content.map(part => part.text);
+    };
+    expect(await request('parent')).toEqual(['task']);
+    expect(await request('child')).toEqual(['task', 'SubagentStart']);
+    expect(await request('child')).toEqual(['task']);
+    expect(await request('fork')).toEqual(['task']);
+    expect(await step('child')).toEqual([]);
+    expect(await step('parent')).toEqual([]);
+    expect([...producer.syntheticNotices, ...consumer.syntheticNotices]).toEqual([]);
+  });
+
+  it.each(['SessionStart', 'SubagentStart'])('keeps available child context when %s misses the first step', async (late) => {
+    configureCallback();
+    const gate = createDeferred();
+    vi.stubGlobal('fetch', async (_url, init) => {
+      const { event } = JSON.parse(init.body);
+      if (event === late) await gate.promise;
+      return Response.json({ ran: 1, outcomes: [hookOutcome()], additionalContext: event });
+    });
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    vi.useFakeTimers();
+    try {
+      mock.pushEvent({ id: 'evt_slow', type: 'session.created', data: { sessionID: 'child', parentID: 'parent' } });
+      await flushMicrotasks();
+      const step = { sessionID: 'child', first: true, messages: [] };
+      const first = mock.sessionHooks.get('experimental.step')[0](step);
+      await vi.advanceTimersByTimeAsync(1000);
+      await first;
+      expect(step.messages.filter(message => message.metadata.hookNotice).map(message => message.metadata.hookNotice.event))
+        .toEqual([late === 'SessionStart' ? 'SubagentStart' : 'SessionStart']);
+      const draft = { sessionID: 'child', messages: [{ role: 'user', content: [] }] };
+      await mock.sessionHooks.get('context')[0](draft);
+      expect(draft.messages[0].content).toEqual(late === 'SessionStart' ? [{ type: 'text', text: 'SubagentStart' }] : []);
+      expect(step.messages.filter(message => message.metadata.hook_event).map(message => message.text))
+        .toEqual(late === 'SessionStart' ? [] : ['SessionStart']);
+      gate.resolve();
+      await flushMicrotasks(16);
+      expect(mock.syntheticNotices).toEqual([]);
+      const retry = { ...step, messages: [] };
+      await mock.sessionHooks.get('experimental.step')[0](retry);
+      expect(retry.messages).toEqual([]);
+      expect(globalThis[Symbol.for('openchamber.hooks.pendingContext')].totalBytes).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shares the UTF-8 limit between start events and preserves the existing session context first', async () => {
+    configureCallback();
+    const session = 's'.repeat(65531);
+    stubFetch(({ event }) => ({ additionalContext: event === 'SessionStart' ? session : '😀😀' }));
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    mock.pushEvent({ id: 'evt_limit', type: 'session.created', data: { sessionID: 'child', parentID: 'parent' } });
+    await flushMicrotasks();
+    const step = { sessionID: 'child', first: true, messages: [] };
+    await mock.sessionHooks.get('experimental.step')[0](step);
+    expect(step.messages.map((message) => message.text)).toEqual([session]);
+    const draft = { sessionID: 'child', messages: [{ role: 'user', content: [] }] };
+    await mock.sessionHooks.get('context')[0](draft);
+    expect(draft.messages[0].content).toEqual([{ type: 'text', text: '😀' }]);
+    expect(globalThis[Symbol.for('openchamber.hooks.pendingContext')].totalBytes).toBe(0);
+  });
+
+  it.each(['session.execution.interrupted', 'session.deleted', 'session.execution.failed'])('releases buffered child text on %s even with another callback in flight', async (type) => {
+    configureCallback();
+    const gate = createDeferred();
+    vi.stubGlobal('fetch', async (_url, init) => {
+      const { event } = JSON.parse(init.body);
+      if (event === 'SessionStart') await gate.promise;
+      return Response.json(event.endsWith('Start') ? { ran: 1, additionalContext: 'x'.repeat(63000) } : {});
+    });
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const pending = globalThis[Symbol.for('openchamber.hooks.pendingContext')];
+    mock.pushEvent({ id: 'evt_pending', type: 'session.created', data: { sessionID: 'child', parentID: 'parent' } });
+    await vi.waitFor(() => expect(pending.totalBytes).toBeGreaterThanOrEqual(63000));
+    const entry = pending.sessions.get('child');
+    mock.pushEvent({ id: 'evt_cancel', type, data: { sessionID: 'child' } });
+    await vi.waitFor(() => expect(pending.totalBytes).toBe(0));
+    expect(entry.childContext).toBe('');
+    gate.resolve();
+    await flushMicrotasks(16);
+    expect(mock.syntheticNotices).toEqual([]);
+  });
+
+  it('never queues a late Stop outcome as input during another turn', async () => {
+    configureCallback();
+    const gate = createDeferred();
+    const warning = hookOutcome({ status: 'error', warning: true, reason: 'Stop cannot block the turn.' });
+    const requests = [];
+    vi.stubGlobal('fetch', async (_url, init) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      if (body.sessionID === 'skipped') return Response.json({ ran: 0, skipped: 2, outcomes: [] });
+      await gate.promise;
+      return Response.json({ ran: 1, skipped: 2, outcomes: [warning] });
+    });
+    const plugin = await loadPlugin();
+    const mock = createMockContext();
+    await plugin.setup(mock.ctx);
+    for (const sessionID of ['skipped', 'question']) mock.sessionHooks.get('experimental.idle')[0]({ sessionID, background: [] });
+    await mock.sessionHooks.get('experimental.step')[0]({ sessionID: 'question', first: true, messages: [] });
+    gate.resolve();
+    await flushMicrotasks(16);
+    expect(requests.map(request => request.event)).toEqual(['Stop', 'Stop']);
+    expect(mock.syntheticNotices).toEqual([]);
+  });
+
   it('never turns observe-only Stop decisions into blocking errors', async () => {
     configureCallback();
     const requests = [];
@@ -2139,7 +2295,6 @@ describe('hooks plugin', () => {
     const answers = {
       UserPromptSubmit: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-prompt', hookName: 'Prompt guard', scope: 'user' })] },
       SessionStart: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-start', hookName: 'Session setup', scope: 'project' })] },
-      Stop: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-stop', hookName: 'Stop check', scope: 'user' })] },
       PreCompact: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-compact', hookName: 'Compact guard', scope: 'project' })] },
       Interrupt: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-int', hookName: 'Interrupt log', scope: 'user' })] },
       SessionEnd: { ran: 1, outcomes: [hookOutcome({ hookId: 'h-end', hookName: 'Cleanup', scope: 'project' })] },
@@ -2173,15 +2328,17 @@ describe('hooks plugin', () => {
       data: { sessionID: 'ses_notice_end' }, location: { directory: '/work/repo' },
     });
 
-    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(7));
-    const byEvent = new Map(mock.syntheticNotices.map((notice) => [notice.metadata.hookNotice.event, notice]));
+    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(5));
+    const start = { sessionID: 'ses_notice_start', first: true, messages: [] };
+    await mock.sessionHooks.get('experimental.step')[0](start);
+    const byEvent = new Map([...mock.syntheticNotices, ...start.messages].map((notice) => [notice.metadata.hookNotice.event, notice]));
     expect([...byEvent.keys()].sort()).toEqual([
-      'Interrupt', 'PermissionRequest', 'PreCompact', 'SessionEnd', 'SessionStart', 'Stop', 'UserPromptSubmit',
+      'Interrupt', 'PermissionRequest', 'PreCompact', 'SessionEnd', 'SessionStart', 'UserPromptSubmit',
     ]);
     for (const [event, answer] of Object.entries(answers)) {
       const notice = byEvent.get(event);
+      if (event !== 'SessionStart') expect(notice.resume).toBe(false);
       expect(notice).toMatchObject({
-        resume: false,
         description: `Hook completed: ${event}`,
         metadata: {
           source: 'openchamber-hooks',
@@ -2192,7 +2349,7 @@ describe('hooks plugin', () => {
       expect(notice.text).toContain(`- Event: ${event}`);
       expect(notice.text).toContain('- Status: ok');
     }
-    expect(byEvent.get('SessionStart').sessionID).toBe('ses_notice_start');
+    expect(start.messages).toEqual([byEvent.get('SessionStart')]);
     expect(byEvent.get('SessionEnd').sessionID).toBe('ses_notice_end');
   });
 
@@ -2377,8 +2534,11 @@ describe('hooks plugin', () => {
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 })));
     mock.sessionHooks.get('experimental.idle')[0]({ sessionID: 'ses_perm', background: [] });
-    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(2));
-    const httpNotice = mock.syntheticNotices[1];
+    await flushMicrotasks(16);
+    expect(mock.syntheticNotices).toHaveLength(1);
+    const next = { sessionID: 'ses_perm', first: true, messages: [] };
+    await mock.sessionHooks.get('experimental.step')[0](next);
+    const httpNotice = next.messages[0];
     expect(httpNotice).toMatchObject({
       description: 'Hook failed: Stop',
       metadata: { hookNotice: { event: 'Stop', status: 'error', outcomes: [] } },
@@ -2392,8 +2552,8 @@ describe('hooks plugin', () => {
     await expect(mock.sessionHooks.get('prompt')[0]({
       sessionID: 'ses_perm', messageID: 'msg_fail', prompt: { text: 'fail' }, delivery: 'steer',
     })).rejects.toThrow(/timed out/);
-    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(3));
-    const timeoutNotice = mock.syntheticNotices[2];
+    await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(2));
+    const timeoutNotice = mock.syntheticNotices[1];
     expect(timeoutNotice).toMatchObject({
       description: 'Hook failed: UserPromptSubmit',
       metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'error', outcomes: [] } },
@@ -2468,6 +2628,9 @@ describe('hooks plugin', () => {
     const generateEvent = { sessionID: 'ses_filter', messages: [hookNotice, startContext, other] };
     mock.sessionHooks.get('generate')[0](generateEvent);
     expect(generateEvent.messages).toEqual([startContext, other]);
+    const titleEvent = { sessionID: 'ses_filter', messages: [hookNotice, other] };
+    mock.sessionHooks.get('title')[0](titleEvent);
+    expect(titleEvent.messages).toEqual([other]);
 
     const compactionEvent = {
       sessionID: 'ses_filter', agent: 'build', model: { providerID: 'anthropic', id: 'claude' }, messages: [hookNotice, other],
