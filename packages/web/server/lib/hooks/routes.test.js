@@ -187,6 +187,10 @@ describe('hooks routes', () => {
     fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ notice: { ...notice, private: 'private' }, reason: 'private' })] }));
     await stop();
     expect(fixture.metadata.get('idle').openchamberHookStop.outcomes).toEqual([okOutcome({ notice })]);
+    const retained = { ...notice, memory: 'retained' };
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ notice: { ...retained, topic: 'access-key-fixture-value' } })] }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop.outcomes).toEqual([okOutcome({ notice: retained })]);
     fixture.setRunnerResult(() => ({ outcomes: [okOutcome({
       hookName: 'Authorization: private', hookId: 'github_pat_private', reason: 'private',
       stdout: 'private', command: 'private', status: 'error', warning: true, exitCode: 2, notice,

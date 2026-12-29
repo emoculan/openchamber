@@ -15,6 +15,8 @@ turn projection and scroll-follow policy.
   warnings. Across all usage reports, a failed save or search takes precedence
   over missing information and successful saves. The accessible name starts
   with the visible headline and gives the action to show or hide the results.
+  An observer that exits with code 2 reports a hook failure. Only prompt, tool
+  and permission checks can say that an operation was blocked.
   Expansion shows the result of each hook in execution order as plain text. Technical
   details start closed and contain the event, hook IDs, scopes and exit codes.
   A memory topic appears only on a reported save. The agent supplies the

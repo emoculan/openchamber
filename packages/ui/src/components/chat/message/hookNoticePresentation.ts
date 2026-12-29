@@ -4,9 +4,14 @@ import type { HookNotice } from '@/lib/opencode/session-notices';
 type Translate = ReturnType<typeof useI18n>['t'];
 type Outcome = HookNotice['outcomes'][number];
 
-function outcomeText(row: Outcome, t: Translate) {
+function blockText(event: HookNotice['event'], t: Translate) {
+    const enforced = event === 'UserPromptSubmit' || event === 'PreToolUse' || event === 'PermissionRequest';
+    return t(enforced ? 'chat.sessionNotice.hook.blocked' : 'chat.sessionNotice.hook.failed');
+}
+
+function outcomeText(row: Outcome, event: HookNotice['event'], t: Translate) {
     if (row.timedOut) return t('chat.sessionNotice.hook.timeout');
-    if (row.status === 'blocked') return t('chat.sessionNotice.hook.blocked');
+    if (row.status === 'blocked') return blockText(event, t);
     if (row.failure) return t(`chat.sessionNotice.hook.${row.failure}`);
     if (row.warning) return t('chat.sessionNotice.hook.warning');
     if (row.status === 'error') return t('chat.sessionNotice.hook.failed');
@@ -23,10 +28,10 @@ function hookHeadline(card: HookNotice, t: Translate): string {
     if (card.failure) return t(`chat.sessionNotice.hook.${card.failure}`);
     if (card.status === 'error' && !card.warning) {
         const error = card.outcomes.find((item) => item.status === 'error' && !item.warning);
-        return error ? outcomeText(error, t) : t('chat.sessionNotice.hook.failed');
+        return error ? outcomeText(error, card.event, t) : t('chat.sessionNotice.hook.failed');
     }
     if (card.effect === 'deny') return t('chat.sessionNotice.hook.deny');
-    if (card.status === 'blocked') return t('chat.sessionNotice.hook.blocked');
+    if (card.status === 'blocked') return blockText(card.event, t);
     if (card.warning) return t('chat.sessionNotice.hook.warning');
     if (card.effect) return t(`chat.sessionNotice.hook.${card.effect}`);
     const usage = card.outcomes.map(row => row.notice).filter(result => result?.code === 'usage');
@@ -40,7 +45,7 @@ function hookHeadline(card: HookNotice, t: Translate): string {
         ?? card.outcomes.find((item) => item.notice?.code === 'checking' || item.notice?.code === 'unverified')
         ?? card.outcomes.find((item) => item.notice && item.notice.code !== 'skipped')
         ?? card.outcomes[0];
-    return principal ? outcomeText(principal, t) : t('chat.sessionNotice.hook.completed');
+    return principal ? outcomeText(principal, card.event, t) : t('chat.sessionNotice.hook.completed');
 }
 
 export function presentHookNotice(card: HookNotice, t: Translate) {
@@ -55,7 +60,7 @@ export function presentHookNotice(card: HookNotice, t: Translate) {
         const exit = row.exitCode === undefined ? '' : t('markdownRenderer.code.run.failed', { code: row.exitCode });
         return {
             name: row.hookName || row.hookId,
-            result: outcomeText(row, t),
+            result: outcomeText(row, card.event, t),
             detail,
             technical: [row.hookId, scope, exit].filter(Boolean).join(' · '),
         };

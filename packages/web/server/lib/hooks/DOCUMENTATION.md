@@ -92,7 +92,9 @@ The plugin tracks at most 1,000 prompt identities across sessions for up to one
 hour. A new prompt replaces the candidate. Only an admitted prompt matching the
 last stored `user` message can supply `message_id` at Stop. The context lookup
 runs outside the idle handler's return path with a one-second deadline. Failure,
-expiry, cancellation, interruption or deletion leaves the ID out. A second Stop
+expiry, cancellation, interruption or deletion leaves the active ID out. A
+queued prompt still awaiting admission belongs to the next execution and
+survives failure or interruption of the previous one. A second Stop
 can reuse it once when a later `synthetic` message has
 `metadata.source: "local.hindsight-checks"` and `metadata.request` matches the
 same user ID. This lets the adapter report `checking` and then the final result
@@ -101,6 +103,7 @@ without assigning an old request to unrelated background work.
 The plugin reserves the pending notice before the lookup. If another step or
 Stop takes its place, the old callback still runs the observers. The internal
 `skipStopNotice` flag keeps that late result out of session metadata and history.
+Eviction from the 64-session archive buffer alone leaves the live update intact.
 Commands never receive this flag.
 
 ## Decisions

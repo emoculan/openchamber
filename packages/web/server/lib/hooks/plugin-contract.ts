@@ -1,3 +1,4 @@
+import type { JsonObject } from '../shared/json-values.js';
 import { HOOKS_RUN_BUDGET_MS } from './events.js';
 
 export const HOOKS_PLUGIN_ID = 'openchamber-hooks';
@@ -9,3 +10,8 @@ export const SENSITIVE_HOOK_TEXT = /(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token
 
 export const SHELL_TARGET_OVERRIDE = /^(?:GIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|EXTERNAL_DIFF|EXEC_PATH|CONFIG(?:_.*)?)|GH_(?:HOST|REPO|CONFIG_DIR)|BASH_ENV|ENV|ZDOTDIR)$/i;
 export const SHELL_LOCATION_VARIABLES = ['PATH', 'HOME', 'SHELL'];
+
+export function isHookNoticeMessage(message: { metadata?: JsonObject }) {
+  const metadata = message?.metadata;
+  return metadata?.source === 'openchamber-hooks' && (metadata.hook_event !== 'SessionStart' || 'hookNotice' in metadata);
+}

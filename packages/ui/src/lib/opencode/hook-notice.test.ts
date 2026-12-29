@@ -113,9 +113,24 @@ describe('hook results', () => {
     expect(JSON.stringify(notice)).not.toContain('private');
     expect(present(notice).title).toBe('Belleğe kaydedildi');
     expect(readHookResultNotice('Stop', { ...usage, topic })).toEqual(usage);
-    for (const unsafe of ['api-key-example', 'private-token-value', 'test-1234567', 'label-abcdefghijklmnopqrstuvwxyz']) {
+    for (const unsafe of ['api-key-example', 'apikey-fixture-value', 'access-key-fixture-value', 'accesskey-example',
+      'privatekey-example', 'secretkey-example', 'github-pat-example', 'private-token-value', 'test-1234567', 'label-abcdefghijklmnopqrstuvwxyz']) {
       expect(readHookResultNotice('Stop', { ...usage, topic: unsafe })).toEqual(usage);
       expect(present(read('Stop', { ...usage, topic: unsafe })).title).toBe('Belleğe kaydedildi');
+    }
+  });
+
+  test('an observer cannot claim it prevented an operation', () => {
+    const veto = { status: 'blocked', exitCode: 2 };
+    for (const event of ['PostToolUse', 'SessionStart', 'SubagentStart', 'PreCompact', 'Stop', 'Interrupt', 'SessionEnd', 'ModelRequest', 'ModelResolve']) {
+      const result = present(read(event, usage, veto, { status: 'blocked' }));
+      expect(result.title).toBe('Kanca başarısız oldu');
+      expect(result.hook.rows[0].result).toBe('Kanca başarısız oldu');
+    }
+    for (const event of ['UserPromptSubmit', 'PreToolUse']) {
+      const result = present(read(event, usage, veto, { status: 'blocked' }));
+      expect(result.title).toBe('İşlem engellendi');
+      expect(result.hook.rows[0].result).toBe('İşlem engellendi');
     }
   });
 

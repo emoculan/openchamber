@@ -6,12 +6,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { reservePort, wait } from '../../../../scripts/perf/cdp.mjs';
 import { startIsolatedServer } from '../../../../scripts/perf/isolated-server.mjs';
+import { hasHookDiagnostic } from '../result-integration/model-input.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'oc-lifecycle-'));
 const project = join(root, 'project');
 const history = join(root, 'events');
 const joinChildren = process.argv.includes('--join');
 const requests = [];
+let sawRecap = false;
+let leaked = false;
 const provider = createServer(async (req, res) => {
   if (req.url !== '/v1/chat/completions') return res.writeHead(404).end();
   let raw = '';
@@ -21,9 +24,10 @@ const provider = createServer(async (req, res) => {
   const next = { parent: 'child', root: 'middle', middle: 'leaf' }[model];
   const launch = agent && next && !requests.some(call => call.model === model);
   const read = agent && model === 'child' && !requests.some(call => call.model === model);
+  const body = JSON.stringify(messages);
+  leaked ||= hasHookDiagnostic(body);
+  sawRecap ||= !agent && body.includes('User message with attached context:') && body.includes('SESSION_NOTE');
   if (agent) {
-    const body = JSON.stringify(messages);
-    if (body.includes('Stop cannot block') || body.includes('PRIVATE_REASON')) requests.push({ model: 'unexpected notice' });
     requests.push({ model, session: body.includes('SESSION_NOTE'), child: body.includes('CHILD_NOTE') });
     if (model === 'middle' && body.includes('LEAF_RESULT')) {
       writeFileSync(join(root, 'leaf-reported'), '');
@@ -167,7 +171,6 @@ try {
   writeFileSync(join(root, 'release-answer'), '');
   await until('second Stop completed', () => stopped().length >= 4);
   assert.equal(requests.filter(r => r.model === 'overlap').length, 2);
-  assert.ok(!requests.some(r => r.model === 'unexpected notice'));
   console.log('PASS a delayed Stop finished during the next answer without an inbox item or extra model step');
   if (joinChildren) {
     const top = await begin('root');
@@ -182,6 +185,9 @@ try {
     assert.ok(requests.every(r => r.model !== 'root' || !r.child));
     console.log('PASS nested reports reached the root with subagent_join and a late leaf callback');
   }
+  await until('recap with startup context', () => sawRecap);
+  assert.equal(leaked, false);
+  console.log('PASS startup context reached the recap and hook diagnostics stayed out of all model requests');
   if (process.argv.includes('--keep')) {
     console.log(`Inspect ${app.url}/?session=${solo} (PID ${process.pid})`);
     await new Promise(done => {

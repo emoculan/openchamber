@@ -1278,6 +1278,34 @@ describe('hooks plugin', () => {
     expect(mock.syntheticNotices).toEqual([]);
   });
 
+  it.each([false, true])('archive eviction does not decide whether a pending Stop is current, newer step: %s', async (stepped) => {
+    configureCallback();
+    const calls = [];
+    stubFetch((body) => {
+      if (body.event === 'Stop') calls.push(body);
+      return { ran: 1, outcomes: [hookOutcome()] };
+    });
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const sessionID = 'ses_lookup';
+    const pending = createDeferred();
+    mock.ctx.session.context = () => pending.promise;
+    const idle = mock.sessionHooks.get('experimental.idle')[0];
+    const step = mock.sessionHooks.get('experimental.step')[0];
+    await mock.sessionHooks.get('prompt')[0]({ sessionID, messageID: 'msg_lookup', prompt: { text: 'first' } });
+    idle({ sessionID });
+    for (let i = 0; i < 64; i++) idle({ sessionID: `ses_other_${i}` });
+    if (stepped) await step({ sessionID, first: true, messages: [] });
+    pending.resolve([{ type: 'user', id: 'msg_lookup' }]);
+    await vi.waitFor(() => expect(calls).toHaveLength(65));
+    const original = calls.find(call => call.sessionID === sessionID);
+    expect(original.skipStopNotice).toBe(stepped ? true : undefined);
+    if (!stepped) expect(original.data.message_id).toBe('msg_lookup');
+    const messages = [];
+    await step({ sessionID, first: true, messages });
+    expect(messages).toEqual([]);
+  });
+
   it('retains the fixed Stop veto warning in history without the underlying reason', async () => {
     configureCallback();
     stubFetch(() => ({ ran: 1, outcomes: [hookOutcome({
@@ -2437,6 +2465,7 @@ describe('hooks plugin', () => {
     const failedGate = createDeferred();
     vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
       const body = JSON.parse(init.body);
+      requests.push(body);
       if (body.event === 'UserPromptSubmit') {
         await failedGate.promise;
         return new Response(JSON.stringify({ additionalContext: 'failed ctx' }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -2463,6 +2492,8 @@ describe('hooks plugin', () => {
       { type: 'text', text: 'failed late' },
       { type: 'text', text: 'failed ctx' },
     ]);
+    mock.sessionHooks.get('experimental.idle')[0]({ sessionID: failedPrompt.sessionID });
+    await vi.waitFor(() => expect(requests.find(call => call.event === 'Stop')?.data.message_id).toBe(failedPrompt.messageID));
 
     const deletedGate = createDeferred();
     vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
@@ -2848,7 +2879,8 @@ describe('hooks plugin', () => {
     const generateEvent = { sessionID: 'ses_filter', messages: [hookNotice, startContext, other] };
     mock.sessionHooks.get('generate')[0](generateEvent);
     expect(generateEvent.messages).toEqual([startContext, other]);
-    const titleEvent = { sessionID: 'ses_filter', messages: [hookNotice, other] };
+    const malformed = { ...hookNotice, metadata: { source: 'openchamber-hooks' } };
+    const titleEvent = { sessionID: 'ses_filter', messages: [hookNotice, malformed, other] };
     mock.sessionHooks.get('title')[0](titleEvent);
     expect(titleEvent.messages).toEqual([other]);
 

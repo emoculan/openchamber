@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { reservePort, wait } from '../../../../scripts/perf/cdp.mjs';
 import { startIsolatedServer } from '../../../../scripts/perf/isolated-server.mjs';
+import { hasHookDiagnostic } from './model-input.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'oc-lifecycle-'));
 const project = join(root, 'project');
@@ -17,11 +18,9 @@ const provider = createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk;
   const { model, messages, tools } = JSON.parse(raw);
   const agent = tools?.length > 0;
-  if (agent) {
-    const body = JSON.stringify(messages);
-    if (body.includes('Stop cannot block') || body.includes('PRIVATE_REASON')) requests.push({ model: 'unexpected notice' });
-    requests.push({ model, session: body.includes('SESSION_NOTE') });
-  }
+  const body = JSON.stringify(messages);
+  if (hasHookDiagnostic(body)) requests.push({ model: 'unexpected notice' });
+  if (agent) requests.push({ model, session: body.includes('SESSION_NOTE') });
   if (agent && model === 'overlap' && requests.filter(call => call.model === model).length === 2) {
     writeFileSync(join(root, 'second-request'), '');
     await until('overlapping Stop completed', () => existsSync(join(root, 'release-answer')));

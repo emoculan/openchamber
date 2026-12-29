@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CdpClient, evaluateValue, findPageTarget, launchChrome, reservePort, resolveChrome, wait } from '../../../../scripts/perf/cdp.mjs';
 import { startIsolatedServer } from '../../../../scripts/perf/isolated-server.mjs';
+import { hasHookDiagnostic } from './model-input.mjs';
 
 assert.ok(process.env.RESULT_FIXTURE_ROOT, 'Stage the adapter and wrapper in an isolated fixture directory');
 const folder = resolve(process.env.RESULT_FIXTURE_ROOT);
@@ -22,6 +23,7 @@ const receipt = join(home, '.local/state/hindsight/usage-checks');
 const proof = join(root, 'events');
 const events = () => existsSync(proof) ? readFileSync(proof, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
 const drafts = [];
+let leaked = false;
 const operations = [];
 const until = async (label, check) => {
   const deadline = Date.now() + 27000;
@@ -45,14 +47,13 @@ const provider = createServer(async (req, res) => {
   }
   if (req.url !== '/v1/chat/completions') return res.writeHead(404).end();
   const { messages, model, tools } = JSON.parse(body);
+  leaked ||= hasHookDiagnostic(JSON.stringify(messages));
   let action;
   if (tools?.length) {
     const index = drafts.length;
-    const text = JSON.stringify(messages);
     drafts.push({
       check: tools.some(t => t.function.name === 'hindsight_check'),
       repair: messages.some(m => m.role === 'user' && JSON.stringify(m).includes('Hindsight denetimi eksik:')),
-      leaked: /Hook (completed|warning|failed):|openchamberHookStop|hookSpecificOutput|PRIVATE_REASON/.test(text),
     });
     if (index > 6) return res.writeHead(400).end();
     if (index === 1) {
@@ -207,7 +208,7 @@ try {
   await capture('live-stop');
   await client.send('Page.reload');
   await until('card restored',()=>evaluate(`${card}?.innerText.includes('Kaydedilecek yeni bilgi yok')`));
-  assert.ok(drafts.every(d=>d.check&&!d.leaked));
+  assert.ok(!leaked && drafts.every(d=>d.check));
   assert.equal(drafts.length,4);
   assert.ok(drafts.some(d=>d.repair));
   assert.equal(events().filter(e=>e.phase==='Stop').length,6);
@@ -228,7 +229,7 @@ try {
   assert.equal(archived.length,1);
   assert.equal(archived[0].outcomes[0].notice?.memory,'no_change');
   assert.ok(!/hookSpecificOutput|command|stdout|prompt|reason|record.mjs|query|Denetimi tamamla|TEST_MARKER/.test(JSON.stringify([savedResult,...archived])));
-  assert.ok(drafts.every(d=>d.check&&!d.leaked));
+  assert.ok(!leaked && drafts.every(d=>d.check));
   assert.equal(drafts.length,7);
   await until('second Turkish Stop card',()=>evaluate(`${card}?.innerText.includes('Belleğe kaydedildi: hook-result-notices')`));
   assert.equal(await evaluate(`document.querySelectorAll('[data-stop-notice]').length`),1);
@@ -261,6 +262,7 @@ try {
   assert.equal(await evaluate(`${card}.scrollWidth<=${card}.clientWidth`),true);
   await capture('mobile-stop');
   assert.equal(drafts.length,7);
+  assert.equal(leaked,false);
   console.log('PASS Turkish result at 390 px in hosted mobile opens by touch, same details, no horizontal overflow');
 } catch(error) {
   const items=events();

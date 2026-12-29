@@ -2177,6 +2177,10 @@ the transform's system prompt.
 
 #### Why the attached context goes to the title model and not into `result`
 
+The title hook excludes hook notices when collecting attached context, including
+diagnostics left before the first accepted user message. Only a `SessionStart`
+context message without a notice can supply text from the hooks plugin.
+
 The hook could set `result` and skip the model, for example by naming the
 session after the comment's file. The model names the topic in the user's
 language and the folder-label style the prompt sets; a title built from the

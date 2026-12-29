@@ -67,3 +67,23 @@ Local archive `20261229-hook-review-mfWp5wnb`:
 - `logs/ui-before.log`, `logs/lifecycle-before.log` and `logs/join-before.log` reproduce the original failures. After the fixes, the three UI files passed 103 tests. The wider selections passed all 13 UI files and 634 server tests in 11 files. See `logs/ui-final.log`, `logs/server.log`, `logs/lifecycle.log`, `logs/join.log` and `logs/solo.log`.
 - `logs/build.log` records the web build with bundled OpenCode 2.6.7. Run the archived `hook-review.mjs` from the checkout root with a disposable home and Chrome. It injects synthetic v1 results through local hook commands. `logs/browser.log` records Chrome's computed button name and expanded state for six Turkish cards, including both result orders, touch at 390 px and keyboard collapse. `frames/` holds the captures. This run used no installed adapter, external producer, live memory service or packaged desktop app.
 - `bun run check:changed -- --base 2c8f3119fa2724878dadcc2e99002e2da88c91de` and `bun run test` exited 0. The first six packages passed 2,497 test files. Web and bundled server tests passed 18,713 cases and skipped 211. See `logs/quality.log` and `logs/full-summary.log`.
+
+## Review fixes and PR verification
+
+2026-12-29 · `hook-results-pr` · Reviewed revision `024ccee5434fcdc4d971f4c87e4d5997784ddbe9`
+
+The [server](../../../../packages/web/server/lib/hooks/result-notice.ts) and [transcript](../../../../packages/ui/src/lib/opencode/hook-notice.ts) drop topics with credential markers. A missing notice payload produces a fixed error. An observer that exits with code 2 reports a hook failure. The [Stop tests](../../../../packages/web/server/lib/hooks/plugin.test.js) cover a queued prompt awaiting admission during a failed execution and a pending lookup evicted from the history buffer by 64 other sessions. A newer step in the same session still invalidates the lookup.
+
+Checking [all fixture requests](model-input.mjs) exposed a `SessionStart` diagnostic in a recap. The [title](../../../../packages/web/server/lib/opencode/session-title-plugin.test.js) and [recap](../../../../packages/web/server/lib/session-assist/context.test.js) tests check that ordinary attachments and real startup context survive while diagnostics stay out of the request. Both lifecycle runs above now wait for the local provider to receive a recap with startup context.
+
+The local archive `20261229-hook-results-pr-4fnwC262` holds the logs and the 12 PR screenshots. `logs/review-ui-before.log`, `logs/review-web-before.log`, `logs/review-join.log` and `logs/assist-before.log` record the failing cases before the fixes. All final checks below exited 0.
+
+| Check | Result | Evidence under `logs/` |
+| --- | --- | --- |
+| `bun run type-check`, `bun run lint`, `bun run build`, `bun run check:changed -- --base 2c8f3119fa2724878dadcc2e99002e2da88c91de` | No new findings, 116 warnings in unchanged UI files | `final-type.log`, `final-lint.log`, `final-build.log`, `final-quality.log` |
+| `bun run test` in the [isolated Linux environment](../../spaces/manifest.md) | First six packages: 2,497 files passed. Web and bundled server: 18,717 tests passed, 211 skipped | `final-full-summary.log` |
+| `bun run --cwd packages/web test` and `bun run --cwd packages/ui test` with the selections on the first line of each log | 808 server tests in 18 files and all 13 UI files passed | `final-server.log`, `review-ui.log` |
+| Lifecycle in both modes, single-session timing and read consent | No hook diagnostics in the recorded requests, no extra Stop turn, all 11 consent checks passed | `final-normal.log`, `final-join.log`, `final-solo.log`, `final-consent.log` |
+| `VIEW=after node <archive>/screens.mjs` from the built checkout, with a disposable home and Chrome | 16 accessibility checks passed at 1180 and 390 px. The comparison used the UI from `2c8f3119fa2724878dadcc2e99002e2da88c91de` with the same local results. | `before.log`, `final-visual.log`, `../frames/` |
+
+This run used local fixture commands and fixed model responses. It did not run the installed adapter, a live memory service or a native app.

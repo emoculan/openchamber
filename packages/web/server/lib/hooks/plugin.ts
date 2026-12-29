@@ -57,7 +57,7 @@ ${HOOK_CONSENT_SETUP}
       await ctx.session.hook("prompt", async (event) => {
         const callback = activeHooksCallback()
         if (!callback) return
-        const candidate = beginStopPrompt(event.sessionID, event.messageID)
+        const candidate = beginStopPrompt(event.sessionID, event.messageID, event.delivery)
         const agent = await resolveHookAgent(event)
         const builder = createHookInputBuilder()
         const data = {

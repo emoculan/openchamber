@@ -120,6 +120,9 @@ describe("readSessionNotice: shown", () => {
     })
 
     test("a malformed or unknown hook payload never falls back to plugin markdown", () => {
+      const missing = readSessionNotice(synthetic("private description", { source: "openchamber-hooks" }, "private output"))
+      expect(missing).toMatchObject({ kind: "hook", status: "error", failure: "invalid" })
+      expect(JSON.stringify(missing)).not.toContain("private")
       const result = readSessionNotice(hookMessage({
         event: "Stop", status: "paused", outcomes: "bad",
       }, "private output", "private description"))

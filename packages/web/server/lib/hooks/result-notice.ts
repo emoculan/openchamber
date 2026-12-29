@@ -38,7 +38,7 @@ function createHookResultReader(guards: Guards) {
     const usage = { ...base, recall, docs, memory };
     if (memory === 'retained' && guards.isString(topic) && topic.length <= 64
       && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/.test(topic)
-      && !/(?:^|-)(?:sk|ghp|token|secret|password|passwd|credential|authorization|bearer|api-key|private-key)(?:-|$)|[a-z0-9]{25}|\d{7}/.test(topic)) {
+      && !/(?:^|-)(?:sk|gh[pousr]|github-pat|token|secret(?:-?key)?|password|passwd|credential|authorization|bearer|cookie|(?:api|private|access)-?key(?:-?id)?)(?:-|$)|[a-z0-9]{25}|\d{7}/.test(topic)) {
       return { ...usage, topic };
     }
     return usage;

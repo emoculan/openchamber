@@ -1,5 +1,5 @@
 import { hookFailureCode, HOOK_RESULT_READER } from './result-notice.js';
-import { HOOK_NOTICE_LIMIT_BYTES, SENSITIVE_HOOK_TEXT, STOP_BLOCK_WARNING } from './plugin-contract.js';
+import { HOOK_NOTICE_LIMIT_BYTES, isHookNoticeMessage, SENSITIVE_HOOK_TEXT, STOP_BLOCK_WARNING } from './plugin-contract.js';
 
 export const HOOKS_PROMPT_CONTEXT_HELPERS = String.raw`
 
@@ -63,13 +63,13 @@ const markPromptSessionCleared = (sessionID) => {
   pruneClearedPromptSessions()
 }
 
-const beginStopPrompt = (sessionID, messageID) => {
+const beginStopPrompt = (sessionID, messageID, delivery) => {
   if (typeof sessionID !== "string" || !sessionID || promptSessionCleared(sessionID)) return
   hookPendingContext.stopPrompts.delete(sessionID)
   if (typeof messageID !== "string" || !messageID || messageID.length > 256) return
   pruneCancelledPromptContexts()
   if (hookPendingContext.cancelledPrompts.has(promptContextKey(sessionID, messageID))) return
-  const candidate = { messageID, admitted: false, used: false, expiresAt: Date.now() + HOOKS_SESSION_EPOCH_TTL_MS }
+  const candidate = { messageID, queued: delivery === "queue", admitted: false, used: false, expiresAt: Date.now() + HOOKS_SESSION_EPOCH_TTL_MS }
   hookPendingContext.stopPrompts.set(sessionID, candidate)
   if (hookPendingContext.stopPrompts.size > HOOKS_MAX_PROMPT_ENTRIES) {
     hookPendingContext.stopPrompts.delete(hookPendingContext.stopPrompts.keys().next().value)
@@ -77,10 +77,8 @@ const beginStopPrompt = (sessionID, messageID) => {
   return candidate
 }
 
-const confirmStopPrompt = async (ctx, sessionID, candidate) => {
+const confirmStopPrompt = async (ctx, sessionID, candidate, recovery) => {
   let timer
-  const recovery = candidate.used
-  candidate.used = true
   try {
     const messages = await Promise.race([
       ctx.session.context({ sessionID }),
@@ -89,14 +87,13 @@ const confirmStopPrompt = async (ctx, sessionID, candidate) => {
         timer.unref?.()
       }),
     ])
-    if (!Array.isArray(messages) || hookPendingContext.stopPrompts.get(sessionID) !== candidate) return
+    if (!Array.isArray(messages)) return
     const index = messages.findLastIndex((message) => message?.type === "user")
     if (messages[index]?.id !== candidate.messageID) return
     if (recovery) {
       const check = messages.findLast((message, i) => i > index && message?.type === "synthetic"
         && message.metadata?.source === "local.hindsight-checks")
       if (check?.metadata.request !== candidate.messageID) return
-      hookPendingContext.stopPrompts.delete(sessionID)
     }
     return candidate.messageID
   } catch {
@@ -322,6 +319,8 @@ const prepareSessionStart = async (event) => {
   if (entry?.requestPending) removeSessionEntry(sessionID, entry)
   if (event.first !== true) return
   markSessionStepped(sessionID)
+  const candidate = hookPendingContext.stopPrompts.get(sessionID)
+  if (candidate) delete candidate.lookup
   const stop = hookPendingContext.stops.get(sessionID)
   hookPendingContext.stops.delete(sessionID)
   if (stop?.notice && stop.expiresAt > Date.now()) event.messages.push(stop.notice)
@@ -485,10 +484,24 @@ const reportStop = async (ctx, sessionID, data, directory, callback, incomplete)
   stops.delete(sessionID)
   stops.set(sessionID, entry)
   while (stops.size > 64) stops.delete(stops.keys().next().value)
-  const candidate = hookPendingContext.stopPrompts.get(sessionID)
-  const messageID = candidate?.admitted && candidate.expiresAt > Date.now()
-    ? await confirmStopPrompt(ctx, sessionID, candidate) : undefined
-  const superseded = stops.get(sessionID) !== entry || (!messageID && hookPendingContext.stopPrompts.get(sessionID) !== candidate)
+  const prompts = hookPendingContext.stopPrompts
+  const candidate = prompts.get(sessionID)
+  let messageID
+  let superseded = false
+  if (candidate?.admitted && candidate.expiresAt > Date.now()) {
+    const recovery = candidate.used
+    candidate.used = true
+    candidate.lookup = entry
+    const confirmed = await confirmStopPrompt(ctx, sessionID, candidate, recovery)
+    superseded = prompts.get(sessionID) !== candidate || candidate.lookup !== entry
+    if (candidate.lookup === entry) delete candidate.lookup
+    if (!superseded) {
+      messageID = confirmed
+      if (recovery && confirmed) prompts.delete(sessionID)
+    }
+  } else if (candidate?.expiresAt <= Date.now()) {
+    prompts.delete(sessionID)
+  }
   const result = await askHooks("Stop", sessionID, { ...data, message_id: messageID }, directory, callback, incomplete, superseded)
   if (stops.get(sessionID) !== entry) return
   if (!superseded) entry.notice = stepHookNotice("Stop", result)
@@ -504,13 +517,7 @@ const emitHookNotice = async (ctx, event, sessionID, result) => {
   } catch {}
 }
 
-const isHookNoticeMessage = (message) => {
-  if (!message || typeof message !== "object") return false
-  const metadata = message.metadata
-  if (!metadata || typeof metadata !== "object") return false
-  if (metadata.source !== "openchamber-hooks") return false
-  return Boolean(metadata.hookNotice && typeof metadata.hookNotice === "object")
-}
+const isHookNoticeMessage = ${isHookNoticeMessage.toString()}
 
 const filterHookNoticeMessages = (event) => {
   if (!event || !Array.isArray(event.messages)) return

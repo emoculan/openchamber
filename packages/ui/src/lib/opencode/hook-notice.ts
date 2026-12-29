@@ -14,7 +14,7 @@ const usageSchema = z.object({
   docs: z.enum(['updated', 'current', 'not_applicable', 'missing']),
   memory: z.enum(['retained', 'no_change', 'already_recorded', 'privacy', 'failed', 'missing']),
   topic: publicLabel.max(64).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/)
-    .refine((value) => !/(?:^|-)(?:sk|ghp|token|secret|password|passwd|credential|authorization|bearer|api-key|private-key)(?:-|$)|[a-z0-9]{25}|\d{7}/.test(value))
+    .refine((value) => !/(?:^|-)(?:sk|gh[pousr]|github-pat|token|secret(?:-?key)?|password|passwd|credential|authorization|bearer|cookie|(?:api|private|access)-?key(?:-?id)?)(?:-|$)|[a-z0-9]{25}|\d{7}/.test(value))
     .optional().catch(undefined),
 });
 
@@ -105,7 +105,8 @@ export const hookNoticeSchema = z.object({
 export type HookNotice = z.infer<typeof hookNoticeSchema>;
 
 export function readHookNotice(metadata: Metadata): HookNotice | undefined {
-  if (metadata.source !== 'openchamber-hooks' || !('hookNotice' in metadata)) return;
+  if (metadata.source !== 'openchamber-hooks') return;
+  if (metadata.hook_event === 'SessionStart' && !('hookNotice' in metadata)) return;
   const parsed = hookNoticeSchema.safeParse(metadata.hookNotice);
   if (parsed.success) return parsed.data;
   return { kind: 'hook', event: 'unknown', status: 'error', failure: 'invalid', outcomes: [], text: '' };
