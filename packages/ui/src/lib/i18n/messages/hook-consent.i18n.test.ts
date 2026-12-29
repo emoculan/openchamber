@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { presentHookConsent } from '@/lib/opencode/hook-consent';
+import { formAnswerableSchema } from '@/lib/opencode/session-status';
 import type { FormRequest } from '@/lib/opencode/model';
 import { LOCALES } from '../runtime';
 import { formatMessage } from '../store';
@@ -51,13 +52,45 @@ describe('hook consent translations', () => {
         description: '~~~json\n{"input":{"command":"git push"},"reason":"Explicit approval required for this repository operation."}\n~~~',
         options: [{ value: 'no', label: 'Reject' }, { value: 'onaylıyorum', label: 'Approve once' }] }],
     };
-    const field = presentHookConsent(old, (key, params) => formatMessage(dict, key, params))?.fields[0];
-    expect(field?.title).toBe('Şu komutu çalıştıracağım.');
-    expect(field?.description).toContain('git push');
+    const shown = presentHookConsent(old, (key, params) => formatMessage(dict, key, params));
+    const field = shown?.fields[0];
+    expect(shown?.commandDetails).toBe('git push');
+    expect(field?.title).not.toContain('git push');
     expect(field?.description).toContain('Bu depo işlemi için iznin gerekiyor.');
     expect(field?.description).not.toContain('~~~json');
     expect(field?.options).toHaveLength(2);
     expect(field?.custom).toBe(false);
+  });
+
+  test('shows the verified PR and purpose after a host snapshot, with the command in the disclosure only', () => {
+    const command = 'gh api graphql -f query=... · /work';
+    const read = {
+      ...form,
+      metadata: { kind: 'openchamber.hook-consent', tool: 'shell', target: command,
+        reason: 'Explicit approval required for this repository operation.', purpose: 'Yeni yorumları kontrol edeceğim.',
+        readScope: { kind: 'pull-request', target: 'demo/app', number: 12 } },
+      fields: [{ type: 'string', key: 'approval', required: true, options: [
+        { value: 'no', label: 'Reject' }, { value: 'onaylıyorum', label: 'Allow once' },
+        { value: 'session-read', label: 'Read PRs this session' },
+      ] }],
+    };
+    const shown = presentHookConsent({ title: read.title, ...formAnswerableSchema.parse(read) }, (key, params) => formatMessage(dict, key, params));
+    const field = shown?.fields[0];
+    expect(shown?.commandDetails).toBe(command);
+    expect(field?.description).toContain('Yeni yorumları kontrol edeceğim.');
+    expect(field?.description).toContain('demo/app');
+    expect(field?.description).toContain('#12');
+    expect(field?.description).not.toContain('graphql');
+    expect(field?.description).not.toContain('Bu depo işlemi');
+    expect(field?.title).not.toContain('demo/app');
+    expect(field?.description).toContain('Salt okunur');
+    expect(field?.options?.[2]?.value).toBe('session-read');
+    expect(field?.options?.[2]?.description).toContain('demo/app');
+    expect(field?.options?.[2]?.description).toContain('PR');
+    read.fields[0].options[2].value = 'session';
+    const old = presentHookConsent({ title: read.title, ...formAnswerableSchema.parse(read) }, (key, params) => formatMessage(dict, key, params));
+    expect(old?.fields[0].options?.[2]?.description).toBe(dict['chat.hookConsent.same']);
+    expect(old?.fields[0].description).not.toContain('Salt okunur');
   });
 
   test('unrelated forms and unknown decisions keep their original wording', () => {
@@ -65,5 +98,15 @@ describe('hook consent translations', () => {
     expect(presentHookConsent(other, () => 'wrong')).toBeNull();
     const changed: FormRequest = { ...form, fields: [{ type: 'string', key: 'approval' }] };
     expect(presentHookConsent(changed, () => 'wrong')).toBeNull();
+  });
+
+  test('the first operation of an unchecked command cannot stand in for the full command', () => {
+    const target = 'git status && npm run build · /project';
+    const shown = presentHookConsent({
+      ...form, metadata: { kind: 'openchamber.hook-consent', tool: 'shell', target, purpose: 'Projeyi derleyeceğim.' },
+    }, (key, params) => formatMessage(dict, key, params));
+    expect(shown?.commandDetails).toBe(target);
+    expect(shown?.fields[0].description).toContain('Projeyi derleyeceğim.');
+    expect(shown?.fields[0].description).not.toContain('git status');
   });
 });

@@ -13,6 +13,10 @@ generic rendering.
 
 ## Invariants
 
+- Hook consent keeps the original form identity and decision values. The host
+  snapshot carries the proposed command, purpose, reason and optional read
+  scope. Show a wider scope only for an explicit `session-read` choice with
+  matching tool metadata. `session` always means the exact action.
 - A shell row and the `execute` first-line fallback keep up to 400 characters of
   the first command or script line, cut before a split surrogate pair; the row
   truncates at its real width. The earlier 100-character cap left wide rows half

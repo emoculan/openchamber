@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { spawn as nodeSpawn, ChildProcess } from 'node:child_process';
+import type { EnvironmentRuntime } from '../environment/runtime.js';
 import { killCommandTree } from '../fs/exec-command.js';
 import { createExecOutput } from '../fs/exec-output.js';
 import type { JsonObject, JsonValue } from '../magic-prompts/runtime.js';
 import { HOOKS_RUN_BUDGET_MS, hookFingerprint, hookMatchTarget, hookMatches } from './events.js';
 import type { HookDefinition, HookEventName } from './events.js';
 import type { EffectiveHook, HookScope } from './runtime.js';
+import { classifyHookRead, type HookReadScope } from './read-scope.js';
 
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_REASON_LENGTH = 2_000;
@@ -31,7 +33,7 @@ export interface HookRunResult {
   outcomes: HookRunOutcome[];
   hasUpdatedInput: boolean;
   updatedInput?: JsonValue | undefined;
-  blocked?: { reason: string; requiresApproval?: true; policy?: string };
+  blocked?: { reason: string; requiresApproval?: true; policy?: string; readScope?: HookReadScope };
   additionalContext?: string;
   permission?: HookPermissionResult;
   budgetExceeded?: boolean;
@@ -48,6 +50,7 @@ export interface HookRunInput {
 
 export interface HookRunnerDependencies {
   spawn: typeof nodeSpawn;
+  agentShellVariableNames?: EnvironmentRuntime['agentShellVariableNames'];
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
   shell?: string;
@@ -492,6 +495,11 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         input.workingDirectory, matching.map(({ scope, hook }) => [scope, hookFingerprint(hook)]), consentRequests,
       ])).digest('hex');
       result.blocked = { reason: clipReason(consentRequests[0][2]), requiresApproval: true, policy };
+      if (consentRequests.length === 1 && !hasUpdatedInput) {
+        const readScope = await classifyHookRead(input.data, input.directory, dependencies.agentShellVariableNames,
+          dependencies.env, input.workingDirectory);
+        if (readScope) result.blocked.readScope = readScope;
+      }
     }
     if (hasUpdatedInput) result.updatedInput = updatedInput;
     if (additionalContexts.length > 0) result.additionalContext = additionalContexts.join('\n\n');

@@ -115,6 +115,7 @@ export const OverviewAnswer: React.FC<{
     <FormFieldControl
       key={field.key}
       field={field}
+      commandDetails={consent?.commandDetails}
       values={values}
       missing={[]}
       showErrors={false}
