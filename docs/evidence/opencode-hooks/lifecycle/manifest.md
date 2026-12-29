@@ -57,3 +57,12 @@ An isolated checkout at `e9ad849b2c` included the PR #5 follow-up and the lifecy
 - The UI command above plus `src/components/chat/FormsInChat.test.tsx src/components/chat/FormFieldControl.test.tsx src/lib/i18n/messages/hook-consent.i18n.test.ts src/components/overview/OverviewAnswer.test.tsx src/components/chat/formSerializers.test.ts src/components/chat/FormCopyButtons.test.tsx` passed all 11 files.
 - The web build, the same quality check, `git diff --check`, `node docs/evidence/opencode-hooks/scoped-consent/exercise.mjs` (11 cases) and the lifecycle exercise with `--join --keep` passed. The Turkish disclosure's accessible name matched the warning title. The loopback provider supplied no online model catalogue. The managed Linux web runtime was exercised live. The external bridge was checked with test doubles. No native application was run.
 - Archive: `combined-build-final.log`, `combined-web-final.log`, `combined-ui-final.log`, `combined-quality-final.log`, `combined-consent-final.log`, `combined-join-inspect.log`, `combined-stop-closed.jpg`, `combined-stop-open.jpg`.
+
+## PR #6 after PR #5 merged
+
+On 2026-12-29, `fix/hook-lifecycle` at `709988deba` took in `feat/hook-management` at `40ba514655`. The server now creates the hooks once, after the environment is ready. The runner receives the shell variable names for read approvals and the callback receives the session metadata writer for Stop warnings.
+
+- `bun run check:changed -- --base 40ba514655`, `git diff --check 40ba514655` and `bun run --cwd packages/web build` passed. The combined server selection above passed 619 tests with `bun run --cwd packages/web test`. The combined UI selection plus `src/sync/global-blocking-requests.test.ts` passed all 12 files.
+- The [consent exercise](../scoped-consent/exercise.mjs) passed all 11 checks, including changes to the environment and the pending file. Both lifecycle runs passed with bundled OpenCode 2.6.7. A late Stop produced no extra model request and the nested report reached the root. The adapter check passed against a disposable copy.
+- In Linux Chrome, the warning survived a web reload and expanded to show one hook. The same warning and the `SubagentStart` option appeared on hosted mobile. The installed adapter, hooks and approvals were unchanged.
+- Local archive `20261229-pr6-4fyUyM6o`: `quality.log`, `server.log`, `ui-tests.log`, `web-build.log`, `consent.log`, `lifecycle.log`, `join.log`, `adapter.log`, `visual.mjs`, `visual.log` and the browser captures.

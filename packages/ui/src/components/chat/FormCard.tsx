@@ -51,7 +51,8 @@ const GenericFormCard: React.FC<FormCardProps> = ({ form, recovered, inChat = fa
     const isMobile = useUIStore((state) => state.isMobile);
     const isFromSubagent = useIsRequestFromSubagent(form.sessionID);
 
-    const { title: formTitle, fields } = React.useMemo(() => presentHookConsent(form, t) ?? form, [form, t]);
+    const consent = React.useMemo(() => presentHookConsent(form, t), [form, t]);
+    const { title: formTitle, fields } = consent ?? form;
     const fieldsSignature = formSignatureOf(form);
     const recoveryDirectory = recovered?.directory;
     const draftScope = React.useMemo(
@@ -204,6 +205,7 @@ const GenericFormCard: React.FC<FormCardProps> = ({ form, recovered, inChat = fa
         <FormFieldControl
             key={field.key}
             field={field}
+            commandDetails={consent?.commandDetails}
             values={values}
             missing={missing}
             showErrors={showErrors}
