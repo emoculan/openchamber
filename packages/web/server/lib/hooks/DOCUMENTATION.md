@@ -7,6 +7,7 @@ This folder owns OpenChamber's user-defined hooks: definitions, fingerprint appr
 - `events.ts` owns the hook shape, event catalogue, validation, fingerprints and matcher targets.
 - `runtime.ts` owns definitions in `<data dir>/hooks.json` and `.openchamber/project.json` (`hooks` key, written through `../projects`), approval records in `<data dir>/hook-approvals.json`, and resolving the effective approved hooks for a session directory.
 - `runner.ts` runs matching commands with the event JSON on stdin and merges their exit codes and JSON decisions.
+- `result-notice.ts` validates the optional public outcome at command, callback and plugin boundaries. `plugin-prompt-context.ts` matches Stop to the submitted user message and emits timeline notices.
 - `read-scope.ts` checks whether a single, unchanged tool call qualifies for a session read grant. `plugin-consent.ts` owns the form and the in-memory grants for both plugin installations.
 - `plugin.ts` materializes the managed OpenCode plugin (`hooks/openchamber-hooks`) and exports the setup code embedded in the external local plugin bridge (`../opencode/external-plugin-bridge.ts`); `plugin-helpers.ts` holds the embedded runtime helpers and `plugin-contract.ts` the shared id/route/timeout constants.
 - `server.ts` shares one runtime between the authenticated agent callback during bootstrap and the Settings endpoints behind the UI access checks.
@@ -47,6 +48,60 @@ This folder owns OpenChamber's user-defined hooks: definitions, fingerprint appr
 | `Stop` | `ctx.session.hook("experimental.idle")` | Experimental; observe only; none | Skips interruption, failure and control-only work. Can recur after background work. A block request produces a warning. No hook message resumes the model. |
 | `ModelRequest` | `ctx.session.hook("model.request")` | Experimental; observe only; `provider/model` | Sees session, agent, kind and model only; request headers and base URL are not sent to hooks and cannot be modified in v1. |
 | `ModelResolve` | `ctx.session.hook("experimental.model.resolve")` | Experimental; observe only; `provider/model` | Sees the model before resolution changes; cannot redirect it in v1. |
+
+## Timeline results
+
+An approved command can add `hookSpecificOutput.notice` to its JSON response on
+exit 0. A warning, failure, timeout or block takes precedence on that outcome.
+Notices describe results only. They cannot grant permission, change a decision,
+inject context or wake the session. Successful tool and model callbacks stay
+quiet. The plugin writes a short compatibility label and structured outcomes to
+`metadata.hookNotice`. Start and Stop notices enter history on a real step;
+other notices use `resume: false`. The plugin filters them out of model requests.
+It keeps free-form warning and rejection text, command output, input
+and memory contents out of the timeline. The original decision and its reason
+still go to the caller that enforces it.
+
+`version` must equal `1`. The allowed `component` and `code` pairs are:
+
+| Event | Component | Codes |
+| --- | --- | --- |
+| `SessionStart` | `guard`, `graph`, `child`, `hindsight` | `prepared`, `skipped` |
+| `SessionStart` | `memory` | `prepared`, `checked`, `skipped` |
+| `UserPromptSubmit` | `memory`, `hindsight` | `published`, `skipped` |
+| `UserPromptSubmit` | `question` | `checked` |
+| `PreToolUse` | `guard` | `checked`, `approval_required` |
+| `PreToolUse` | `graph` | `prepared`, `skipped` |
+| `PreCompact`, `Interrupt`, `SessionEnd` | `memory` | `checked`, `skipped` |
+| `Stop` | `memory` | `no_auto_save` |
+| `Stop` | `question` | `question_pending`, `question_clear` |
+| `Stop` | `hindsight` | `usage`, `checking`, `unverified`, `skipped` |
+
+Only `usage` carries additional fields. It requires `recall` (`start`, `late`,
+`failed`, `missing`), the agent's documentation report `docs` (`updated`,
+`current`, `not_applicable`, `missing`), and `memory` (`retained`, `no_change`,
+`already_recorded`, `privacy`, `failed`, `missing`). `retained` can include the
+latest confirmed public `topic`, at most 64 characters matching
+`^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$`. Credential markers, runs of 25 alphanumeric
+characters and runs of seven digits disqualify a topic. Keep secrets
+out of hook names, IDs and topics. Unknown fields are discarded. An invalid
+report leaves the ordinary execution status intact. A successful command alone
+provides no evidence of a search, save or pending question.
+
+The plugin tracks at most 1,000 prompt identities across sessions for up to one
+hour. A new prompt replaces the candidate. Only an admitted prompt matching the
+last stored `user` message can supply `message_id` at Stop. The context lookup
+runs outside the idle handler's return path with a one-second deadline. Failure,
+expiry, cancellation, interruption or deletion leaves the ID out. A second Stop
+can reuse it once when a later `synthetic` message has
+`metadata.source: "local.hindsight-checks"` and `metadata.request` matches the
+same user ID. This lets the adapter report `checking` and then the final result
+without assigning an old request to unrelated background work.
+
+The plugin reserves the pending notice before the lookup. If another step or
+Stop takes its place, the old callback still runs the observers. The internal
+`skipStopNotice` flag keeps that late result out of session metadata and history.
+Commands never receive this flag.
 
 ## Decisions
 
@@ -130,11 +185,11 @@ The plugin appends the child's separate `SubagentStart` text to the user message
 
 OpenCode offers no veto at `experimental.idle`. Exit `2`, `block`, `deny` or `continue: false` produces a fixed warning without the command's reason or stderr. Subsequent hooks still run. Questions that require a decision use `render.page` with `awaitAnswer: true`. `answerLater` remains independent of the current turn.
 
-`resume: false` still puts a synthetic message in the inbox. A running session can promote it into a new model step, and a pending descendant message can hold a joined subagent report. Both start events and `Stop` therefore keep their notices out of the inbox. The server records the latest `Stop` summary under `openchamberHookStop` through the serialized session metadata writer. It contains only the session id, callback start time, count, severity and unsupported-decision flag. A slower result cannot replace a newer summary. The chat and side conversation show the localized summary only for the matching session's latest completed answer. The timestamp is for display and never indicates running state.
+`resume: false` still puts a synthetic message in the inbox. A running session can promote it into a new model step, and a pending descendant message can hold a joined subagent report. Both start events and `Stop` therefore keep their notices out of the inbox. The server records the latest `Stop` summary under `openchamberHookStop` through the serialized session metadata writer. It contains the session id, callback start time, count, severity, unsupported-decision flag and validated outcomes. Free-form reasons are omitted. When the summary exceeds 8 KiB the outcome list is dropped and the count remains available, as with older summaries. A slower result cannot replace a newer summary. The chat and side conversation show the localized summary only for the matching session's latest completed answer. The timestamp is for display and never indicates running state.
 
 The next real first step can record the previous `Stop` details in history. The plugin retains at most one pending notice per session for 64 sessions, eligible for 30 minutes. Oversized notices drop the outcome list and clip the text. A callback that arrives after this step, interruption, eviction or a plugin restart cannot add an old detail row. If metadata storage fails the runtime logs a fixed warning; the plugin can still show the details on the next step. A failed plugin connection can only report the failure on a subsequent step. Model context, title, generation and compaction hooks filter these diagnostic messages.
 
-A `Stop` command that has no work can return `{"hookSpecificOutput":{"skipped":true}}` with exit `0`. The callback counts these commands in `skipped` and excludes them from `ran` and `outcomes`. A skip alone creates no timeline notice. Warnings, vetoes and execution errors take precedence over the marker. Other events ignore the marker. The [optional adapter patch](../../../../../scripts/hooks/lifecycle-adapter.patch) forwards the question helper's decision and reports intentional memory skips without recording transcripts. OpenChamber does not apply this patch or edit installed definitions.
+A `Stop` command that has no work can return `{"hookSpecificOutput":{"skipped":true}}` with exit `0`. The callback counts these commands in `skipped` and excludes them from `ran` and `outcomes`. A skip alone creates no timeline notice. Warnings, vetoes and execution errors take precedence over the marker. Other events ignore the marker. The [optional adapter patch](../../../../../scripts/hooks/lifecycle-adapter.patch) targets the older adapter. It does not apply to the v1 result producer, which reports question state and memory outcomes explicitly. OpenChamber does not apply this patch or edit installed definitions.
 
 ### Why not send model request headers to hooks
 

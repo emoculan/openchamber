@@ -6,8 +6,10 @@ import { javascript } from '@codemirror/lang-javascript';
 import { importCandidates, joinPath, relativeImportAt, resolveRelativeImport, type ListDirectoryNames } from './importLinks';
 
 const linkAt = (doc: string, needle: string) => {
-  const state = EditorState.create({ doc, extensions: [javascript({ typescript: true })] });
-  ensureSyntaxTree(state, state.doc.length, 5_000);
+  const initial = EditorState.create({ doc, extensions: [javascript({ typescript: true })] });
+  expect(ensureSyntaxTree(initial, initial.doc.length, 5_000)).not.toBeNull();
+  // An empty transaction publishes any parsing completed after state creation.
+  const state = initial.update({}).state;
   return relativeImportAt(state, doc.indexOf(needle) + 1)?.specifier ?? null;
 };
 
@@ -17,6 +19,11 @@ describe('relativeImportAt', () => {
     expect(linkAt(`export { b } from "../b";`, '../b')).toBe('../b');
     expect(linkAt(`const d = await import('./d');`, './d')).toBe('./d');
     expect(linkAt(`const e = require('./e');`, './e')).toBe('./e');
+  });
+
+  test('finds a relative import below a long file header', () => {
+    const doc = '// header\n'.repeat(400) + `import a from './a';`;
+    expect(linkAt(doc, './a')).toBe('./a');
   });
 
   test('ignores packages, aliases and strings that are not imports', () => {

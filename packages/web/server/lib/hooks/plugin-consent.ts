@@ -1,4 +1,4 @@
-import { SHELL_LOCATION_VARIABLES } from './plugin-contract.js';
+import { SENSITIVE_HOOK_TEXT, SHELL_LOCATION_VARIABLES } from './plugin-contract.js';
 import { inspectLocalRead, READ_TARGET_OVERRIDE } from './read-scope.js';
 
 export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
@@ -60,7 +60,7 @@ export const HOOK_CONSENT_SETUP = String.raw`    const sessionGrants = new Map()
       if (ended) sessionGrants.delete(sessionID)
       for (const call of pendingApprovals) if (call.sessionID === sessionID) call.invalid = true
     }
-    const sensitiveApproval = /(?:bearer\s|:\/\/[^/\s"]+@|(?:password|token|secret(?:[_-]?key)?|authorization|--auth|access[_-]?key(?:[_-]?id)?|api[_-]?key|private[_-]?key|cookie)["'\s:=]|auth["']?\s*[:=]|gh[pousr]_|github_pat_|sk-[a-z0-9]{16})/i
+    const sensitiveApproval = ${SENSITIVE_HOOK_TEXT}
     const approvalText = (value) => typeof value === "string"
       ? value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,
           char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"))

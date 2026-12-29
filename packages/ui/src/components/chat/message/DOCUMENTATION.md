@@ -10,6 +10,12 @@ turn projection and scroll-follow policy.
 
 ## Invariants
 
+- Hook notices use the same localized headline and `HookResults` body in the
+  native timeline and React views. The headline prioritizes errors, blocks and
+  warnings. Expansion shows the result of each hook as plain text. Technical
+  details start closed and contain the event, hook IDs, scopes and exit codes.
+  A memory topic appears only on a reported save. The agent supplies the
+  documentation status. Older hooks without result data keep a neutral label.
 - A sent attachment other than an image or video keeps its tile unless the same file has a
   visible prose chip that opens it. Both bodies check the rendered chip
   against the text clamp and the sticky header's scroll cutoff. If a focused

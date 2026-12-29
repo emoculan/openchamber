@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { HOOK_EVENT_NAMES, HookValidationError } from './events.js';
 import type { HookEventName } from './events.js';
 import { HOOKS_EVENT_ROUTE } from './plugin.js';
+import { hookFailureCode, readHookResultNotice } from './result-notice.js';
+import { HOOK_NOTICE_LIMIT_BYTES, SENSITIVE_HOOK_TEXT } from './plugin-contract.js';
 import { HookStorageError } from './runtime.js';
 import type { HookProject, HooksRuntime, HookScope } from './runtime.js';
 import type { HookRunOutcome, HookRunResult, HookRunner } from './runner.js';
@@ -134,13 +136,14 @@ const hookCallbackRequestSchema = z.object({
   sessionID: z.string().min(1).optional(),
   data: jsonObjectSchema.optional(),
   inputIncomplete: z.boolean().optional(),
+  skipStopNotice: z.boolean().optional(),
 }).refine(({ event, sessionID, data }) => {
   if (event !== 'SubagentStart') return true;
   const parent = parentSessionIdSchema.safeParse(data?.parent_id);
   return !!sessionID?.trim() && parent.success && parent.data !== sessionID.trim();
 });
 
-const callbackOutcome = (outcome: HookRunOutcome): HookRunOutcome => {
+const callbackOutcome = (event: HookEventName, outcome: HookRunOutcome): HookRunOutcome => {
   const sanitized: HookRunOutcome = {
     hookId: outcome.hookId,
     hookName: outcome.hookName,
@@ -151,15 +154,15 @@ const callbackOutcome = (outcome: HookRunOutcome): HookRunOutcome => {
   if (outcome.timedOut !== undefined) sanitized.timedOut = outcome.timedOut;
   if (outcome.status === 'error' && outcome.warning === true) sanitized.warning = true;
   if (outcome.reason !== undefined) sanitized.reason = outcome.reason;
+  if (outcome.status === 'ok' && outcome.exitCode === 0 && !outcome.timedOut && !outcome.warning) {
+    const notice = readHookResultNotice(event, outcome.notice);
+    if (notice) sanitized.notice = notice;
+  }
   return sanitized;
 };
 
-const callbackOutcomes = (result: HookRunResult): HookRunOutcome[] => (
-  Array.isArray(result.outcomes) ? result.outcomes.map(callbackOutcome) : []
-);
-
 const callbackResponse = (event: HookEventName, result: HookRunResult) => {
-  const outcomes = callbackOutcomes(result);
+  const outcomes = Array.isArray(result.outcomes) ? result.outcomes.map((entry) => callbackOutcome(event, entry)) : [];
   switch (event) {
     case 'UserPromptSubmit':
       return {
@@ -210,10 +213,19 @@ const stopSummary = (sessionID: string, at: number, outcomes: HookRunOutcome[]):
   const warned = outcomes.some(outcome => outcome.warning);
   const status = failed ? 'error' : warned ? 'warning' : 'ok';
   const unsupported = outcomes.some(outcome => outcome.warning && outcome.reason === STOP_BLOCK_WARNING);
+  const publicResults = outcomes.map((outcome) => {
+    const { reason, ...row } = callbackOutcome('Stop', outcome);
+    if (SENSITIVE_HOOK_TEXT.test(row.hookName) || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(row.hookName)) row.hookName = '';
+    if (SENSITIVE_HOOK_TEXT.test(row.hookId)) row.hookId = '';
+    const failure = row.status === 'error' && !row.warning && !row.timedOut ? hookFailureCode(reason) : undefined;
+    return failure ? { ...row, failure } : row;
+  });
+  const summary = { sessionID, at, count: outcomes.length, status, unsupported, outcomes: publicResults };
+  if (Buffer.byteLength(JSON.stringify(summary), 'utf8') > HOOK_NOTICE_LIMIT_BYTES) summary.outcomes = [];
   return (current) => {
     const previous = stopStamp.safeParse(current?.openchamberHookStop);
     if (previous.success && previous.data.sessionID === sessionID && previous.data.at > at) return null;
-    return { openchamberHookStop: { sessionID, at, count: outcomes.length, status, unsupported } };
+    return { openchamberHookStop: summary };
   };
 };
 
@@ -246,7 +258,7 @@ export const registerHookCallbackRoute = (
       if (parsed.data.inputIncomplete === true) Object.assign(runInput, { inputIncomplete: true });
       const result = await runner.run(hooks, runInput);
       const { event, sessionID, directory } = parsed.data;
-      if (event === 'Stop' && sessionID && result.outcomes.length) {
+      if (event === 'Stop' && !parsed.data.skipStopNotice && sessionID && result.outcomes.length) {
         await updateSessionMetadata(sessionID, stopSummary(sessionID, startedAt, result.outcomes), { directory })
           .catch(() => console.warn('[hooks] Could not save the Stop summary.'));
       }

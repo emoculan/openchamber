@@ -19,6 +19,7 @@ afterEach(async () => {
     pending.stops?.clear?.();
     pending.tools?.clear?.();
     pending.prompts?.clear?.();
+    pending.stopPrompts?.clear?.();
     pending.cancelledPrompts?.clear?.();
     pending.sessionEpochs?.clear?.();
     if ('totalBytes' in pending) pending.totalBytes = 0;
@@ -1116,6 +1117,202 @@ describe('hooks plugin', () => {
     expect(parentStep.messages).toEqual([]);
   });
 
+  it('matches Stop once to the last delivered prompt, without waiting for context or trusting other message IDs', async () => {
+    configureCallback();
+    const requests = [];
+    stubFetch((body) => { requests.push(body); return { ran: 0 }; });
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const sessionID = 'ses_stop';
+    const prompt = (messageID, session = sessionID) => mock.sessionHooks.get('prompt')[0]({
+      sessionID: session, messageID, prompt: { text: 'private' }, delivery: 'steer',
+    });
+    await prompt('msg_other', 'ses_other');
+    await prompt('msg_a');
+    await prompt('msg_b');
+    const pending = createDeferred();
+    mock.ctx.session.context = () => pending.promise;
+    const idle = mock.sessionHooks.get('experimental.idle')[0];
+    expect(idle({ sessionID, messageID: 'msg_assistant', background: [] })).toBeUndefined();
+    pending.resolve([
+      { id: 'msg_a', type: 'user' }, { id: 'msg_b', type: 'user' },
+      { id: 'msg_assistant', type: 'assistant' }, { id: 'msg_notice', type: 'synthetic' },
+    ]);
+    const stops = () => requests.filter((body) => body.event === 'Stop').map((body) => body.data);
+    await vi.waitFor(() => expect(stops()).toEqual([{ background: [], message_id: 'msg_b' }]));
+    idle({ sessionID, background: [] });
+    await vi.waitFor(() => expect(stops()).toHaveLength(2));
+    expect(stops()[1]).toEqual({ background: [] });
+    expect(JSON.stringify(stops())).not.toContain('private');
+  });
+
+  it('carries the same user ID through a matching Hindsight recovery only once', async () => {
+    configureCallback();
+    const stops = [];
+    stubFetch((body) => {
+      if (body.event !== 'Stop') return { ran: 0 };
+      stops.push(body.data.message_id);
+      const notice = { version: 1, component: 'hindsight', code: 'checking' };
+      return { ran: 1, outcomes: [hookOutcome({ notice })] };
+    });
+    const sessionID = 'ses_recovery';
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const prompt = mock.sessionHooks.get('prompt')[0];
+    const idle = mock.sessionHooks.get('experimental.idle')[0];
+    const user = { type: 'user', id: 'msg_request' };
+    await prompt({ sessionID, messageID: user.id, prompt: { text: 'private' } });
+    const stop = async (messages) => {
+      const count = stops.length;
+      mock.setSessionContext(sessionID, messages);
+      idle({ sessionID });
+      await vi.waitFor(() => expect(stops).toHaveLength(count + 1));
+    };
+    await stop([user]);
+    const recovery = { type: 'synthetic', id: 'msg_recovery', metadata: { source: 'local.hindsight-checks', request: user.id } };
+    await stop([user, { ...recovery, metadata: { ...recovery.metadata, request: 'msg_wrong' } }]);
+    await stop([user, { ...recovery, metadata: { ...recovery.metadata, source: 'other' } }]);
+    await stop([user, recovery, { type: 'assistant', id: 'msg_answer' }]);
+    await stop([user, recovery]);
+    expect(stops).toEqual([user.id, undefined, undefined, user.id, undefined]);
+    await prompt({ sessionID, messageID: 'msg_next', prompt: { text: 'new' } });
+    await stop([user, recovery]);
+    expect(stops.at(-1)).toBeUndefined();
+  });
+
+  it('never falls back to an earlier user when Stop cannot identify the current prompt', async () => {
+    configureCallback();
+    const stops = [];
+    stubFetch((body) => {
+      if (body.event === 'Stop') stops.push(body.data);
+      return body.data.message_id === 'msg_blocked' ? { blocked: { reason: 'blocked' } } : { ran: 0 };
+    });
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const sessionID = 'ses_unknown_stop';
+    const prompt = (messageID) => mock.sessionHooks.get('prompt')[0]({ sessionID, messageID, prompt: { text: 'private' } });
+    const idle = mock.sessionHooks.get('experimental.idle')[0];
+    const user = { id: 'msg_old', type: 'user' };
+    for (const messages of [[user, { type: 'user' }], [user, { id: 'msg_unseen', type: 'user' }],
+      [{ id: user.id, type: 'synthetic' }], [{ id: user.id, type: 'assistant' }], []]) {
+      await prompt(user.id);
+      mock.setSessionContext(sessionID, messages);
+      idle({ sessionID });
+    }
+    await expect(prompt('msg_blocked')).rejects.toThrow('blocked');
+    mock.setSessionContext(sessionID, [{ id: 'msg_blocked', type: 'user' }]);
+    idle({ sessionID });
+    await prompt('msg_error');
+    mock.ctx.session.context = async () => { throw new Error('lookup failed'); };
+    idle({ sessionID });
+    await vi.waitFor(() => expect(stops).toHaveLength(7));
+    for (const data of stops) expect(data).not.toHaveProperty('message_id');
+  });
+
+  it('still reports Stop once if context stalls, and a new prompt invalidates an outstanding lookup', async () => {
+    configureCallback();
+    const stops = [];
+    stubFetch((body) => { if (body.event === 'Stop') stops.push(body.data); return { ran: 0 }; });
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const sessionID = 'ses_stop_timeout';
+    const prompt = (messageID) => mock.sessionHooks.get('prompt')[0]({ sessionID, messageID, prompt: { text: 'local' } });
+    const idle = mock.sessionHooks.get('experimental.idle')[0];
+    const first = createDeferred();
+    const second = createDeferred();
+    vi.useFakeTimers();
+    try {
+      await prompt('msg_timeout');
+      mock.ctx.session.context = () => first.promise;
+      expect(idle({ sessionID })).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1001);
+      expect(stops).toEqual([{}]);
+      first.resolve([{ type: 'user', id: 'msg_timeout' }]);
+      await prompt('msg_replaced');
+      mock.ctx.session.context = () => second.promise;
+      idle({ sessionID });
+      await prompt('msg_current');
+      second.resolve([{ type: 'user', id: 'msg_replaced' }]);
+      await flushMicrotasks(12);
+      mock.ctx.session.context = async () => [{ type: 'user', id: 'msg_current' }];
+      idle({ sessionID });
+      await flushMicrotasks(12);
+      expect(stops).toEqual([{}, {}, { message_id: 'msg_current' }]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('runs a superseded Stop without replacing the latest live or archived result', async () => {
+    configureCallback();
+    const stops = [];
+    stubFetch((body) => {
+      if (body.event !== 'Stop') return { ran: 0 };
+      stops.push(body);
+      const code = body.data.message_id === 'msg_new' ? 'question_pending' : 'question_clear';
+      return { ran: 1, outcomes: [hookOutcome({ notice: { version: 1, component: 'question', code } })] };
+    });
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const sessionID = 'ses_superseded';
+    const prompt = (messageID) => mock.sessionHooks.get('prompt')[0]({ sessionID, messageID, prompt: { text: 'local' } });
+    const idle = mock.sessionHooks.get('experimental.idle')[0];
+    const step = mock.sessionHooks.get('experimental.step')[0];
+    const delayed = createDeferred();
+    await prompt('msg_old');
+    mock.ctx.session.context = () => delayed.promise;
+    idle({ sessionID });
+    await prompt('msg_new');
+    await step({ sessionID, first: true, messages: [] });
+    mock.ctx.session.context = async () => [{ type: 'user', id: 'msg_new' }];
+    idle({ sessionID });
+    await vi.waitFor(() => expect(stops).toHaveLength(1));
+    delayed.resolve([{ type: 'user', id: 'msg_old' }]);
+    await vi.waitFor(() => expect(stops).toHaveLength(2));
+    expect(stops[0].data.message_id).toBe('msg_new');
+    expect(stops[0].skipStopNotice).toBeUndefined();
+    expect(stops[1]).toMatchObject({ skipStopNotice: true, data: {} });
+    expect(stops[1].data).not.toHaveProperty('message_id');
+    const messages = [];
+    await step({ sessionID, first: true, messages });
+    expect(messages).toHaveLength(1);
+    expect(messages[0].metadata.hookNotice.outcomes[0].notice.code).toBe('question_pending');
+    expect(mock.syntheticNotices).toEqual([]);
+  });
+
+  it('retains the fixed Stop veto warning in history without the underlying reason', async () => {
+    configureCallback();
+    stubFetch(() => ({ ran: 1, outcomes: [hookOutcome({
+      status: 'error', warning: true, exitCode: 2, reason: 'Stop cannot block the turn. Use a waiting form for questions.',
+    })] }));
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    const sessionID = 'ses_stop_veto';
+    mock.sessionHooks.get('experimental.idle')[0]({ sessionID });
+    await flushMicrotasks(40);
+    const messages = [];
+    await mock.sessionHooks.get('experimental.step')[0]({ sessionID, first: true, messages });
+    expect(messages[0].metadata.hookNotice).toMatchObject({ warning: true, unsupported: true });
+    expect(JSON.stringify(messages)).not.toContain('Stop cannot block');
+  });
+
+  it.each(['session.inbox.cancelled', 'session.execution.interrupted', 'session.execution.failed', 'session.deleted'])(
+    'drops the Stop identity on %s even during a pending lookup', async (type) => {
+      configureCallback();
+      const stops = [];
+      stubFetch((body) => { if (body.event === 'Stop') stops.push(body.data); return { ran: 0 }; });
+      const mock = createMockContext();
+      await (await loadPlugin()).setup(mock.ctx);
+      const sessionID = `ses_stop_${type}`;
+      await mock.sessionHooks.get('prompt')[0]({ sessionID, messageID: 'msg_live', prompt: { text: 'private' } });
+      const pending = createDeferred();
+      mock.ctx.session.context = () => pending.promise;
+      mock.sessionHooks.get('experimental.idle')[0]({ sessionID });
+      mock.pushEvent({ id: `evt_${type}`, type, data: { sessionID, inboxID: 'msg_live' } });
+      await flushMicrotasks(6);
+      pending.resolve([{ type: 'user', id: 'msg_live' }]);
+      await vi.waitFor(() => expect(stops).toEqual([{}]));
+    },
+  );
+
   it('emits both start events once per child across plugin instances and delivers context in event order', async () => {
     configureCallback();
     const requests = [];
@@ -1472,7 +1669,10 @@ describe('hooks plugin', () => {
     mock.sessionHooks.get('compaction')[0]({ sessionID: 'ses_early', get agent() { reads += 1; return 'build'; } });
     mock.sessionHooks.get('model.request')[0]({ sessionID: 'ses_early', get model() { reads += 1; return {}; } });
     mock.sessionHooks.get('experimental.model.resolve')[0]({ sessionID: 'ses_early', get agent() { reads += 1; return 'build'; } });
-    mock.sessionHooks.get('experimental.idle')[0]({ sessionID: 'ses_early', get background() { reads += 1; return []; } });
+    mock.sessionHooks.get('experimental.idle')[0]({
+      get sessionID() { reads += 1; return 'ses_early'; },
+      get background() { reads += 1; return []; },
+    });
 
     expect(reads).toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -2345,12 +2545,37 @@ describe('hooks plugin', () => {
           hookNotice: { event, status: 'ok', outcomes: answer.outcomes },
         },
       });
-      expect(notice.text).toContain(`Ran 1 hook for ${event}.`);
-      expect(notice.text).toContain(`- Event: ${event}`);
-      expect(notice.text).toContain('- Status: ok');
+      expect(notice.text).toBe(notice.description);
     }
     expect(start.messages).toEqual([byEvent.get('SessionStart')]);
     expect(byEvent.get('SessionEnd').sessionID).toBe('ses_notice_end');
+  });
+
+  it('stores only known event-specific results and ignores success claims on a warning or failure', async () => {
+    configureCallback();
+    const usage = { version: 1, component: 'hindsight', code: 'usage', recall: 'start', docs: 'updated', memory: 'retained', topic: 'task-topic' };
+    stubFetch(() => ({ ran: 5, outcomes: [
+      hookOutcome({ notice: { ...usage, raw: 'private note' }, stdout: 'private output', reason: 'private prompt' }),
+      hookOutcome({ notice: { ...usage, topic: 'private\ntext' }, hookName: 'Authorization: private', hookId: 'github_pat_private' }),
+      hookOutcome({ notice: { version: 1, component: 'guard', code: 'checked' } }),
+      hookOutcome({ status: 'error', warning: true, reason: 'private diagnostic', notice: usage }),
+      hookOutcome({ status: 'error', exitCode: 3, notice: usage }),
+    ] }));
+    const mock = createMockContext();
+    await (await loadPlugin()).setup(mock.ctx);
+    mock.sessionHooks.get('experimental.idle')[0]({ sessionID: 'ses_summary' });
+    await flushMicrotasks(40);
+    const step = { sessionID: 'ses_summary', first: true, messages: [] };
+    await mock.sessionHooks.get('experimental.step')[0](step);
+    const [card] = step.messages;
+    expect(mock.syntheticNotices).toEqual([]);
+    expect(card.metadata.hookNotice.status).toBe('error');
+    expect(card.metadata.hookNotice).not.toHaveProperty('warning');
+    expect(card.metadata.hookNotice.outcomes.map((outcome) => outcome.notice)).toEqual([
+      usage, { version: 1, component: 'hindsight', code: 'usage', recall: 'start', docs: 'updated', memory: 'retained' },
+      undefined, undefined, undefined,
+    ]);
+    expect(JSON.stringify(card)).not.toContain('private');
   });
 
   it('keeps PreToolUse, PostToolUse, ModelRequest and ModelResolve successes hidden', async () => {
@@ -2392,7 +2617,7 @@ describe('hooks plugin', () => {
     await mock.sessionHooks.get('prompt')[0](prompt);
     expect(prompt.prompt.text).toBe('unchanged');
     const notice = mock.syntheticNotices[0];
-    expect(notice).toMatchObject({ description: 'Hook warning: UserPromptSubmit', resume: false, metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'error', warning: true, outcomes: [warning] } } });
+    expect(notice).toMatchObject({ description: 'Hook warning: UserPromptSubmit', resume: false, metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'error', warning: true, outcomes: [{ hookId: 'h-warning', warning: true }] } } });
     const message = { role: 'user', content: [{ type: 'text', text: 'unchanged' }] };
     const context = { sessionID: 'ses_optional', messages: [{ role: 'system', content: [{ type: 'text', text: notice.text }], metadata: notice.metadata }, message] };
     await mock.sessionHooks.get('context')[0](context);
@@ -2400,7 +2625,7 @@ describe('hooks plugin', () => {
     answer = { ran: 2, blocked: { reason: 'guard denied' }, outcomes: [warning, hookOutcome({ hookId: 'h-guard', hookName: 'Guard', status: 'blocked', reason: 'guard denied' })] };
     await expect(mock.sessionHooks.get('prompt')[0]({ ...prompt, messageID: 'msg_guard' })).rejects.toThrow('guard denied');
     expect(mock.syntheticNotices[1].metadata.hookNotice).not.toHaveProperty('warning');
-    expect(mock.syntheticNotices[1].text.startsWith('Guard: blocked')).toBe(true);
+    expect(mock.syntheticNotices[1].metadata.hookNotice.status).toBe('blocked');
   });
 
   it('writes red synthetic notices for blocked and error outcomes with sanitized details', async () => {
@@ -2437,17 +2662,14 @@ describe('hooks plugin', () => {
           status: 'blocked',
           outcomes: [{
             hookId: 'h-block', hookName: 'Prompt guard', scope: 'user', status: 'blocked',
-            exitCode: 2, reason: 'blocked prompt',
+            exitCode: 2,
           }],
         },
       },
     });
     expect(blockedNotice.metadata.hookNotice.outcomes[0]).not.toHaveProperty('stdout');
     expect(blockedNotice.metadata.hookNotice.outcomes[0]).not.toHaveProperty('command');
-    expect(blockedNotice.text).toContain('Prompt guard: blocked — blocked prompt');
-    expect(blockedNotice.text).toContain('- Event: UserPromptSubmit');
-    expect(blockedNotice.text).toContain('- Status: blocked');
-    expect(blockedNotice.text).toContain('- Prompt guard (user) [h-block]: blocked — blocked prompt; exit code 2');
+    expect(JSON.stringify(blockedNotice)).not.toContain('blocked prompt');
     expect(blockedNotice.text).not.toContain('do not leak');
 
     answer = {
@@ -2472,13 +2694,13 @@ describe('hooks plugin', () => {
           status: 'error',
           outcomes: [{
             hookId: 'h-timeout', hookName: 'Slow hook', scope: 'project', status: 'error',
-            timedOut: true, reason: 'Hook timed out after 500ms',
+            timedOut: true,
           }],
         },
       },
     });
     expect(timeoutNotice.metadata.hookNotice.outcomes[0]).not.toHaveProperty('exitCode');
-    expect(timeoutNotice.text).toContain('- Slow hook (project) [h-timeout]: error — Hook timed out after 500ms; timed out');
+    expect(timeoutNotice.text).toBe(timeoutNotice.description);
 
     answer = {
       ran: 1,
@@ -2493,7 +2715,7 @@ describe('hooks plugin', () => {
     await vi.waitFor(() => expect(mock.syntheticNotices).toHaveLength(3));
     const spawnNotice = mock.syntheticNotices[2];
     expect(spawnNotice.description).toBe('Hook failed: PostToolUse');
-    expect(spawnNotice.text).toContain('- Spawn hook (user) [h-spawn]: error — Hook command could not be started');
+    expect(spawnNotice.metadata.hookNotice.outcomes[0].failure).toBe('launch');
   });
 
   it('writes red synthetic notices for permission denials and fail-closed callback failures', async () => {
@@ -2529,8 +2751,8 @@ describe('hooks plugin', () => {
         },
       },
     });
-    expect(deniedNotice.text).toContain('Permission denied: denied by policy');
-    expect(deniedNotice.text).toContain('- Reason: denied by policy');
+    expect(deniedNotice.metadata.hookNotice.effect).toBe('deny');
+    expect(JSON.stringify(deniedNotice)).not.toContain('denied by policy');
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 })));
     mock.sessionHooks.get('experimental.idle')[0]({ sessionID: 'ses_perm', background: [] });
@@ -2543,8 +2765,7 @@ describe('hooks plugin', () => {
       description: 'Hook failed: Stop',
       metadata: { hookNotice: { event: 'Stop', status: 'error', outcomes: [] } },
     });
-    expect(httpNotice.text).toContain('OpenChamber hooks could not be evaluated for Stop (http 500)');
-    expect(httpNotice.text).toContain('- Reason: OpenChamber hooks could not be evaluated for Stop (http 500)');
+    expect(httpNotice.metadata.hookNotice.failure).toBe('unavailable');
 
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
@@ -2558,7 +2779,7 @@ describe('hooks plugin', () => {
       description: 'Hook failed: UserPromptSubmit',
       metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'error', outcomes: [] } },
     });
-    expect(timeoutNotice.text).toContain('OpenChamber hooks timed out before returning a decision for UserPromptSubmit');
+    expect(timeoutNotice.metadata.hookNotice.failure).toBe('timeout');
     mode = 'allow';
   });
 
@@ -2577,8 +2798,7 @@ describe('hooks plugin', () => {
       description: 'Hook completed: UserPromptSubmit',
       metadata: { hookNotice: { event: 'UserPromptSubmit', status: 'ok', outcomes: [] } },
     });
-    expect(mock.syntheticNotices[0].text).toContain('Ran 2 hooks for UserPromptSubmit.');
-    expect(mock.syntheticNotices[0].text).toContain('- Ran: 2');
+    expect(mock.syntheticNotices[0].text).toBe('Hook completed: UserPromptSubmit');
   });
 
   it('does not fail hook handling when synthetic notices are unavailable or rejected', async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HOOK_EVENT_NAMES, type HookEventName } from './hook-events';
 import { remoteDirectoryHeaders } from './locations/location';
 import { runtimeFetch } from './runtime-fetch';
 
@@ -9,22 +10,7 @@ class HookSettingsError extends Error {
   }
 }
 
-export const HOOK_EVENT_NAMES = [
-  'UserPromptSubmit',
-  'PreToolUse',
-  'PostToolUse',
-  'PermissionRequest',
-  'PreCompact',
-  'SessionStart',
-  'SubagentStart',
-  'Interrupt',
-  'SessionEnd',
-  'Stop',
-  'ModelRequest',
-  'ModelResolve',
-] as const;
-
-export type HookEventName = (typeof HOOK_EVENT_NAMES)[number];
+export { HOOK_EVENT_NAMES, type HookEventName };
 export type HookMatcherTarget = 'agent' | 'tool' | 'permissionAction' | 'model' | 'reason';
 export type HookScope = 'global' | 'project';
 

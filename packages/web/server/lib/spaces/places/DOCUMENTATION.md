@@ -53,6 +53,17 @@ hardening verification, command execution and space errors. Its
   a command was killed takes no further command.
 - Windows shares nothing and starts no extra process.
 
+## Running the SSH tests
+
+The test SSH executable and sockets live under `/tmp`. The ownership checks
+include `/` itself. In a user namespace, a host root mounted at `/` can appear
+to belong to an unmapped user. Use a private root owned by the test user and
+a writable temporary directory. Sharing must still fail if an ancestor has
+an untrusted owner. The killed-app test also terminates its helper if the
+first lease never arrives. To run these tests and the gatekeeper checks
+in a private Linux namespace, run `bash docs/evidence/spaces/isolated-tests.sh`
+from the checkout root with Bubblewrap installed.
+
 ## Decisions
 
 ### Why docker's ssh is replaced on PATH and the connection is held by `cat`

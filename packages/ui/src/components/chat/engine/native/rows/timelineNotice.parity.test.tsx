@@ -198,10 +198,25 @@ test('a warning-only hook notice appears with warning styling in the native time
         'Optional memory: warning — dependency failed');
     await draw(firstRow(info, true));
     const row = harness.native.querySelector<HTMLElement>('[role="button"]');
-    expect(harness.native.textContent).toContain('Hook warning: UserPromptSubmit');
-    expect(row?.getAttribute('aria-label')).toBe('Hook warning: UserPromptSubmit');
+    expect(harness.native.textContent).toContain('Hook warning');
     expect(row?.className).toContain('bg-[var(--status-warning-background)]');
     expect(row?.className).not.toContain('status-error');
+});
+
+test('the native Stop notice opens the per-hook results before its technical details', async () => {
+    const info = synthetic('hook-usage', { source: 'openchamber-hooks', hookNotice: { event: 'Stop', status: 'ok',
+        outcomes: [{ hookId: 'h1', hookName: 'Hindsight', scope: 'global', status: 'ok', exitCode: 0,
+            notice: { version: 1, component: 'hindsight', code: 'usage', recall: 'start', docs: 'current', memory: 'already_recorded' } }] } },
+        'private markdown');
+    await draw(firstRow(info, true));
+    const row = harness.native.querySelector<HTMLElement>('[role="button"]');
+    expect(row?.textContent).toContain('Already saved to memory');
+    expect(row?.textContent).not.toContain('Exit code');
+    await harness.commit(() => row?.click());
+    expect(harness.native.querySelector('li')?.textContent).toContain('Hindsight');
+    expect(harness.native.querySelector('details')?.open).toBe(false);
+    expect(harness.native.querySelector('details')?.textContent).toContain('Exit code 0');
+    expect(harness.native.textContent).not.toContain('private');
 });
 
 async function drawCalled(info: Message) {

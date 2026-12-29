@@ -1,7 +1,11 @@
+import { hookFailureCode, HOOK_RESULT_READER } from './result-notice.js';
+import { HOOK_NOTICE_LIMIT_BYTES, SENSITIVE_HOOK_TEXT, STOP_BLOCK_WARNING } from './plugin-contract.js';
+
 export const HOOKS_PROMPT_CONTEXT_HELPERS = String.raw`
 
 if (!(hookPendingContext.cancelledPrompts instanceof Map)) hookPendingContext.cancelledPrompts = new Map()
 if (!(hookPendingContext.clearedPromptSessions instanceof Map)) hookPendingContext.clearedPromptSessions = new Map()
+if (!(hookPendingContext.stopPrompts instanceof Map)) hookPendingContext.stopPrompts = new Map()
 const HOOKS_MAX_CANCELLED_PROMPTS = 1000
 const HOOKS_MAX_CLEARED_PROMPT_SESSIONS = 1000
 
@@ -59,6 +63,49 @@ const markPromptSessionCleared = (sessionID) => {
   pruneClearedPromptSessions()
 }
 
+const beginStopPrompt = (sessionID, messageID) => {
+  if (typeof sessionID !== "string" || !sessionID || promptSessionCleared(sessionID)) return
+  hookPendingContext.stopPrompts.delete(sessionID)
+  if (typeof messageID !== "string" || !messageID || messageID.length > 256) return
+  pruneCancelledPromptContexts()
+  if (hookPendingContext.cancelledPrompts.has(promptContextKey(sessionID, messageID))) return
+  const candidate = { messageID, admitted: false, used: false, expiresAt: Date.now() + HOOKS_SESSION_EPOCH_TTL_MS }
+  hookPendingContext.stopPrompts.set(sessionID, candidate)
+  if (hookPendingContext.stopPrompts.size > HOOKS_MAX_PROMPT_ENTRIES) {
+    hookPendingContext.stopPrompts.delete(hookPendingContext.stopPrompts.keys().next().value)
+  }
+  return candidate
+}
+
+const confirmStopPrompt = async (ctx, sessionID, candidate) => {
+  let timer
+  const recovery = candidate.used
+  candidate.used = true
+  try {
+    const messages = await Promise.race([
+      ctx.session.context({ sessionID }),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 1000)
+        timer.unref?.()
+      }),
+    ])
+    if (!Array.isArray(messages) || hookPendingContext.stopPrompts.get(sessionID) !== candidate) return
+    const index = messages.findLastIndex((message) => message?.type === "user")
+    if (messages[index]?.id !== candidate.messageID) return
+    if (recovery) {
+      const check = messages.findLast((message, i) => i > index && message?.type === "synthetic"
+        && message.metadata?.source === "local.hindsight-checks")
+      if (check?.metadata.request !== candidate.messageID) return
+      hookPendingContext.stopPrompts.delete(sessionID)
+    }
+    return candidate.messageID
+  } catch {
+    return
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const rememberPromptContext = (sessionID, messageID, context) => {
   if (typeof sessionID !== "string" || !sessionID) return
   if (typeof messageID !== "string" || !messageID) return
@@ -94,6 +141,7 @@ const removePromptContext = (sessionID, messageID) => {
   pruneCancelledPromptContexts()
   pruneClearedPromptSessions()
   const key = promptContextKey(sessionID, messageID)
+  if (hookPendingContext.stopPrompts.get(sessionID)?.messageID === messageID) hookPendingContext.stopPrompts.delete(sessionID)
   const entry = hookPendingContext.prompts.get(key)
   if (entry) removePromptEntry(key, entry)
   hookPendingContext.cancelledPrompts.delete(key)
@@ -176,7 +224,7 @@ const callHooks = async (callback, body) => {
   }
 }
 
-const askHooks = async (event, sessionID, data, directory, callback, inputIncomplete) => {
+const askHooks = async (event, sessionID, data, directory, callback, inputIncomplete, skipStopNotice = false) => {
   if (!callback) return { status: "inactive" }
   const body = {
     event,
@@ -185,6 +233,7 @@ const askHooks = async (event, sessionID, data, directory, callback, inputIncomp
     data: data || {},
   }
   if (inputIncomplete === true) body.inputIncomplete = true
+  if (skipStopNotice) body.skipStopNotice = true
   return await callHooks(callback, body)
 }
 
@@ -328,116 +377,69 @@ const HOOK_NOTICE_IMPORTANT_EVENTS = new Set([
   "PermissionRequest",
 ])
 
-const hookNoticeOutcome = (outcome) => {
+const readHookResultNotice = ${HOOK_RESULT_READER}
+const hookFailureCode = ${hookFailureCode.toString()}
+const publicHookLabel = (value) => typeof value === "string" && value.length <= 120
+  && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value) && !${SENSITIVE_HOOK_TEXT}.test(value)
+
+const hookNoticeOutcome = (event, outcome) => {
   if (!outcome || typeof outcome !== "object") return null
-  const status = outcome.status === "blocked" || outcome.status === "error" ? outcome.status : "ok"
+  const status = outcome.status === "blocked" ? "blocked"
+    : outcome.status !== "ok" || outcome.timedOut || outcome.warning || (outcome.exitCode !== undefined && outcome.exitCode !== 0)
+      ? "error" : "ok"
   const clean = {
-    hookId: typeof outcome.hookId === "string" ? outcome.hookId : "",
-    hookName: typeof outcome.hookName === "string" ? outcome.hookName : "",
-    scope: typeof outcome.scope === "string" ? outcome.scope : "",
+    hookId: publicHookLabel(outcome.hookId) && /^[a-zA-Z0-9._-]{1,80}$/.test(outcome.hookId) ? outcome.hookId : "",
+    hookName: publicHookLabel(outcome.hookName) ? outcome.hookName : "",
+    scope: ["global", "user", "project"].includes(outcome.scope) ? outcome.scope : "",
     status,
   }
-  if (typeof outcome.exitCode === "number" && Number.isFinite(outcome.exitCode)) clean.exitCode = outcome.exitCode
+  if (Number.isSafeInteger(outcome.exitCode)) clean.exitCode = outcome.exitCode
   if (outcome.timedOut === true) clean.timedOut = true
-  if (status === "error" && outcome.warning === true) clean.warning = true
-  if (typeof outcome.reason === "string" && outcome.reason) clean.reason = outcome.reason
-  return clean
-}
-
-const hookNoticeOutcomeLine = (outcome) => {
-  const name = outcome.hookName || "Hook"
-  const scope = outcome.scope ? " (" + outcome.scope + ")" : ""
-  const id = outcome.hookId ? " [" + outcome.hookId + "]" : ""
-  const notes = []
-  if (outcome.reason) notes.push(outcome.reason)
-  if (outcome.timedOut === true) notes.push("timed out")
-  if (typeof outcome.exitCode === "number") notes.push("exit code " + outcome.exitCode)
-  const status = outcome.warning === true ? "warning" : outcome.status
-  return "- " + name + scope + id + ": " + status + (notes.length > 0 ? " — " + notes.join("; ") : "")
-}
-
-const hookNoticeText = (event, status, outcomes, extra) => {
-  const detail = extra && typeof extra === "object" ? extra : {}
-  const problem = status === "warning"
-    ? outcomes.find((outcome) => outcome.warning === true)
-    : outcomes.find((outcome) => outcome.status === status && outcome.warning !== true)
-      ?? outcomes.find((outcome) => outcome.status !== "ok" && outcome.warning !== true)
-  const lines = ["- Event: " + event, "- Status: " + status]
-  if (typeof detail.ran === "number" && outcomes.length === 0) lines.push("- Ran: " + detail.ran)
-  for (const outcome of outcomes) lines.push(hookNoticeOutcomeLine(outcome))
-  if (detail.reason && !(problem && problem.reason === detail.reason)) lines.push("- Reason: " + detail.reason)
-  let headline
-  if (status === "ok") {
-    const count = outcomes.length > 0 ? outcomes.length : (typeof detail.ran === "number" ? detail.ran : 0)
-    headline = "Ran " + count + " hook" + (count === 1 ? "" : "s") + " for " + event + "."
-  } else if (problem) {
-    const name = problem.hookName || "Hook"
-    headline = name + ": " + (problem.warning === true ? "warning" : problem.status) + (problem.reason ? " — " + problem.reason : "")
-  } else if (detail.denied === true) {
-    headline = "Permission denied" + (detail.reason ? ": " + detail.reason : "")
-  } else if (detail.reason) {
-    headline = detail.reason
-  } else {
-    headline = "Hook " + status + " on " + event
+  if (status === "error" && !clean.timedOut) {
+    if (outcome.warning === true && (!clean.exitCode || (event === "Stop" && clean.exitCode === 2))) clean.warning = true
+    else if (typeof outcome.reason === "string") {
+      const failure = hookFailureCode(outcome.reason)
+      if (failure) clean.failure = failure
+    }
   }
-  return headline + "\n\n" + lines.join("\n")
+  if (status === "ok" && clean.exitCode === 0) {
+    const notice = readHookResultNotice(event, outcome.notice)
+    if (notice) clean.notice = notice
+  }
+  return clean
 }
 
 const summarizeHookResult = (event, result) => {
   if (!result || typeof result !== "object" || result.status === "inactive") return null
   if (result.status === "failed") {
-    const reason = hookFailureReason(result, event)
     return {
       status: "error",
       outcomes: [],
       description: "Hook failed: " + event,
-      text: hookNoticeText(event, "error", [], { reason }),
+      failure: result.reason === "timeout" ? "timeout" : "unavailable",
     }
   }
   if (result.status !== "ok") return null
   const answer = result.answer && typeof result.answer === "object" ? result.answer : null
   if (!answer) return null
   const rawOutcomes = Array.isArray(answer.outcomes) ? answer.outcomes : []
-  const outcomes = rawOutcomes.map(hookNoticeOutcome).filter(Boolean)
+  const outcomes = rawOutcomes.map((outcome) => hookNoticeOutcome(event, outcome)).filter(Boolean)
   const ran = typeof answer.ran === "number" && Number.isFinite(answer.ran) && answer.ran > 0 ? answer.ran : outcomes.length
   const blocking = event === "UserPromptSubmit" || event === "PreToolUse"
-  const blockedReason = blocking && answer.blocked && typeof answer.blocked === "object" && typeof answer.blocked.reason === "string" && answer.blocked.reason
-    ? answer.blocked.reason
-    : ""
-  const permissionDenied = event === "PermissionRequest" && answer.effect === "deny"
-  const permissionMessage = permissionDenied && typeof answer.message === "string" && answer.message ? answer.message : ""
   const hasError = outcomes.some((outcome) => outcome.status === "error" && outcome.warning !== true)
-  const hasBlocked = outcomes.some((outcome) => outcome.status === "blocked") || Boolean(blockedReason) || permissionDenied
-  if (hasError || hasBlocked) {
-    const status = hasError ? "error" : "blocked"
-    const reason = blockedReason || permissionMessage
-    return {
-      status,
-      outcomes,
-      description: "Hook " + (status === "blocked" ? "blocked" : "failed") + ": " + event,
-      text: hookNoticeText(event, status, outcomes, {
-        ...(reason ? { reason } : {}),
-        ...(permissionDenied ? { denied: true } : {}),
-      }),
-    }
-  }
-  if (outcomes.some((outcome) => outcome.warning === true)) {
-    return {
-      // Old clients understand error notices and still show an expandable diagnostic.
-      status: "error",
-      warning: true,
-      outcomes,
-      description: "Hook warning: " + event,
-      text: hookNoticeText(event, "warning", outcomes, { ran }),
-    }
-  }
-  if (!HOOK_NOTICE_IMPORTANT_EVENTS.has(event)) return null
-  if (outcomes.length === 0 && ran === 0) return null
+  const effect = event === "PermissionRequest" && ["allow", "ask", "deny"].includes(answer.effect) ? answer.effect : undefined
+  const hasBlocked = outcomes.some((outcome) => outcome.status === "blocked") || (blocking && answer.blocked) || effect === "deny"
+  const warning = !hasError && !hasBlocked && outcomes.some((outcome) => outcome.warning === true)
+  const unsupported = event === "Stop" && rawOutcomes.some((row) => row?.warning === true && row.reason === ${JSON.stringify(STOP_BLOCK_WARNING)})
+  const status = hasError || warning ? "error" : hasBlocked ? "blocked" : "ok"
+  if (status === "ok" && (!HOOK_NOTICE_IMPORTANT_EVENTS.has(event) || ran === 0)) return null
   return {
-    status: "ok",
+    status,
     outcomes,
-    description: "Hook completed: " + event,
-    text: hookNoticeText(event, "ok", outcomes, { ran }),
+    warning,
+    unsupported,
+    effect,
+    description: "Hook " + (warning ? "warning" : hasError ? "failed" : hasBlocked ? "blocked" : "completed") + ": " + event,
   }
 }
 
@@ -445,7 +447,7 @@ const hookNoticeMessage = (event, result) => {
   const summary = summarizeHookResult(event, result)
   if (!summary) return
   return {
-    text: summary.text,
+    text: summary.description,
     description: summary.description,
     metadata: {
       source: "openchamber-hooks",
@@ -453,6 +455,9 @@ const hookNoticeMessage = (event, result) => {
         event,
         status: summary.status,
         ...(summary.warning === true ? { warning: true } : {}),
+        ...(summary.unsupported ? { unsupported: true } : {}),
+        ...(summary.failure ? { failure: summary.failure } : {}),
+        ...(summary.effect ? { effect: summary.effect } : {}),
         outcomes: summary.outcomes,
       },
     },
@@ -461,7 +466,8 @@ const hookNoticeMessage = (event, result) => {
 
 const stepHookNotice = (event, result) => {
   const notice = hookNoticeMessage(event, result)
-  if (notice && hookValueBytes(JSON.stringify(notice)) > 8192) {
+  if (notice && hookValueBytes(JSON.stringify(notice)) > ${HOOK_NOTICE_LIMIT_BYTES}) {
+    if (event === "Stop") notice.metadata.hookNotice.count = notice.metadata.hookNotice.outcomes.length
     notice.metadata.hookNotice.outcomes = []
     notice.text = truncateRawHookString(notice.text, 4096) + "\n…"
   }
@@ -470,18 +476,23 @@ const stepHookNotice = (event, result) => {
 
 // Even resume:false enters the inbox, where it can trigger another model
 // step or hold a nested subagent report. Archive notices on an actual step.
-const reportStop = (sessionID, data, directory, callback, incomplete) => {
+const reportStop = async (ctx, sessionID, data, directory, callback, incomplete) => {
   if (!sessionID) return
+  // Claim the slot at idle. A later step or Stop can supersede the lookup
+  // before it reaches the server, whose callback timestamp would then be newer.
   const stops = hookPendingContext.stops
   const entry = { expiresAt: Date.now() + HOOKS_CONTEXT_TTL_MS }
   stops.delete(sessionID)
   stops.set(sessionID, entry)
   while (stops.size > 64) stops.delete(stops.keys().next().value)
-  reportHookEvent("Stop", sessionID, data, directory, callback, incomplete, (result) => {
-    if (stops.get(sessionID) !== entry) return
-    entry.notice = stepHookNotice("Stop", result)
-    if (!entry.notice) stops.delete(sessionID)
-  })
+  const candidate = hookPendingContext.stopPrompts.get(sessionID)
+  const messageID = candidate?.admitted && candidate.expiresAt > Date.now()
+    ? await confirmStopPrompt(ctx, sessionID, candidate) : undefined
+  const superseded = stops.get(sessionID) !== entry || (!messageID && hookPendingContext.stopPrompts.get(sessionID) !== candidate)
+  const result = await askHooks("Stop", sessionID, { ...data, message_id: messageID }, directory, callback, incomplete, superseded)
+  if (stops.get(sessionID) !== entry) return
+  if (!superseded) entry.notice = stepHookNotice("Stop", result)
+  if (!entry.notice) stops.delete(sessionID)
 }
 
 const emitHookNotice = async (ctx, event, sessionID, result) => {
