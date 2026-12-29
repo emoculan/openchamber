@@ -126,6 +126,7 @@ try {
   chrome = launchChrome({ chrome: resolveChrome(), port, headless: true, profileDir: join(root, 'chrome') });
   client = new CdpClient((await findPageTarget(port)).webSocketDebuggerUrl);
   await client.connect();
+  await client.send('Page.enable');
   const evaluate = expr => evaluateValue(client, expr);
   await client.send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 820, deviceScaleFactor: 1, mobile: false });
   await client.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('openchamber.i18n.v1', JSON.stringify({ locale: 'tr' }))` });
@@ -134,7 +135,6 @@ try {
     await until('localized card', () => evaluate(`document.body.innerText.includes('Bu oturumda izin ver')`));
   };
   await open(session);
-  await client.send('Page.enable');
   const loaded = client.once('Page.loadEventFired');
   await client.send('Page.reload');
   await loaded;
@@ -287,7 +287,7 @@ try {
   assert.deepEqual(afterEdit.metadata.readScope, { kind: 'source', target: project });
   console.log('PASS changing the pending source blocks that read and leaves the next file waiting for consent');
 } catch (error) {
-  if (client) console.error('Fixture page:', (await evaluateValue(client, 'document.body.innerText'))?.slice(-800));
+  if (client) console.error('Locale:', await evaluateValue(client, `[document.documentElement.lang,localStorage.getItem('openchamber.i18n.v1'), performance.getEntriesByType('resource').some(r=>r.name.includes('/tr-'))]`));
   throw error;
 } finally {
   client?.close();

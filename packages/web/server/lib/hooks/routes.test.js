@@ -153,6 +153,17 @@ describe('hooks routes', () => {
     expect(fixture.updateSessionMetadata).not.toHaveBeenCalled();
   });
 
+  it('runs late Stop observers without publishing stale results or passing delivery flags to the command', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook({ event: 'Stop' })], approveIds: ['h1'] }).expect(200);
+    const response = await request(fixture.app).post('/api/openchamber/hooks/event')
+      .set('Authorization', 'Bearer secret')
+      .send({ event: 'Stop', sessionID: 'idle', directory: fixture.repo, skipStopNotice: true }).expect(200);
+    expect(response.body.ran).toBe(1);
+    expect(fixture.runner.run.mock.calls[0][1].data).toEqual({});
+    expect(fixture.updateSessionMetadata).not.toHaveBeenCalled();
+  });
+
   it('publishes the latest Stop summary outside the model inbox without command details', async () => {
     const fixture = await createFixture();
     await request(fixture.app).put('/api/hooks').send({ hooks: [hook({ event: 'Stop' })], approveIds: ['h1'] }).expect(200);
@@ -162,6 +173,7 @@ describe('hooks routes', () => {
     await stop();
     expect(fixture.metadata.get('idle')).toEqual({ openchamberHookStop: {
       at: expect.any(Number), sessionID: 'idle', count: 1, status: 'warning', unsupported: false,
+      outcomes: [okOutcome({ status: 'error', warning: true })],
     } });
     expect(fixture.updateSessionMetadata).toHaveBeenCalledWith('idle', expect.any(Function), { directory: fixture.repo });
     const decide = fixture.updateSessionMetadata.mock.calls[0][1];
@@ -171,6 +183,28 @@ describe('hooks routes', () => {
       reason: 'Stop cannot block the turn. Use a waiting form for questions.' }), okOutcome({ status: 'error' })] }));
     await stop();
     expect(fixture.metadata.get('idle').openchamberHookStop).toMatchObject({ status: 'error', unsupported: true });
+    const notice = { version: 1, component: 'hindsight', code: 'usage', recall: 'late', docs: 'current', memory: 'no_change' };
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ notice: { ...notice, private: 'private' }, reason: 'private' })] }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop.outcomes).toEqual([okOutcome({ notice })]);
+    const retained = { ...notice, memory: 'retained' };
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ notice: { ...retained, topic: 'access-key-fixture-value' } })] }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop.outcomes).toEqual([okOutcome({ notice: retained })]);
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({
+      hookName: 'Authorization: private', hookId: 'github_pat_private', reason: 'private',
+      stdout: 'private', command: 'private', status: 'error', warning: true, exitCode: 2, notice,
+    })] }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop.outcomes).toEqual([okOutcome({
+      hookName: '', hookId: '', status: 'error', warning: true, exitCode: 2,
+    })]);
+    fixture.setRunnerResult(() => ({ outcomes: [okOutcome({ status: 'error', reason: 'Hook returned invalid JSON output' })] }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop.outcomes).toEqual([okOutcome({ status: 'error', failure: 'invalid' })]);
+    fixture.setRunnerResult(() => ({ outcomes: Array.from({ length: 100 }, () => okOutcome({ notice })) }));
+    await stop();
+    expect(fixture.metadata.get('idle').openchamberHookStop).toMatchObject({ count: 100, outcomes: [] });
   });
 
   it('saves hooks and approvals only for the scope named in the query', async () => {
@@ -392,6 +426,21 @@ describe('hooks routes', () => {
       .send({ event: 'PostToolUse', directory: fixture.repo, data: {} })
       .expect(500);
     expect(failed.body).toEqual({ error: 'Hook evaluation failed' });
+  });
+
+  it('projects the allowed result through the callback without echoing private fields', async () => {
+    const fixture = await createFixture();
+    await request(fixture.app).put('/api/hooks').send({ hooks: [hook()], approveIds: ['h1'] }).expect(200);
+    const notice = { version: 1, component: 'hindsight', code: 'usage', recall: 'late', docs: 'updated', memory: 'privacy' };
+    fixture.setRunnerResult(() => ({ outcomes: [
+      okOutcome({ notice: { ...notice, topic: 'ignored-topic', memoryText: 'private' } }),
+      okOutcome({ notice: { ...notice, recall: 'private' } }),
+      okOutcome({ status: 'error', warning: true, notice }),
+    ] }));
+    const response = await request(fixture.app).post('/api/openchamber/hooks/event').set('Authorization', 'Bearer secret')
+      .send({ event: 'Stop', directory: fixture.repo, data: { message_id: 'msg' } }).expect(200);
+    expect(response.body.outcomes.map((entry) => entry.notice)).toEqual([notice, undefined, undefined]);
+    expect(JSON.stringify(response.body)).not.toContain('private');
   });
 
   it('keeps whitelisted nonblocking warning details without command or stdout', async () => {

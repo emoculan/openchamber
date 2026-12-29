@@ -266,7 +266,12 @@ describe.skipIf(process.platform === 'win32')('the shared SSH connections of a p
       const ask = async () => { if ((await connections.lease(null)).path === null) setTimeout(ask, 20); else console.log('shared'); };
       void ask(); setInterval(() => {}, 1000);`;
     const app = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, PATH: `${bin}:/usr/bin:/bin` }, stdio: ['ignore', 'pipe', 'inherit'] });
-    await once(app.stdout, 'data');
+    // A failed login leaves the fixture retrying with its output pipe open.
+    // Clean it up even if the test runner times out before the first lease.
+    onTestFinished(() => {
+      if (app.exitCode === null && app.signalCode === null) app.kill('SIGKILL');
+    });
+    await once(app.stdout, 'data', { signal: AbortSignal.timeout(8_000) });
     expect(masters().map(({ pid }) => isAlive(pid))).toEqual([true]);
     app.kill('SIGKILL');
     await until(() => !isAlive(masters()[0].pid));

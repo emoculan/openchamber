@@ -1038,6 +1038,22 @@ describe('external-plugin-bridge', () => {
       await mock.getRequestHook('context')(retryDraft);
       expect(retryDraft.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'ctx' }] }]);
 
+      const notice = { version: 1, component: 'hindsight', code: 'usage', recall: 'start', docs: 'current', memory: 'no_change' };
+      const synthetic = vi.fn();
+      mock.ctx.session.synthetic = synthetic;
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ran: 1, outcomes: [
+        { hookId: 'stop', hookName: 'Memory', scope: 'global', status: 'ok', exitCode: 0, notice: { ...notice, stdout: 'private' } },
+      ] })));
+      await mock.getRequestHook('experimental.idle')({ sessionID: 'ses_1', background: [] });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+        event: 'Stop', sessionID: 'ses_1', data: { message_id: 'msg_1' },
+      });
+      const step = { sessionID: 'ses_1', first: true, messages: [] };
+      await mock.getRequestHook('experimental.step')(step);
+      expect(step.messages[0].metadata.hookNotice.outcomes[0].notice).toEqual(notice);
+      expect(synthetic).not.toHaveBeenCalled();
+
       process.env.OPENCHAMBER_AGENT_TOOL_URL = 'http://127.0.0.1:1/api/openchamber/agent-tool';
       fetchMock.mockClear();
       const managed = { sessionID: 'ses_2', messageID: 'msg_2', prompt: { text: 'native' }, delivery: 'steer' };

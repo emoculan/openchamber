@@ -8,11 +8,13 @@ import { HOOKS_RUN_BUDGET_MS, hookFingerprint, hookMatchTarget, hookMatches } fr
 import type { HookDefinition, HookEventName } from './events.js';
 import type { EffectiveHook, HookScope } from './runtime.js';
 import { classifyHookRead, type HookReadScope } from './read-scope.js';
+import { readHookResultNotice } from './result-notice.js';
+import { STOP_BLOCK_WARNING } from './plugin-contract.js';
 
 const DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_REASON_LENGTH = 2_000;
 const MAX_ADDITIONAL_CONTEXT_BYTES = 64 * 1024;
-export const STOP_BLOCK_WARNING = 'Stop cannot block the turn. Use a waiting form for questions.';
+export { STOP_BLOCK_WARNING };
 
 export type HookRunOutcomeStatus = 'ok' | 'blocked' | 'error';
 
@@ -25,6 +27,7 @@ export interface HookRunOutcome {
   timedOut?: boolean;
   warning?: true;
   reason?: string;
+  notice?: ReturnType<typeof readHookResultNotice>;
 }
 
 export type HookPermissionResult = { effect?: 'allow' | 'ask' | 'deny'; message?: string };
@@ -388,6 +391,8 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
       const outcome: HookRunOutcome = warning
         ? { ...outcomeBase, status: 'error', exitCode: 0, warning: true, reason: clipReason(warning) }
         : { ...outcomeBase, status: 'ok', exitCode: 0 };
+      const notice = !warning && readHookResultNotice(input.event, hookSpecific?.notice);
+      if (notice) outcome.notice = notice;
       outcomes.push(outcome);
       if (!parsed) continue;
 
@@ -395,6 +400,7 @@ export const createHookRunner = (dependencies: HookRunnerDependencies) => {
         outcome.status = 'blocked';
         outcome.reason = reason;
         delete outcome.warning;
+        delete outcome.notice;
       };
 
       if (input.event === 'UserPromptSubmit') {

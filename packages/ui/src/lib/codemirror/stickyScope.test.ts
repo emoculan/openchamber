@@ -7,8 +7,10 @@ import { python } from '@codemirror/lang-python';
 import { enclosingScopeLines } from './stickyScope';
 
 const scopesAtLine = (lines: string[], lineNumber: number, language: Extension = javascript({ typescript: true })) => {
-  const state = EditorState.create({ doc: lines.join('\n'), extensions: [language] });
-  ensureSyntaxTree(state, state.doc.length, 5_000);
+  const initial = EditorState.create({ doc: lines.join('\n'), extensions: [language] });
+  expect(ensureSyntaxTree(initial, initial.doc.length, 5_000)).not.toBeNull();
+  // An empty transaction publishes any parsing completed after state creation.
+  const state = initial.update({}).state;
   const line = state.doc.line(lineNumber);
   return enclosingScopeLines(state, line.from, line.from).map((scope) => scope.number);
 };
@@ -33,5 +35,10 @@ describe('enclosingScopeLines', () => {
 
   test('works from indentation-based grammars too', () => {
     expect(scopesAtLine(['class A:', '    def f(self):', '        x = 1', '        return x'], 4, python())).toEqual([1, 2]);
+  });
+
+  test('finds the class and method below a long file header', () => {
+    const lines = ['#'.repeat(4_000), 'class A:', '    def f(self):', '        return 1'];
+    expect(scopesAtLine(lines, 4, python())).toEqual([2, 3]);
   });
 });

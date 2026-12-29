@@ -57,6 +57,7 @@ ${HOOK_CONSENT_SETUP}
       await ctx.session.hook("prompt", async (event) => {
         const callback = activeHooksCallback()
         if (!callback) return
+        const candidate = beginStopPrompt(event.sessionID, event.messageID, event.delivery)
         const agent = await resolveHookAgent(event)
         const builder = createHookInputBuilder()
         const data = {
@@ -77,6 +78,7 @@ ${HOOK_CONSENT_SETUP}
         if (answer.blocked && typeof answer.blocked.reason === "string" && answer.blocked.reason) {
           throw new Error(answer.blocked.reason)
         }
+        if (candidate) candidate.admitted = true
         if (!incomplete && typeof answer.additionalContext === "string" && answer.additionalContext) {
           rememberPromptContext(event.sessionID, event.messageID, answer.additionalContext)
         }
@@ -159,11 +161,13 @@ ${HOOK_CONSENT_SETUP}
         await ctx.session.hook("experimental.idle", (event) => {
           const callback = activeHooksCallback()
           if (!callback) return
+          const sessionID = event.sessionID
+          const directory = hooksDirectory()
           const builder = createHookInputBuilder()
           const data = {
             background: builder.field(event.background, HOOKS_METADATA_LIMIT_BYTES),
           }
-          reportStop(event.sessionID, data, hooksDirectory(), callback, builder.isIncomplete())
+          void reportStop(ctx, sessionID, data, directory, callback, builder.isIncomplete()).catch(() => {})
         })
       } catch {}
       try {

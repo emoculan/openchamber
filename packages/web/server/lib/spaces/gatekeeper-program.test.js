@@ -47,12 +47,16 @@ const PUBLIC_ADDRESS = '203.0.113.7';
  */
 const CAPS = { corridor: 20, window: 4, control: 4 };
 
-/** An address of this machine that is not loopback, as a container's own address is not. */
-const ownAddress = () => Object.values(os.networkInterfaces())
+/** Prefer the address a client would use to reach the container. */
+const ownAddress = (fallback = '127.0.0.1') => Object.values(os.networkInterfaces())
   .flat()
   .filter(Boolean)
   .map((entry) => entry.address)
-  .find((address) => net.isIPv4(address) && !address.startsWith('127.')) ?? '127.0.0.1';
+  .find((address) => net.isIPv4(address) && !address.startsWith('127.')) ?? fallback;
+
+// An isolated Linux network can have only loopback. The bind tests still need
+// two distinct addresses, and the control-channel test proves both accept TCP.
+const otherBindAddress = () => ownAddress('127.0.0.2');
 
 const freePort = () => new Promise((resolve) => {
   const server = net.createServer();
@@ -1441,9 +1445,8 @@ describe('the gatekeeper program and its bind address', () => {
   });
 
   it('listens on the address the file beside it holds, and on nothing else', async () => {
-    const other = ownAddress();
-    // Without a second address of this machine there is nothing to be refused on.
-    expect(other, 'this machine has no address but loopback').not.toBe('127.0.0.1');
+    const other = otherBindAddress();
+    expect(other).not.toBe('127.0.0.1');
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-gatekeeper-bind-'));
     folders.push(folder);
     const file = path.join(folder, 'bind');
@@ -1555,7 +1558,7 @@ describe('the gatekeeper with controlled network edges', () => {
   };
 
   it('binds the control channel to loopback and never to the space-facing interface', () => {
-    const other = ownAddress();
+    const other = otherBindAddress();
     expect(other).not.toBe('127.0.0.1');
     run(async ({ net, assert, corridor, window, control }) => {
       const other = process.argv[2];

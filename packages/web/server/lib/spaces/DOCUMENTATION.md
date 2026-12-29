@@ -1449,6 +1449,11 @@ The answer has `mediaType: application/vnd.oci.image.index.v1+json` and lists ma
 
 ## Tests
 
+The gatekeeper bind checks use a second local IPv4 address to verify both a
+successful connection and a refusal. On a loopback-only Linux host they use
+`127.0.0.2` alongside `127.0.0.1`. The control listener must still refuse the
+second address. These tests exercise real TCP sockets without external traffic.
+
 `task-title.test.js` covers persisted ownership, old records, failed writes,
 small plain files, inside naming, control-stream reconnect seeding, hostile
 display text and cross-space event refusal. `host.test.js` also runs that

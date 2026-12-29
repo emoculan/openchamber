@@ -13,6 +13,11 @@ generic rendering.
 
 ## Invariants
 
+- `hook-notice.ts` validates hook results on arrival and when reading an
+  Activity part. Only the [public result fields](../../../../web/server/lib/hooks/DOCUMENTATION.md#timeline-results)
+  and bounded execution metadata survive projection. Unknown results keep the
+  execution status. Malformed hook messages cannot fall through to generic
+  plugin Markdown. SessionStart context has no `hookNotice` and stays separate.
 - Hook consent keeps the original form identity and decision values. The host
   snapshot carries the proposed command, purpose, reason and optional read
   scope. Show a wider scope only for an explicit `session-read` choice with

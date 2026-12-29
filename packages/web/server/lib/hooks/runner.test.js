@@ -41,6 +41,9 @@ if (mode === "record") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", updatedInput: { ...input, changed: true } } }));
 } else if (mode === "warning") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: arg || "optional dependency failed" } }));
+} else if (mode === "notice") {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: JSON.parse(arg) }));
+  if (extra) process.exit(Number(extra));
 } else if (mode === "warning-deny") {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { warning: "optional dependency failed", decision: "deny", permissionDecisionReason: "guard denied" } }));
 } else if (mode === "warning-ask") {
@@ -218,6 +221,42 @@ describe.skipIf(process.platform === 'win32')('Git read consent', () => {
 });
 
 describe('hook runner', () => {
+  it('keeps only verified result fields and never treats exit zero as a memory report', async () => {
+    const { directory, runner } = await createFixture();
+    const usage = { version: 1, component: 'hindsight', code: 'usage', recall: 'start', docs: 'current', memory: 'retained' };
+    const command = (notice, warning, code = 0) => `notice|${JSON.stringify({ notice, warning })}|${code}`;
+    const result = await runner.run([
+      'blank', command({ ...usage, topic: 'hook-results', raw: 'private memory' }),
+      command({ ...usage, topic: 'raw prompt' }), command({ ...usage, docs: undefined }),
+      command({ ...usage, version: 2 }), command(usage, 'check failed'), command(usage, undefined, 3),
+      command({ version: 1, component: 'question', code: 'question_pending' }),
+    ].map((value, i) => eventHook({ id: `h${i}`, event: 'Stop', command: value })), {
+      event: 'Stop', sessionID: 'ses', directory, workingDirectory: directory, data: { message_id: 'msg' },
+    });
+    expect(result.outcomes.map((entry) => entry.notice)).toEqual([
+      undefined, { ...usage, topic: 'hook-results' }, usage, undefined, undefined, undefined, undefined,
+      { version: 1, component: 'question', code: 'question_pending' },
+    ]);
+    expect(result.outcomes[5]).toMatchObject({ status: 'error', warning: true });
+    expect(result.outcomes[6]).toMatchObject({ status: 'error', exitCode: 3 });
+  });
+
+  it('keeps prompt context and tool blocks independent from the notice', async () => {
+    const { directory, runner } = await createFixture();
+    const run = async (event, fields) => runner.run([eventHook({ event, command: `notice|${JSON.stringify(fields)}` })], {
+      event, directory, workingDirectory: directory, data: {},
+    });
+    const notice = { version: 1, component: 'memory', code: 'published' };
+    const prompt = await run('UserPromptSubmit', { additionalContext: 'private instructions', notice });
+    expect(prompt.additionalContext).toBe('private instructions');
+    expect(prompt.outcomes[0].notice).toEqual(notice);
+    const block = await run('PreToolUse', {
+      notice: { version: 1, component: 'guard', code: 'checked' }, permissionDecision: 'deny', permissionDecisionReason: 'policy',
+    });
+    expect(block.blocked).toEqual({ reason: 'policy' });
+    expect(block.outcomes[0]).not.toHaveProperty('notice');
+  });
+
   it('identifies a single literal PR query after all guards finish, independently of the agent description', async () => {
     const { directory, runner } = await createFixture();
     const ask = eventHook({ command: 'ask-tool' });

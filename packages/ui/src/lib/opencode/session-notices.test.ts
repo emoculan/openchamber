@@ -95,11 +95,46 @@ describe("readSessionNotice: shown", () => {
     const hookMessage = (hookNotice: Metadata, text = "Hook details", description?: string) =>
       synthetic(description, { source: "openchamber-hooks", hookNotice }, text);
 
+    test("keeps only valid results through Activity and drops free-form hook output", () => {
+      const usage = { version: 1, component: "hindsight", code: "usage", recall: "late", docs: "updated", memory: "retained" }
+      const records: Metadata[] = [
+        { ...usage, topic: "task-notes", command: "private" },
+        { ...usage, topic: "private text" }, { ...usage, topic: "a-" + "b".repeat(63) },
+        { ...usage, memory: "privacy", topic: "private-topic" }, { ...usage, memory: "other" },
+        { ...usage, recall: "other" }, { ...usage, docs: "other" }, { ...usage, version: 2 },
+        { ...usage, component: "memory" }, { version: 1, component: "question", code: "checked" },
+        { version: 1, component: "question", code: "question_clear", topic: "private-topic" },
+      ]
+      const message = hookMessage({ event: "Stop", status: "ok", outcomes: records.map((notice) =>
+        ({ ...outcome, notice, reason: "private", stdout: "private" })) }, "private")
+      const notice = readSessionNotice(message)!
+      if (notice.kind !== "hook") throw new Error("Expected a hook")
+      expect(notice.outcomes.map((item) => item.notice)).toEqual([
+        { ...usage, topic: "task-notes" }, usage, usage, { ...usage, memory: "privacy" },
+        undefined, undefined, undefined, undefined, undefined, undefined,
+        { version: 1, component: "question", code: "question_clear" },
+      ])
+      const part = sessionNoticePart(message, notice, "owner", "after")
+      expect(JSON.stringify(part)).not.toContain("private")
+      expect(readSessionNoticePart(part)).toEqual(notice)
+    })
+
+    test("a malformed or unknown hook payload never falls back to plugin markdown", () => {
+      const missing = readSessionNotice(synthetic("private description", { source: "openchamber-hooks" }, "private output"))
+      expect(missing).toMatchObject({ kind: "hook", status: "error", failure: "invalid" })
+      expect(JSON.stringify(missing)).not.toContain("private")
+      const result = readSessionNotice(hookMessage({
+        event: "Stop", status: "paused", outcomes: "bad",
+      }, "private output", "private description"))
+      expect(result).toMatchObject({ kind: "hook", status: "error" })
+      expect(JSON.stringify(result)).not.toContain("private")
+    })
+
     test("reads an event's status and outcomes from metadata without needing a description", () => {
       const text = "Hook blocked: UserPromptSubmit\n\n- Event: UserPromptSubmit\n- Status: blocked"
       const message = hookMessage({
         event: "UserPromptSubmit",
-        status: "blocked",
+        status: "error",
         outcomes: [
           outcome,
           { hookId: "h2", hookName: "Slow hook", scope: "project", status: "error", timedOut: true, reason: "Hook timed out after 500ms" },
@@ -109,12 +144,12 @@ describe("readSessionNotice: shown", () => {
       expect(notice).toEqual({
         kind: "hook",
         event: "UserPromptSubmit",
-        status: "blocked",
+        status: "error",
         outcomes: [
           outcome,
-          { hookId: "h2", hookName: "Slow hook", scope: "project", status: "error", timedOut: true, reason: "Hook timed out after 500ms" },
+          { hookId: "h2", hookName: "Slow hook", scope: "project", status: "error", timedOut: true },
         ],
-        text,
+        text: "",
       })
       expect(readSessionNoticePart(sessionNoticePart(message, notice, "owner", "after"))).toEqual(notice)
     })
@@ -124,7 +159,7 @@ describe("readSessionNotice: shown", () => {
         outcomes: [{ ...outcome, status: "error", warning: true, reason: "optional dependency failed" }] });
       const notice = readSessionNotice(message)!;
       expect(notice).toEqual({ kind: "hook", event: "UserPromptSubmit", status: "error", warning: true,
-        outcomes: [{ ...outcome, status: "error", warning: true, reason: "optional dependency failed" }], text: "Hook details" });
+        outcomes: [{ ...outcome, status: "error", warning: true }], text: "" });
       expect(readSessionNoticePart(sessionNoticePart(message, notice, "owner", "after"))).toEqual(notice);
     });
 
@@ -133,16 +168,15 @@ describe("readSessionNotice: shown", () => {
         event: "Stop",
         status: "error",
         outcomes: [{ ...outcome, stdout: "secret", command: "rm -rf" }],
-      }))).toEqual({ kind: "hook", event: "Stop", status: "error", outcomes: [outcome], text: "Hook details" })
+      }))).toEqual({ kind: "hook", event: "Stop", status: "error", outcomes: [outcome], text: "" })
       expect(readSessionNotice(hookMessage({ event: "Stop", status: "error" }))).toEqual({
-        kind: "hook", event: "Stop", status: "error", outcomes: [], text: "Hook details",
+        kind: "hook", event: "Stop", status: "error", outcomes: [], text: "",
       })
     })
 
-    test("leaves SessionStart context and unknown hook payloads to the usual notice rules", () => {
+    test("leaves SessionStart context alone and recognizes blocked notices", () => {
       expect(readSessionNotice(synthetic(undefined, { source: "openchamber-hooks", hook_event: "SessionStart" }, "policy"))).toBeUndefined()
       expect(readSessionNotice(hookMessage({ event: "Stop", status: "blocked" }, "detail", "Hook blocked: Stop"))?.kind).toBe("hook")
-      expect(readSessionNotice(hookMessage({ event: "Stop", status: "paused" }, "detail", "Hook blocked: Stop"))?.kind).toBe("plugin")
     })
   })
 

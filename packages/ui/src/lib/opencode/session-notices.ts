@@ -6,6 +6,7 @@ import { readContextPart } from "@/lib/messages/contextParts"
 import { unwrapBackgroundResult } from "./background-result"
 import { readShellCancellation, readShellCompletion } from "./background-shell"
 import { readDispatchedSessionResult } from "./dispatched-session"
+import { hookNoticeSchema, readHookNotice, type HookNotice } from "./hook-notice"
 import { readWorkflowReport } from "@/lib/workflows/report"
 import { readShareAnswer } from "@/lib/share-pages/answer"
 import type { Message, Metadata, Part, ToolPart } from "./model"
@@ -96,31 +97,12 @@ const videoNoticeSchema = videoWakeSchema.omit({ source: true }).extend({
 
 export type VideoNotice = z.infer<typeof videoNoticeSchema>
 
-const hookNoticeOutcomeSchema = z.object({
-  hookId: z.string(),
-  hookName: z.string(),
-  scope: z.string(),
-  status: z.enum(["ok", "blocked", "error"]),
-  warning: z.literal(true).optional(),
-  exitCode: z.number().optional(),
-  timedOut: z.boolean().optional(),
-  reason: z.string().optional(),
-})
-
-const hookNoticeSchema = z.object({
-  kind: z.literal("hook"),
-  event: z.string().min(1),
-  status: z.enum(["ok", "blocked", "error"]),
-  warning: z.literal(true).optional(),
-  outcomes: z.array(hookNoticeOutcomeSchema),
-  text: z.string(),
-})
-
-export type HookNotice = z.infer<typeof hookNoticeSchema>
+export type { HookNotice }
 
 const stopSummarySchema = z.object({
   sessionID: z.string(), at: z.number(), count: z.number().int().positive(),
   status: z.enum(["ok", "warning", "error"]), unsupported: z.boolean(),
+  outcomes: z.array(z.unknown()).optional(),
 })
 
 export function readStopSummary(value: Metadata[string] | undefined, sessionID: string, answeredAt: number | undefined) {
@@ -201,25 +183,6 @@ const readExtensionWaitWake = (text: string, metadata: Metadata): ExtensionWaitN
     if (type === "script") return { kind: "extension-wait", subject, outcome, summary, scriptMinutes: minutes, text }
   }
   return { kind: "extension-wait", subject, outcome, summary, text }
-}
-
-const hookNoticeWakeSchema = z.object({
-  source: z.literal("openchamber-hooks"),
-  hookNotice: z.object({
-    event: z.string().min(1),
-    status: z.enum(["ok", "blocked", "error"]),
-    warning: z.literal(true).optional(),
-    outcomes: z.array(hookNoticeOutcomeSchema).default([]),
-  }),
-})
-
-const readHookNotice = (text: string, metadata: Metadata): HookNotice | undefined => {
-  const parsed = hookNoticeWakeSchema.safeParse(metadata)
-  if (!parsed.success) return undefined
-  const { event, status, warning, outcomes } = parsed.data.hookNotice
-  const notice: HookNotice = { kind: "hook", event, status, outcomes, text }
-  if (warning === true) notice.warning = true
-  return notice
 }
 
 const pageAnswerWakeSchema = z.object({
@@ -412,7 +375,7 @@ export function readSessionNotice(message: Message): SessionNotice | undefined {
   }
   const lead = readLeadNotice(message.text, message.metadata ?? {})
   if (lead) return lead
-  const hook = readHookNotice(message.text, message.metadata ?? {})
+  const hook = readHookNotice(message.metadata ?? {})
   if (hook) return hook
   const description = message.description?.trim()
   if (!description) return undefined

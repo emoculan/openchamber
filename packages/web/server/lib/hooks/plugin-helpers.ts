@@ -544,6 +544,9 @@ const enforceHookContextCaps = (protectedEntry) => {
 const clearHookSession = (sessionID, keepPrompts = false) => {
   if (typeof sessionID !== "string" || !sessionID) return
   bumpSessionEpoch(sessionID)
+  const candidate = hookPendingContext.stopPrompts.get(sessionID)
+  const awaitingAdmission = candidate?.queued && !candidate.admitted
+  if (!keepPrompts || !awaitingAdmission) hookPendingContext.stopPrompts.delete(sessionID)
   hookPendingContext.stops.delete(sessionID)
   const entry = hookPendingContext.sessions.get(sessionID)
   if (entry) {

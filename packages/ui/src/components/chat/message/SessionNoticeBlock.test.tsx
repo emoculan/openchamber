@@ -171,7 +171,7 @@ describe('SessionNoticeBlock: background results', () => {
   let host: HTMLDivElement;
   let root: Root;
 
-  const render = async (notice: CodemodeNotice | VideoNotice) => {
+  const render = async (notice: CodemodeNotice | VideoNotice | HookNotice) => {
     await act(async () => root.render(
       <I18nProvider>
         <SessionNoticeBlock notice={notice} blockId="notice:cm_1" />
@@ -271,8 +271,47 @@ describe('SessionNoticeBlock: background results', () => {
     expect(host.querySelector('[aria-expanded]')).toBeNull();
   });
 
+  test('the Turkish Stop row leads with verified memory and keeps technical details closed', async () => {
+    const base = { hookName: 'Hindsight', hookId: 'h1', status: 'ok', exitCode: 0, scope: 'global' } as const;
+    const previousLocale = useI18nStore.getState().locale;
+    try {
+      await act(async () => {
+        useI18nStore.getState().setLocale('tr');
+        await import('@/lib/i18n/messages/tr');
+      });
+      await render({ kind: 'hook', event: 'Stop', status: 'ok', text: 'private', outcomes: [
+        { ...base, hookName: 'Memory', hookId: 'h2', notice: { version: 1, component: 'memory', code: 'no_auto_save' } },
+        { ...base, hookName: 'Questions', hookId: 'h3', notice: { version: 1, component: 'question', code: 'question_clear' } },
+        { ...base, notice: { version: 1, component: 'hindsight', code: 'usage', recall: 'start', docs: 'updated', memory: 'retained', topic: 'hindsight-usage-checks' } },
+      ] });
+      const row = host.querySelector<HTMLElement>('[role="button"]');
+      expect(row?.textContent).toContain('Belleğe kaydedildi: hindsight-usage-checks');
+      expect(row?.getAttribute('aria-label')).toBe('Belleğe kaydedildi: hindsight-usage-checks. Kanca sonuçlarını göster');
+      expect(/private|Stop|exit|Çıkış|h1/.test(row?.textContent ?? '')).toBe(false);
+      await act(async () => row?.click());
+      expect(row?.getAttribute('aria-label')).toBe('Belleğe kaydedildi: hindsight-usage-checks. Kanca sonuçlarını gizle');
+      expect(host.querySelectorAll('li')).toHaveLength(3);
+      expect(host.textContent).toContain('otomatik kayıt yapılmadı');
+      expect(host.textContent).toContain('Bekleyen soru yok');
+      expect(host.textContent).toContain('Bellek görev başında arandı');
+      expect(host.textContent).toContain('Ajana göre belgeler güncellendi');
+      expect(host.textContent).not.toContain('private');
+      const details = host.querySelector('details');
+      expect(details?.open).toBe(false);
+      expect(details?.textContent).toContain('Teknik ayrıntılar');
+      expect(details?.textContent).toContain('Çıkış kodu 0');
+      expect(details?.textContent).toContain('Stop');
+      expect(details?.textContent).toContain('h1');
+      await act(async () => useI18nStore.getState().setLocale('en'));
+      expect(host.textContent).toContain('Saved to memory: hindsight-usage-checks');
+      expect(row?.getAttribute('aria-label')).toBe('Saved to memory: hindsight-usage-checks. Hide hook results');
+    } finally {
+      await act(async () => useI18nStore.getState().setLocale(previousLocale));
+    }
+  });
+
   test('renders hook notices as a gray folded row when they succeed and a red banner with bold title when they fail', async () => {
-    const outcome = { hookId: 'h1', hookName: 'Guard', scope: 'user', status: 'ok' as const };
+    const outcome = { hookId: 'h1', hookName: 'Guard', scope: 'user', status: 'ok' } as const;
     const okNotice: HookNotice = {
       kind: 'hook',
       event: 'UserPromptSubmit',
@@ -286,22 +325,28 @@ describe('SessionNoticeBlock: background results', () => {
       </I18nProvider>,
     ));
     const okRow = host.querySelector<HTMLElement>('[role="button"]');
-    expect(host.textContent).toContain('Hook completed: UserPromptSubmit');
+    expect(host.textContent).toContain('No result details reported');
+    expect(/Ran 1|exit code|UserPromptSubmit|saved|searched/i.test(host.textContent ?? '')).toBe(false);
     expect(host.querySelector('use[href="#oc-command"]')).not.toBeNull();
     expect(okRow?.className).not.toContain('status-error');
     expect(okRow?.getAttribute('aria-expanded')).toBe('false');
+    expect(okRow?.getAttribute('aria-label')).toBe('No result details reported. Show hook results');
     await act(async () => {
       okRow?.click();
       await loadMarkdownRendererModule();
     });
     expect(okRow?.getAttribute('aria-expanded')).toBe('true');
-    expect(host.textContent).toContain('Guard (user) [h1]: ok');
+    expect(okRow?.getAttribute('aria-label')).toBe('No result details reported. Hide hook results');
+    expect(host.querySelector('li')?.textContent).toContain('Guard');
+    expect(host.querySelector('details')?.open).toBe(false);
+    await act(async () => okRow?.click());
+    expect(okRow?.getAttribute('aria-label')).toBe('No result details reported. Show hook results');
 
     const blockedNotice: HookNotice = {
       kind: 'hook',
       event: 'PreToolUse',
       status: 'blocked',
-      outcomes: [{ hookId: 'h2', hookName: 'Tool guard', scope: 'project', status: 'blocked', exitCode: 2, reason: 'denied by policy' }],
+      outcomes: [{ hookId: 'h2', hookName: 'Tool guard', scope: 'project', status: 'blocked', exitCode: 2 }],
       text: 'Tool guard: blocked — denied by policy\n\n- Event: PreToolUse\n- Status: blocked\n- Tool guard (project) [h2]: blocked — denied by policy; exit code 2',
     };
     await act(async () => root.render(
@@ -310,8 +355,9 @@ describe('SessionNoticeBlock: background results', () => {
       </I18nProvider>,
     ));
     const blockedRow = host.querySelector<HTMLElement>('[role="button"]');
-    expect(host.textContent).toContain('Hook blocked: PreToolUse');
-    expect(host.textContent).toContain('Tool guard: blocked — denied by policy');
+    expect(host.textContent).toContain('Operation blocked');
+    expect(blockedRow?.getAttribute('aria-label')).toBe('Operation blocked. Show hook results');
+    expect(host.textContent).not.toContain('denied by policy');
     expect(blockedRow?.className).toContain('border-[var(--status-error-border)]');
     expect(blockedRow?.className).toContain('bg-[var(--status-error-background)]');
     const title = blockedRow?.querySelector<HTMLElement>('span');
@@ -323,7 +369,7 @@ describe('SessionNoticeBlock: background results', () => {
       kind: 'hook',
       event: 'Stop',
       status: 'error',
-      outcomes: [{ hookId: 'h3', hookName: 'Slow hook', scope: 'user', status: 'error', timedOut: true, reason: 'Hook timed out after 500ms' }],
+      outcomes: [{ hookId: 'h3', hookName: 'Slow hook', scope: 'user', status: 'error', timedOut: true }],
       text: 'Slow hook: error — Hook timed out after 500ms\n\n- Event: Stop\n- Status: error',
     };
     await act(async () => root.render(
@@ -331,7 +377,8 @@ describe('SessionNoticeBlock: background results', () => {
         <SessionNoticeBlock notice={errorNotice} blockId="notice:hook_error" />
       </I18nProvider>,
     ));
-    expect(host.textContent).toContain('Hook failed: Stop');
+    expect(host.textContent).toContain('Hook timed out');
+    expect(host.querySelector('[role="button"]')?.getAttribute('aria-label')).toBe('Hook timed out. Show hook results');
     expect(host.querySelector<HTMLElement>('[role="button"]')?.className).toContain('bg-[var(--status-error-background)]');
 
     const previousLocale = useI18nStore.getState().locale;
@@ -340,7 +387,7 @@ describe('SessionNoticeBlock: background results', () => {
         useI18nStore.getState().setLocale('tr');
         await import('@/lib/i18n/messages/tr');
       });
-      expect(host.textContent).toContain('Kanca başarısız oldu: Stop');
+      expect(host.textContent).toContain('Kanca zaman aşımına uğradı');
     } finally {
       await act(async () => useI18nStore.getState().setLocale(previousLocale));
     }
@@ -348,12 +395,12 @@ describe('SessionNoticeBlock: background results', () => {
 
   test('shows an optional hook warning as a warning-colored expandable row', async () => {
     const warning: HookNotice = { kind: 'hook', event: 'UserPromptSubmit', status: 'error', warning: true,
-      outcomes: [{ hookId: 'h1', hookName: 'Optional memory', scope: 'user', status: 'error', warning: true, exitCode: 0, reason: 'dependency failed' }],
+      outcomes: [{ hookId: 'h1', hookName: 'Optional memory', scope: 'user', status: 'error', warning: true, exitCode: 0 }],
       text: 'Optional memory: warning — dependency failed' };
     await act(async () => root.render(<I18nProvider><SessionNoticeBlock notice={warning} blockId="notice:hook_warning" /></I18nProvider>));
     const row = host.querySelector<HTMLElement>('[role="button"]');
-    expect(host.textContent).toContain('Hook warning: UserPromptSubmit');
-    expect(row?.getAttribute('aria-label')).toBe('Hook warning: UserPromptSubmit');
+    expect(host.textContent).toContain('Hook warning');
+    expect(row?.getAttribute('aria-label')).toBe('Hook warning. Show hook results');
     expect(row?.className).toContain('bg-[var(--status-warning-background)]');
     expect(row?.className).not.toContain('status-error');
     expect(row?.getAttribute('aria-expanded')).toBe('false');
@@ -361,7 +408,8 @@ describe('SessionNoticeBlock: background results', () => {
       row?.click();
       await loadMarkdownRendererModule();
     });
-    expect(host.textContent).toContain('dependency failed');
+    expect(host.textContent).toContain('Optional memory');
+    expect(host.textContent).not.toContain('dependency failed');
   });
 
   test('labels the signal, killed reason and full output path in the selected language, keeping their values', async () => {
