@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createPackage } from '@electron/asar';
 import { parse } from 'yaml';
 import { checkForkConfig } from './verify-fork-updater.mjs';
 
@@ -69,7 +71,7 @@ test('the failure reporter is independent of checkout and has no contents write 
 
 test('the failed step and version survive setup, test, publication and feed failures', async () => {
   for (const stepName of ['Checkout fork/release', 'Push merged branch', 'Run focused Electron release tests',
-    'Build Linux x64 AppImage', 'Publish fork release', 'Check published fork manifest']) {
+    'Build Linux x64 AppImage', 'Publish fork release', step(sync, 'published').name]) {
     const job = /Checkout|Push|Check published/.test(stepName) ? 'sync' : 'build';
     const issue = await runReport({ stepName, env: { JOB: job } });
     assert.ok(issue.body.includes(stepName));
@@ -157,8 +159,12 @@ test('a conflicting source tag aborts the real merge, with paths preserved for a
 
 const version = '2.12.1';
 const config = { ...fork, provider: 'github' };
-const manifest = { version, files: [{ url: app, sha512: 'abc' }], path: app, sha512: 'abc' };
-const manifestText = `version: ${version}\nfiles:\n  - url: ${app}\n    sha512: abc\npath: ${app}\nsha512: abc\n`;
+const manifestFor = (image) => {
+  const hash = createHash('sha512').update(image).digest('base64');
+  return `version: ${version}\nfiles:\n  - url: ${app}\n    sha512: ${hash}\n    size: ${Buffer.byteLength(image)}\npath: ${app}\nsha512: ${hash}\n`;
+};
+const manifestText = manifestFor('local');
+const manifest = parse(manifestText);
 const digest = (text) => 'sha256:' + createHash('sha256').update(text).digest('hex');
 
 test('a fork build rejects upstream metadata and absolute update URLs with a matching basename', () => {
@@ -167,9 +173,56 @@ test('a fork build rejects upstream metadata and absolute update URLs with a mat
     assert.throws(() => checkForkConfig({ ...config, ...change }, manifest, version), /configuration/);
   }
   const external = 'https://other.example/' + app;
-  for (const change of [{ path: external }, { files: [{ url: external, sha512: 'abc' }] },
+  for (const change of [{ path: external }, { files: [{ ...manifest.files[0], url: external }] },
     { sha512: 'mismatch' }, { version: '9.9.9' }, { files: [...manifest.files, ...manifest.files] }]) {
     assert.throws(() => checkForkConfig(config, { ...manifest, ...change }, version), /manifest/);
+  }
+});
+
+// Stand in for the AppImage extractor, keeping the real CLI, archive and manifest checks.
+const checkPackage = async (t, main, service) => {
+  const dir = atTemp(t);
+  const bundle = join(dir, 'src/dist-bundle');
+  mkdirSync(bundle, { recursive: true });
+  writeFileSync(join(bundle, 'main.mjs'), main);
+  writeFileSync(join(bundle, 'service.mjs'), service);
+  await createPackage(join(dir, 'src'), join(dir, 'app.asar'));
+  writeFileSync(join(dir, 'app-update.yml'), JSON.stringify(config));
+  const image = `#!/bin/sh
+set -eu
+test "$1" = --appimage-extract
+mkdir -p squashfs-root/resources
+cp "$(dirname "$0")/\${2#resources/}" "squashfs-root/$2"
+`;
+  writeFileSync(join(dir, app), image, { mode: 0o700 });
+  writeFileSync(join(dir, 'latest-linux.yml'), manifestFor(image));
+  const script = fileURLToPath(new URL('./verify-fork-updater.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [script, version, dir], { cwd: dir, encoding: 'utf8', timeout: 15000 });
+  assert.ifError(result.error);
+  return result;
+};
+
+test('the package check uses the stable feeds embedded in both the desktop and the detached service', async (t) => {
+  const feeds = (github, mirror) => `// updater-feed.mjs
+var resolveUpdaterFeed = ({source}) => source === 'mirror' ? ${JSON.stringify(mirror)} : ${JSON.stringify(github)};
+
+// unrelated.mjs
+throw new Error('the verifier must not start the application');
+`;
+  const mirror = { provider: 'generic', url: 'https://github.com/emoculan/openchamber/releases/latest/download/' };
+  const good = feeds(config, mirror);
+  const valid = await checkPackage(t, good, good);
+  assert.equal(valid.status, 0, valid.stderr);
+  for (const [main, service, entry] of [
+    [feeds(config, { ...mirror, url: 'https://downloads.openchamber.dev/desktop/stable/' }), good, 'main.mjs'],
+    [good, feeds({ ...config, owner: 'openchamber' }, mirror), 'service.mjs'],
+    [feeds({ ...config, host: 'other.example' }, mirror), good, 'main.mjs'],
+    [good, '// missing resolver', 'service.mjs'],
+    [good + good, good, 'main.mjs'],
+  ]) {
+    const rejected = await checkPackage(t, main, service);
+    assert.equal(rejected.status, 1, `${entry}: ${rejected.stdout}`);
+    assert.ok(rejected.stderr.includes(entry), rejected.stderr);
   }
 });
 
@@ -181,37 +234,83 @@ const release = { tag_name: 'v' + version, draft: false, prerelease: false, asse
 const lookup = `
 gh() {
   case "$*" in
-    'api repos/openchamber/openchamber/releases/latest') echo "$UPSTREAM" ;;
-    'api repos/emoculan/openchamber/releases/tags/v2.12.1') echo "$LOCAL" ;;
+    'api repos/openchamber/openchamber/releases/latest'|'api repos/openchamber/openchamber/releases/tags/v2.12.1') echo "$UPSTREAM" ;;
+    'api repos/emoculan/openchamber/releases/tags/v2.12.1')
+      if [[ -z "$LOCAL" ]]; then echo 'HTTP 404' >&2; return 1; fi
+      echo "$LOCAL" ;;
+    'api --paginate repos/emoculan/openchamber/releases?per_page=100')
+      if [[ -z "$PAGES" ]]; then echo 'HTTP 503' >&2; return 1; fi
+      printf '%s\\n' "$PAGES" ;;
     *) exit 71 ;;
   esac
 }
 `;
 const localManifest = `
 curl() {
-  [[ "$*" == *'https://github.com/emoculan/openchamber/releases/latest/download/latest-linux.yml -o '* ]] || exit 72
-  printf '%s' "$PUBLIC_MANIFEST" > "\${!#}"
+  base="https://github.com/emoculan/openchamber/releases/\${EXPECTED_PATH:-latest/download}"
+  case "$*" in
+    *"$base/latest-linux.yml -o "*) printf '%s' "$PUBLIC_MANIFEST" > "\${!#}" ;;
+    *"$base/${app} -o "*) printf '%s' "$PUBLIC_APP" > "\${!#}" ;;
+    *) exit 72 ;;
+  esac
 }
 `;
 
+const resolveRelease = (t, upstream, local, input = '', pages = [[]]) => {
+  const cwd = atTemp(t);
+  const run = shell(t, cwd, lookup + step(sync, 'target').run, {
+    UPSTREAM: JSON.stringify(upstream), LOCAL: local ? JSON.stringify(local) : '', INPUT_TAG: input,
+    PAGES: pages.map((page) => JSON.stringify(page)).join('\n'),
+  });
+  const output = run.status === 0 ? readFileSync(join(cwd, 'output'), 'utf8') : '';
+  return { ...run, output };
+};
+
 test('resolution ignores upstream binaries, requires a stable tag and pins the build to the synced commit', (t) => {
-  const resolve = (upstream, local, input = '') => {
-    const cwd = atTemp(t);
-    const run = shell(t, cwd, lookup + step(sync, 'target').run, {
-      UPSTREAM: JSON.stringify(upstream), LOCAL: JSON.stringify(local), INPUT_TAG: input,
-    });
-    return { status: run.status, output: run.status === 0 ? readFileSync(join(cwd, 'output'), 'utf8') : '' };
-  };
-  assert.match(resolve(release, { ...release, assets: [] }).output, /should_release=true/);
-  assert.match(resolve(release, release).output, /should_release=false/);
-  assert.equal(resolve(release, release, '../unexpected').status, 1);
+  assert.match(resolveRelease(t, release, null).output, /should_release=true/);
+  assert.match(resolveRelease(t, release, release).output, /should_release=false/);
+  assert.equal(resolveRelease(t, release, release, '../unexpected').status, 1);
   for (const bad of [{ draft: true }, { prerelease: true }, { tag_name: 'v2.12.1-beta' }]) {
-    assert.equal(resolve({ ...release, ...bad }, release).status, 1);
+    assert.equal(resolveRelease(t, { ...release, ...bad }, release).status, 1);
   }
   assert.equal(build.steps[0].with.ref, '${{ needs.sync.outputs.release_sha }}');
 });
 
-test('an already published version is still checked for missing or stale public updater content', (t) => {
+test('a missing published tag requires a successful check for drafts across all release pages', (t) => {
+  const other = [{ tag_name: 'v2.11.0', draft: true }];
+  const draft = [{ tag_name: release.tag_name, draft: true }];
+  assert.match(resolveRelease(t, release, null, '', [other]).output, /should_release=true/);
+  for (const pages of [[other, draft], []]) {
+    const rejected = resolveRelease(t, release, null, '', pages);
+    assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stdout, /::error::/);
+  }
+});
+
+test('an existing incomplete or ambiguous fork release fails before checkout or rebuild', (t) => {
+  for (const change of [
+    { prerelease: true }, { tag_name: 'v2.12.2' },
+    { assets: [] }, { assets: [assets[1]] }, { assets: [...assets, assets[0]] },
+    { assets: [assets[0], { ...assets[1], digest: null }] },
+  ]) {
+    const rejected = resolveRelease(t, release, { ...release, ...change });
+    assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stdout, /::error::/);
+  }
+});
+
+const checkPublished = (t, { text = manifestText, expected = manifestText, image = 'local', asset = assets[0], tag = '' } = {}) => {
+  const target = resolveRelease(t, release, {
+    ...release, assets: [asset, { ...assets[1], size: expected.length, digest: digest(expected) }],
+  }, tag);
+  if (target.status !== 0) return target;
+  assert.match(target.output, /should_release=false/);
+  const outputs = Object.fromEntries(target.output.trim().split('\n').map((line) => line.split('=')));
+  const published = step(sync, 'published');
+  const env = {};
+  for (const [key, expression] of Object.entries(published.env)) {
+    env[key] = expression === '${{ inputs.tag }}' ? tag : outputs[expression.match(/steps\.target\.outputs\.(\w+)/)[1]];
+  }
   // Use the runner's yq when present. A local checkout can use its existing YAML dependency.
   const tools = `
   if ! command -v yq >/dev/null; then
@@ -225,15 +324,43 @@ test('an already published version is still checked for missing or stale public 
     ' "$3"; }
   fi
   `;
-  const verify = (text, expected = manifestText) => shell(t, atTemp(t), tools + localManifest + step(sync, 'published').run, {
-    VERSION: version, DIGEST: digest(expected), PUBLIC_MANIFEST: text, INPUT_TAG: '',
+  return shell(t, atTemp(t), tools + localManifest + published.run, {
+    ...env, PUBLIC_MANIFEST: text, PUBLIC_APP: image, EXPECTED_PATH: tag ? 'download/' + tag : 'latest/download',
   });
-  assert.equal(verify(manifestText).status, 0);
-  for (const text of ['', manifestText + '# changed', manifestText.replace(app, 'other.AppImage')]) {
-    assert.equal(verify(text).status, 1);
+};
+
+test('an already published version is still checked for missing or stale public updater content', (t) => {
+  for (const tag of ['', 'v2.12.1']) {
+    const valid = checkPublished(t, { tag });
+    assert.equal(valid.status, 0, valid.stdout + valid.stderr);
   }
-  const second = manifestText.replace('path:', '  - url: https://other.example/wrong.AppImage\npath:');
-  assert.equal(verify(second, second).status, 1);
+  for (const text of ['', manifestText + '# changed', manifestText.replace(app, 'other.AppImage')]) {
+    assert.equal(checkPublished(t, { text }).status, 1);
+  }
+  for (const text of [
+    manifestText.replace('path:', '  - url: https://other.example/wrong.AppImage\npath:'),
+    manifestText.replace('size: 5', 'size: 6'),
+    manifestText.replace(manifest.sha512, 'different'),
+    manifestText + '---\n' + manifestText,
+  ]) {
+    assert.equal(checkPublished(t, { text, expected: text }).status, 1);
+  }
+});
+
+test('published AppImage bytes must match both GitHub and the updater manifest', (t) => {
+  for (const image of ['other', 'cut']) {
+    // A replaced upload has a valid new GitHub digest but still disagrees with the old manifest.
+    const asset = { ...assets[0], digest: digest(image), size: image.length };
+    const stale = checkPublished(t, { asset, image });
+    assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+    assert.match(stale.stdout, /AppImage/);
+    const wrongDownload = checkPublished(t, { image });
+    assert.equal(wrongDownload.status, 1, wrongDownload.stdout + wrongDownload.stderr);
+  }
+  for (const change of [{ digest: digest('other') }, { digest: null }, { size: 4 }, { state: 'new' }]) {
+    const invalid = checkPublished(t, { asset: { ...assets[0], ...change } });
+    assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
+  }
 });
 
 // Exercise the production shell unchanged, with only the Git, GitHub and HTTP transports replaced.
