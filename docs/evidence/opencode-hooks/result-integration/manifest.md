@@ -46,3 +46,24 @@ The original server failed 13 of the 193 selected checks before the result chang
 | Turkish web and hosted mobile | Reload, touch at 390 px, collapsed technical details, no raw memory in notices | `frames/live-stop.png`, `frames/saved-stop.png`, `frames/mobile-stop.png` |
 
 The external bridge used test doubles. Native app execution, subagent sessions, newer producer revisions and changes to the installed hooks were outside this verification.
+
+## Hook result review
+
+2026-12-29 · Verification · Base `f338243b0b27608b83a2b68509a6aac8d5653c25`
+
+The [headline tests](../../../../packages/ui/src/lib/opencode/hook-notice.test.ts) check each pair of six usage results in both orders. A failed save leads a failed search. Both precede missing information and a successful save. Expanded results keep their original order. The [React card](../../../../packages/ui/src/components/chat/message/SessionNoticeBlock.test.tsx) and [native timeline](../../../../packages/ui/src/components/chat/engine/native/rows/timelineNotice.parity.test.tsx) expose the visible headline and the current disclosure action in the accessible name.
+
+Run the following from a built checkout with the local fixtures. The [lifecycle exercise](../lifecycle/exercise.mjs) checks the entire public warning outcome, the absence of the private reason and the empty inbox in both modes.
+
+```sh
+bun run --cwd packages/ui test hook-notice.test.ts SessionNoticeBlock.test.tsx timelineNotice.parity.test.tsx
+node docs/evidence/opencode-hooks/lifecycle/exercise.mjs
+node docs/evidence/opencode-hooks/lifecycle/exercise.mjs --join
+node docs/evidence/opencode-hooks/result-integration/solo.mjs
+```
+
+Local archive `20261229-hook-review-mfWp5wnb`:
+
+- `logs/ui-before.log`, `logs/lifecycle-before.log` and `logs/join-before.log` reproduce the original failures. After the fixes, the three UI files passed 103 tests. The wider selections passed all 13 UI files and 634 server tests in 11 files. See `logs/ui-final.log`, `logs/server.log`, `logs/lifecycle.log`, `logs/join.log` and `logs/solo.log`.
+- `logs/build.log` records the web build with bundled OpenCode 2.6.7. Run the archived `hook-review.mjs` from the checkout root with a disposable home and Chrome. It injects synthetic v1 results through local hook commands. `logs/browser.log` records Chrome's computed button name and expanded state for six Turkish cards, including both result orders, touch at 390 px and keyboard collapse. `frames/` holds the captures. This run used no installed adapter, external producer, live memory service or packaged desktop app.
+- `bun run check:changed -- --base 2c8f3119fa2724878dadcc2e99002e2da88c91de` and `bun run test` exited 0. The first six packages passed 2,497 test files. Web and bundled server tests passed 18,713 cases and skipped 211. See `logs/quality.log` and `logs/full-summary.log`.

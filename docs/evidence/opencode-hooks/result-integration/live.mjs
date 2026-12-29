@@ -171,6 +171,12 @@ try {
   await client.send('Page.addScriptToEvaluateOnNewDocument',{source:`localStorage.setItem('openchamber.i18n.v1',JSON.stringify({locale:'tr'}))`});
   await client.send('Page.navigate',{url:`${app.url}/?session=${encodeURIComponent(id)}`});
   const card=`document.querySelector('[data-stop-notice]')`;
+  const toggle=`${card}?.querySelector('[role="button"][aria-expanded]')`;
+  const checkToggle = async (title, expanded) => {
+    const action = expanded ? 'Kanca sonuçlarını gizle' : 'Kanca sonuçlarını göster';
+    assert.equal(await evaluate(`${toggle}?.getAttribute('aria-expanded')`), String(expanded));
+    assert.equal(await evaluate(`${toggle}?.getAttribute('aria-label')`), `${title}. ${action}`);
+  };
   const capture = async name => {
     await evaluate(`Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))).then(()=>true)`);
     await until('visible title and disclosure after scrolling',()=>evaluate(`(async()=>{
@@ -192,8 +198,10 @@ try {
   };
   await until('Turkish Stop card',()=>evaluate(`${card}?.innerText.includes('Kaydedilecek yeni bilgi yok')`));
   assert.equal(await evaluate(`document.querySelectorAll('[data-stop-notice]').length`),1);
-  await evaluate(`${card}.querySelector('[aria-label="Kanca sonuçlarını göster"]').click()`);
+  await checkToggle('Kaydedilecek yeni bilgi yok', false);
+  await evaluate(`${toggle}.click()`);
   const details=await until('expanded result',()=>evaluate(`${card}?.querySelector('details:not([open])') && ${card}.innerText`));
+  await checkToggle('Kaydedilecek yeni bilgi yok', true);
   for (const phrase of ['Bellek görev başladıktan sonra arandı','Ajana göre belgeler zaten günceldi','Bekleyen soru yok','Yanıt sonunda otomatik kayıt yapılmadı']) assert.ok(details.includes(phrase),phrase);
   assert.ok(!/hookSpecificOutput|Stop|PRIVATE_REASON|record.mjs|Denetimi tamamla|hindsight_recall|stdout|exit code/.test(details));
   await capture('live-stop');
@@ -224,8 +232,10 @@ try {
   assert.equal(drafts.length,7);
   await until('second Turkish Stop card',()=>evaluate(`${card}?.innerText.includes('Belleğe kaydedildi: hook-result-notices')`));
   assert.equal(await evaluate(`document.querySelectorAll('[data-stop-notice]').length`),1);
-  await evaluate(`${card}.querySelector('[aria-label="Kanca sonuçlarını göster"]').click()`);
+  await checkToggle('Belleğe kaydedildi: hook-result-notices', false);
+  await evaluate(`${toggle}.click()`);
   const retained=await until('saved topic',()=>evaluate(`${card}?.querySelector('details:not([open])') && ${card}.innerText`));
+  await checkToggle('Belleğe kaydedildi: hook-result-notices', true);
   assert.ok(retained.includes('Bellek görev başında arandı') && retained.includes('Ajana göre belgeler güncellendi'));
   assert.ok(!/TEST_MARKER|record.mjs|Denetimi tamamla|stdout|hindsight_retain|exit code/.test(retained));
   await capture('saved-stop');
@@ -236,15 +246,17 @@ try {
   await client.send('Page.navigate',{url:`${app.url}/mobile.html?session=${encodeURIComponent(id)}`});
   await loaded;
   const point=await until('mobile notice ready for touch',()=>evaluate(`(()=>{
-    const b=${card}?.querySelector('[aria-label="Kanca sonuçlarını göster"]');
+    const b=${toggle};
     if (!b || !b.innerText.includes('Belleğe kaydedildi: hook-result-notices')) return false;
     b.scrollIntoView({block:'center',behavior:'instant'});
     const r=b.getBoundingClientRect(), x=r.left+36, y=r.top+r.height/2;
     return b.contains(document.elementFromPoint(x,y)) ? {x,y} : false;
   })()`));
+  await checkToggle('Belleğe kaydedildi: hook-result-notices', false);
   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   const mobile=await until('mobile result details',()=>evaluate(`${card}?.querySelector('details:not([open])') && ${card}.innerText`));
+  await checkToggle('Belleğe kaydedildi: hook-result-notices', true);
   assert.equal(mobile,retained);
   assert.equal(await evaluate(`${card}.scrollWidth<=${card}.clientWidth`),true);
   await capture('mobile-stop');

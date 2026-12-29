@@ -129,8 +129,12 @@ try {
       assert.ok(!readFileSync(join(root, 'server.log'), 'utf8').includes('Could not save the Stop summary'));
       return false;
     }
-    assert.deepEqual(summary, { sessionID, status: 'warning', count: 1, unsupported: true, at: summary.at });
     assert.ok(!JSON.stringify(info).includes('PRIVATE_REASON'));
+    assert.ok(Number.isSafeInteger(summary.at) && summary.at > 0);
+    assert.deepEqual(summary, {
+      sessionID, status: 'warning', count: 1, unsupported: true, at: summary.at,
+      outcomes: [{ hookId: 'Stop', hookName: 'Stop', scope: 'global', status: 'error', exitCode: 0, warning: true }],
+    });
     assert.deepEqual((await api(`/api/session/${sessionID}/inbox`)).data, []);
     return true;
   });

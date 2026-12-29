@@ -64,6 +64,28 @@ describe('hook results', () => {
     expect(present(read('Stop', { ...usage, docs: 'missing' })).title).toContain('bildirilmedi');
   });
 
+  test('the most serious usage result leads the Stop card in either order', () => {
+    const cases = [
+      [{ memory: 'failed' }, 'Belleğe kaydedilemedi'],
+      [{ recall: 'failed' }, 'Bellekte arama yapılamadı'],
+      [{ memory: 'missing' }, 'Belleğe kayıt durumu bildirilmedi'],
+      [{ recall: 'missing' }, 'Bellek aramasının sonucu bildirilmedi'],
+      [{ docs: 'missing' }, 'Belgelerin durumu bildirilmedi'],
+      [{ memory: 'retained', topic: 'saved-result' }, 'Belleğe kaydedildi: saved-result'],
+    ] as const;
+    for (const [index, [fields, title]] of cases.entries()) {
+      for (const [other] of cases.slice(index + 1)) {
+        const first = { ...base, hookId: 'first', hookName: 'First', notice: { ...usage, ...fields } };
+        const second = { ...base, hookId: 'second', hookName: 'Second', notice: { ...usage, ...other } };
+        for (const outcomes of [[first, second], [second, first]]) {
+          const card = present(read('Stop', usage, {}, { outcomes }));
+          expect(card.title).toBe(title);
+          expect(card.hook.rows.map(row => row.name)).toEqual(outcomes.map(row => row.hookName));
+        }
+      }
+    }
+  });
+
   test('failures, warnings and permission decisions take precedence over success claims', () => {
     const failures: Metadata[] = [{ status: 'error' }, { warning: true, status: 'error' }, { timedOut: true }, { exitCode: 3 }, { status: 'blocked' }];
     for (const fields of failures) {
@@ -114,6 +136,8 @@ describe('hook results', () => {
     for (const locale of LOCALES) {
       const messages = sessionNoticesI18n[locale];
       expect(messages['chat.sessionNotice.hook.savedTopic']).toContain('{topic}');
+      expect(messages['chat.sessionNotice.hook.show']).toContain('{title}');
+      expect(messages['chat.sessionNotice.hook.hide']).toContain('{title}');
       for (const event of HOOK_EVENT_NAMES) {
         expect(messages[`chat.sessionNotice.hook.event.${event}`]).not.toContain(event);
       }

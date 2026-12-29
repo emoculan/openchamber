@@ -199,6 +199,7 @@ test('a warning-only hook notice appears with warning styling in the native time
     await draw(firstRow(info, true));
     const row = harness.native.querySelector<HTMLElement>('[role="button"]');
     expect(harness.native.textContent).toContain('Hook warning');
+    expect(row?.getAttribute('aria-label')).toBe('Hook warning. Show hook results');
     expect(row?.className).toContain('bg-[var(--status-warning-background)]');
     expect(row?.className).not.toContain('status-error');
 });
@@ -211,8 +212,10 @@ test('the native Stop notice opens the per-hook results before its technical det
     await draw(firstRow(info, true));
     const row = harness.native.querySelector<HTMLElement>('[role="button"]');
     expect(row?.textContent).toContain('Already saved to memory');
+    expect(row?.getAttribute('aria-label')).toBe('Already saved to memory. Show hook results');
     expect(row?.textContent).not.toContain('Exit code');
     await harness.commit(() => row?.click());
+    expect(row?.getAttribute('aria-label')).toBe('Already saved to memory. Hide hook results');
     expect(harness.native.querySelector('li')?.textContent).toContain('Hindsight');
     expect(harness.native.querySelector('details')?.open).toBe(false);
     expect(harness.native.querySelector('details')?.textContent).toContain('Exit code 0');

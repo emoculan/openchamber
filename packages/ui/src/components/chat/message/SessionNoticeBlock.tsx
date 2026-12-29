@@ -110,8 +110,8 @@ export const SessionNoticeBlock: React.FC<{ notice: SessionNotice; blockId: stri
                 title: line.title,
                 truncateTitle: line.group === 'page' || line.group === 'hook',
                 tone: line.tone,
-                expandLabel: t(line.hook ? 'chat.sessionNotice.hook.show' : 'chat.sessionNotice.showDetails'),
-                collapseLabel: t(line.hook ? 'chat.sessionNotice.hook.hide' : 'chat.sessionNotice.hideDetails'),
+                expandLabel: line.hook?.expandLabel ?? t('chat.sessionNotice.showDetails'),
+                collapseLabel: line.hook?.collapseLabel ?? t('chat.sessionNotice.hideDetails'),
                 markdownVariant: 'assistant',
                 maxHeightClassName: 'max-h-[60vh]',
             }}

@@ -117,10 +117,10 @@ function createDisclosure(blockId: string, group: Extract<SessionNoticeLine, { m
         summaryBox.style.color = textColor;
         excerpt.style.color = textColor;
         syncAttribute(button, 'aria-expanded', String(expanded));
-        const label = content?.hook
-            ? (expanded ? 'chat.sessionNotice.hook.hide' : 'chat.sessionNotice.hook.show')
-            : (expanded ? 'chat.sessionNotice.hideDetails' : 'chat.sessionNotice.showDetails');
-        syncAttribute(button, 'aria-label', context.i18n.t(label));
+        const label = expanded
+            ? content?.hook?.collapseLabel ?? context.i18n.t('chat.sessionNotice.hideDetails')
+            : content?.hook?.expandLabel ?? context.i18n.t('chat.sessionNotice.showDetails');
+        syncAttribute(button, 'aria-label', label);
         syncClass(icon, cn('absolute inset-0 transition-opacity', expanded ? 'opacity-0' : 'group-hover/tool:opacity-0'));
         syncClass(arrow, cn('absolute inset-0 transition-opacity flex items-center justify-center', expanded ? 'opacity-100' : 'opacity-0 group-hover/tool:opacity-100'));
         syncIcon(arrow, expanded ? 'arrow-down-s' : 'arrow-right-s');

@@ -286,8 +286,10 @@ describe('SessionNoticeBlock: background results', () => {
       ] });
       const row = host.querySelector<HTMLElement>('[role="button"]');
       expect(row?.textContent).toContain('Belleğe kaydedildi: hindsight-usage-checks');
+      expect(row?.getAttribute('aria-label')).toBe('Belleğe kaydedildi: hindsight-usage-checks. Kanca sonuçlarını göster');
       expect(/private|Stop|exit|Çıkış|h1/.test(row?.textContent ?? '')).toBe(false);
       await act(async () => row?.click());
+      expect(row?.getAttribute('aria-label')).toBe('Belleğe kaydedildi: hindsight-usage-checks. Kanca sonuçlarını gizle');
       expect(host.querySelectorAll('li')).toHaveLength(3);
       expect(host.textContent).toContain('otomatik kayıt yapılmadı');
       expect(host.textContent).toContain('Bekleyen soru yok');
@@ -302,6 +304,7 @@ describe('SessionNoticeBlock: background results', () => {
       expect(details?.textContent).toContain('h1');
       await act(async () => useI18nStore.getState().setLocale('en'));
       expect(host.textContent).toContain('Saved to memory: hindsight-usage-checks');
+      expect(row?.getAttribute('aria-label')).toBe('Saved to memory: hindsight-usage-checks. Hide hook results');
     } finally {
       await act(async () => useI18nStore.getState().setLocale(previousLocale));
     }
@@ -327,13 +330,17 @@ describe('SessionNoticeBlock: background results', () => {
     expect(host.querySelector('use[href="#oc-command"]')).not.toBeNull();
     expect(okRow?.className).not.toContain('status-error');
     expect(okRow?.getAttribute('aria-expanded')).toBe('false');
+    expect(okRow?.getAttribute('aria-label')).toBe('No result details reported. Show hook results');
     await act(async () => {
       okRow?.click();
       await loadMarkdownRendererModule();
     });
     expect(okRow?.getAttribute('aria-expanded')).toBe('true');
+    expect(okRow?.getAttribute('aria-label')).toBe('No result details reported. Hide hook results');
     expect(host.querySelector('li')?.textContent).toContain('Guard');
     expect(host.querySelector('details')?.open).toBe(false);
+    await act(async () => okRow?.click());
+    expect(okRow?.getAttribute('aria-label')).toBe('No result details reported. Show hook results');
 
     const blockedNotice: HookNotice = {
       kind: 'hook',
@@ -349,6 +356,7 @@ describe('SessionNoticeBlock: background results', () => {
     ));
     const blockedRow = host.querySelector<HTMLElement>('[role="button"]');
     expect(host.textContent).toContain('Operation blocked');
+    expect(blockedRow?.getAttribute('aria-label')).toBe('Operation blocked. Show hook results');
     expect(host.textContent).not.toContain('denied by policy');
     expect(blockedRow?.className).toContain('border-[var(--status-error-border)]');
     expect(blockedRow?.className).toContain('bg-[var(--status-error-background)]');
@@ -370,6 +378,7 @@ describe('SessionNoticeBlock: background results', () => {
       </I18nProvider>,
     ));
     expect(host.textContent).toContain('Hook timed out');
+    expect(host.querySelector('[role="button"]')?.getAttribute('aria-label')).toBe('Hook timed out. Show hook results');
     expect(host.querySelector<HTMLElement>('[role="button"]')?.className).toContain('bg-[var(--status-error-background)]');
 
     const previousLocale = useI18nStore.getState().locale;
@@ -391,6 +400,7 @@ describe('SessionNoticeBlock: background results', () => {
     await act(async () => root.render(<I18nProvider><SessionNoticeBlock notice={warning} blockId="notice:hook_warning" /></I18nProvider>));
     const row = host.querySelector<HTMLElement>('[role="button"]');
     expect(host.textContent).toContain('Hook warning');
+    expect(row?.getAttribute('aria-label')).toBe('Hook warning. Show hook results');
     expect(row?.className).toContain('bg-[var(--status-warning-background)]');
     expect(row?.className).not.toContain('status-error');
     expect(row?.getAttribute('aria-expanded')).toBe('false');

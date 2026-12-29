@@ -29,17 +29,14 @@ function hookHeadline(card: HookNotice, t: Translate): string {
     if (card.status === 'blocked') return t('chat.sessionNotice.hook.blocked');
     if (card.warning) return t('chat.sessionNotice.hook.warning');
     if (card.effect) return t(`chat.sessionNotice.hook.${card.effect}`);
-    const usage = card.outcomes.find((item) => item.notice?.code === 'usage');
-    const result = usage?.notice;
-    if (result?.code === 'usage') {
-        if (result.memory === 'failed') return t('chat.sessionNotice.hook.memory.failed');
-        if (result.recall === 'failed') return t('chat.sessionNotice.hook.recall.failed');
-        if (result.memory === 'missing') return t('chat.sessionNotice.hook.memory.missing');
-        if (result.recall === 'missing') return t('chat.sessionNotice.hook.recall.missing');
-        if (result.docs === 'missing') return t('chat.sessionNotice.hook.docs.missing');
-    }
+    const usage = card.outcomes.map(row => row.notice).filter(result => result?.code === 'usage');
+    if (usage.some(result => result.memory === 'failed')) return t('chat.sessionNotice.hook.memory.failed');
+    if (usage.some(result => result.recall === 'failed')) return t('chat.sessionNotice.hook.recall.failed');
+    if (usage.some(result => result.memory === 'missing')) return t('chat.sessionNotice.hook.memory.missing');
+    if (usage.some(result => result.recall === 'missing')) return t('chat.sessionNotice.hook.recall.missing');
+    if (usage.some(result => result.docs === 'missing')) return t('chat.sessionNotice.hook.docs.missing');
     const principal = card.outcomes.find((item) => item.notice?.code === 'question_pending')
-        ?? usage
+        ?? card.outcomes.find((item) => item.notice?.code === 'usage')
         ?? card.outcomes.find((item) => item.notice?.code === 'checking' || item.notice?.code === 'unverified')
         ?? card.outcomes.find((item) => item.notice && item.notice.code !== 'skipped')
         ?? card.outcomes[0];
@@ -71,6 +68,8 @@ export function presentHookNotice(card: HookNotice, t: Translate) {
         title,
         text: phase,
         hook: {
+            expandLabel: t('chat.sessionNotice.hook.show', { title }),
+            collapseLabel: t('chat.sessionNotice.hook.hide', { title }),
             event: card.event === 'unknown' ? phase : card.event,
             technical: t('chat.sharedPage.draft.technical'),
             rows,

@@ -12,7 +12,10 @@ turn projection and scroll-follow policy.
 
 - Hook notices use the same localized headline and `HookResults` body in the
   native timeline and React views. The headline prioritizes errors, blocks and
-  warnings. Expansion shows the result of each hook as plain text. Technical
+  warnings. Across all usage reports, a failed save or search takes precedence
+  over missing information and successful saves. The accessible name starts
+  with the visible headline and gives the action to show or hide the results.
+  Expansion shows the result of each hook in execution order as plain text. Technical
   details start closed and contain the event, hook IDs, scopes and exit codes.
   A memory topic appears only on a reported save. The agent supplies the
   documentation status. Older hooks without result data keep a neutral label.
